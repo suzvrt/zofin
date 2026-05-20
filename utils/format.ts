@@ -12,3 +12,12 @@ export function formatDate(iso: string): string {
     month: 'short',
   });
 }
+
+export function formatFullDate(iso: string): string {
+  const date = new Date(iso);
+  return date.toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}

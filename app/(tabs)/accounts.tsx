@@ -102,10 +102,17 @@ export default function AccountsScreen() {
           text: 'Excluir',
           style: 'destructive',
           onPress: () => {
-            deleteAccount(account.id);
-            Keyboard.dismiss();
-            setSheetVisible(false);
-            load();
+            try {
+              deleteAccount(account.id);
+              Keyboard.dismiss();
+              setSheetVisible(false);
+              load();
+            } catch (e) {
+              Alert.alert(
+                'Erro',
+                e instanceof Error ? e.message : 'Não foi possível excluir.'
+              );
+            }
           },
         },
       ]

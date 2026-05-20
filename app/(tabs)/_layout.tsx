@@ -24,6 +24,7 @@ type IconName = keyof typeof MaterialIcons.glyphMap;
 const TAB_CONFIG: Record<string, { icon: IconName; label: string }> = {
   index:        { icon: 'home',                    label: 'Home' },
   accounts:     { icon: 'account-balance-wallet',  label: 'Contas' },
+  cards:        { icon: 'credit-card',             label: 'Cartões' },
   transactions: { icon: 'swap-vert',               label: 'Transações' },
 };
 

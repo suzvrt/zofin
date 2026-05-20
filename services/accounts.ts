@@ -1,5 +1,6 @@
 import db from '@/database';
 import { Account } from '@/types';
+import { countCardsByAccount } from '@/services/creditCards';
 
 const BALANCE_QUERY = `
   SELECT
@@ -49,6 +50,11 @@ export function updateAccount(
 }
 
 export function deleteAccount(id: number): void {
+  if (countCardsByAccount(id) > 0) {
+    throw new Error(
+      'Não é possível excluir: existem cartões vinculados a esta conta.'
+    );
+  }
   db.withTransactionSync(() => {
     db.runSync('DELETE FROM transactions WHERE accountId = ?', [id]);
     db.runSync('DELETE FROM accounts WHERE id = ?', [id]);

@@ -1,0 +1,146 @@
+import db from '@/database';
+import { Invoice, InvoiceStatus } from '@/types';
+import {
+  getCompetenceForPurchase,
+  getDueDateForCompetence,
+  resolveInvoiceStatus,
+} from '@/utils/billing';
+import { createTransaction } from '@/services/transactions';
+import { getCreditCard } from '@/services/creditCards';
+
+type InvoiceRow = Invoice;
+
+function enrichInvoice(row: InvoiceRow): Invoice {
+  const totalRow = db.getFirstSync<{ total: number }>(
+    `SELECT COALESCE(SUM(amount), 0) AS total
+     FROM credit_transactions WHERE invoiceId = ?`,
+    [row.id]
+  );
+  const displayStatus = resolveInvoiceStatus(row.status, row.dueDate);
+  return {
+    ...row,
+    totalAmount: totalRow?.total ?? 0,
+    displayStatus,
+  };
+}
+
+export function getInvoice(id: number): Invoice | null {
+  const row = db.getFirstSync<InvoiceRow>(
+    'SELECT * FROM invoices WHERE id = ?',
+    [id]
+  );
+  return row ? enrichInvoice(row) : null;
+}
+
+export function getInvoicesByCard(creditCardId: number): Invoice[] {
+  const rows = db.getAllSync<InvoiceRow>(
+    `SELECT * FROM invoices WHERE creditCardId = ?
+     ORDER BY competence DESC`,
+    [creditCardId]
+  );
+  return rows.map(enrichInvoice);
+}
+
+export function getOrCreateInvoice(
+  creditCardId: number,
+  purchaseDate: string
+): Invoice {
+  const card = getCreditCard(creditCardId);
+  if (!card) throw new Error('Cartão não encontrado.');
+
+  const competence = getCompetenceForPurchase(
+    new Date(purchaseDate),
+    card.closingDay
+  );
+
+  const existing = db.getFirstSync<InvoiceRow>(
+    `SELECT * FROM invoices WHERE creditCardId = ? AND competence = ?`,
+    [creditCardId, competence]
+  );
+
+  if (existing) {
+    if (existing.status === 'paid') {
+      throw new Error('Fatura deste período já foi paga. Ajuste a data da compra.');
+    }
+    return enrichInvoice(existing);
+  }
+
+  const dueDate = getDueDateForCompetence(
+    competence,
+    card.closingDay,
+    card.dueDay
+  );
+  const createdAt = new Date().toISOString();
+
+  const result = db.runSync(
+    `INSERT INTO invoices (creditCardId, competence, status, dueDate, createdAt)
+     VALUES (?, ?, 'open', ?, ?)`,
+    [creditCardId, competence, dueDate, createdAt]
+  );
+
+  return enrichInvoice({
+    id: result.lastInsertRowId,
+    creditCardId,
+    competence,
+    status: 'open',
+    dueDate,
+    paidAt: null,
+    paymentTransactionId: null,
+    createdAt,
+  });
+}
+
+export function payInvoice(invoiceId: number): void {
+  const invoice = getInvoice(invoiceId);
+  if (!invoice) throw new Error('Fatura não encontrada.');
+  if (invoice.status === 'paid') throw new Error('Fatura já está paga.');
+  if ((invoice.totalAmount ?? 0) <= 0) {
+    throw new Error('Fatura sem valor para pagar.');
+  }
+
+  const card = getCreditCard(invoice.creditCardId);
+  if (!card) throw new Error('Cartão não encontrado.');
+
+  const description = `Fatura ${card.name} · ${invoice.competence}`;
+  const paidAt = new Date().toISOString();
+
+  db.withTransactionSync(() => {
+    const txnId = createTransaction(
+      card.accountId,
+      'expense',
+      invoice.totalAmount!,
+      description
+    );
+    db.runSync(
+      `UPDATE invoices SET status = 'paid', paidAt = ?, paymentTransactionId = ?
+       WHERE id = ?`,
+      [paidAt, txnId, invoiceId]
+    );
+  });
+}
+
+export function syncClosedInvoices(creditCardId: number): void {
+  const invoices = db.getAllSync<InvoiceRow>(
+    `SELECT * FROM invoices WHERE creditCardId = ? AND status = 'open'`,
+    [creditCardId]
+  );
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  for (const inv of invoices) {
+    const due = new Date(inv.dueDate);
+    due.setHours(0, 0, 0, 0);
+    if (due < today) {
+      db.runSync(`UPDATE invoices SET status = 'closed' WHERE id = ?`, [inv.id]);
+    }
+  }
+}
+
+export function getInvoiceStatusLabel(status: InvoiceStatus): string {
+  const labels: Record<InvoiceStatus, string> = {
+    open: 'Aberta',
+    closed: 'Fechada',
+    paid: 'Paga',
+  };
+  return labels[status];
+}

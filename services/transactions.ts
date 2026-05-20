@@ -17,10 +17,11 @@ export function createTransaction(
   type: 'income' | 'expense',
   amount: number,
   description: string
-): void {
+): number {
   const createdAt = new Date().toISOString();
-  db.runSync(
+  const result = db.runSync(
     'INSERT INTO transactions (accountId, type, amount, description, createdAt) VALUES (?, ?, ?, ?, ?)',
     [accountId, type, amount, description, createdAt]
   );
+  return result.lastInsertRowId;
 }

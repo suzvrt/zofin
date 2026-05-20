@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Dimensions,
   Keyboard,
   KeyboardEvent,
   Modal,
@@ -8,6 +7,7 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import Animated, {
@@ -19,12 +19,12 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, spacing } from '@/constants/theme';
 import { SPRING } from '@/constants/animation';
 
-const { height: SCREEN_HEIGHT } = Dimensions.get('window');
-const DISMISS_THRESHOLD = SCREEN_HEIGHT * 0.22;
 const DISMISS_VELOCITY = 0.9;
+const SHEET_MIN_HEIGHT = 160;
 
 type Props = {
   visible: boolean;
@@ -33,10 +33,21 @@ type Props = {
 };
 
 export function AppBottomSheet({ visible, onClose, children }: Props) {
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const windowHeightRef = useRef(windowHeight);
+  windowHeightRef.current = windowHeight;
+
   const [mounted, setMounted] = useState(false);
-  const translateY = useSharedValue(SCREEN_HEIGHT);
+  const translateY = useSharedValue(windowHeight);
   const keyboardY = useSharedValue(0);
   const dismissingByGesture = useRef(false);
+
+  useEffect(() => {
+    if (!visible && !mounted) {
+      translateY.value = windowHeight;
+    }
+  }, [windowHeight]);
 
   // ─── Keyboard tracking ────────────────────────────────────────────────────
   // Uses Keyboard events (JS bridge) — works in Expo Go without native config.
@@ -44,31 +55,21 @@ export function AppBottomSheet({ visible, onClose, children }: Props) {
   // Android: keyboardDidShow fires after animation → jump immediately.
   useEffect(() => {
     function onShow(e: KeyboardEvent) {
-      if (Platform.OS === 'ios') {
-        keyboardY.value = withTiming(e.endCoordinates.height, {
-          duration: e.duration ?? 250,
-        });
-      } else {
-        keyboardY.value = e.endCoordinates.height;
-      }
+      // Android resize mode already shrinks the window — extra marginBottom
+      // would push the sheet into the notch area.
+      if (Platform.OS !== 'ios') return;
+      keyboardY.value = withTiming(e.endCoordinates.height, {
+        duration: e.duration ?? 250,
+      });
     }
 
     function onHide(e: KeyboardEvent) {
-      if (Platform.OS === 'ios') {
-        keyboardY.value = withTiming(0, { duration: e.duration ?? 250 });
-      } else {
-        keyboardY.value = 0;
-      }
+      if (Platform.OS !== 'ios') return;
+      keyboardY.value = withTiming(0, { duration: e.duration ?? 250 });
     }
 
-    const showSub = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
-      onShow
-    );
-    const hideSub = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
-      onHide
-    );
+    const showSub = Keyboard.addListener('keyboardWillShow', onShow);
+    const hideSub = Keyboard.addListener('keyboardWillHide', onHide);
 
     return () => {
       showSub.remove();
@@ -90,27 +91,41 @@ export function AppBottomSheet({ visible, onClose, children }: Props) {
       translateY.value = withSpring(0, SPRING.sheetIn);
     } else if (!dismissingByGesture.current) {
       keyboardY.value = 0; // reset keyboard offset on programmatic close
-      translateY.value = withSpring(SCREEN_HEIGHT, SPRING.sheetOut, () => {
+      translateY.value = withSpring(windowHeight, SPRING.sheetOut, () => {
         runOnJS(setMounted)(false);
       });
     }
-  }, [visible, mounted]);
+  }, [visible, mounted, windowHeight]);
 
   // ─── Styles ───────────────────────────────────────────────────────────────
+  const topInset = insets.top;
+  const bottomInset = insets.bottom;
+
   const backdropStyle = useAnimatedStyle(() => ({
     opacity: interpolate(
       translateY.value,
-      [0, SCREEN_HEIGHT * 0.6],
+      [0, windowHeight * 0.6],
       [0.55, 0],
       Extrapolation.CLAMP
     ),
   }));
 
-  // Sheet slides up/down + rises above the keyboard
-  const sheetStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: translateY.value }],
-    marginBottom: keyboardY.value,
-  }));
+  // Sheet rises with keyboard but never overlaps notch/status bar
+  const sheetStyle = useAnimatedStyle(() => {
+    const kb = keyboardY.value;
+    const maxH = Math.max(
+      SHEET_MIN_HEIGHT,
+      Math.min(
+        windowHeight * 0.88,
+        windowHeight - topInset - kb - spacing.sm
+      )
+    );
+    return {
+      transform: [{ translateY: translateY.value }],
+      marginBottom: kb,
+      maxHeight: maxH,
+    };
+  });
 
   // ─── Drag handle ──────────────────────────────────────────────────────────
   const panResponder = useRef(
@@ -121,11 +136,12 @@ export function AppBottomSheet({ visible, onClose, children }: Props) {
         if (g.dy > 0) translateY.value = g.dy;
       },
       onPanResponderRelease: (_, g) => {
-        if (g.dy > DISMISS_THRESHOLD || g.vy > DISMISS_VELOCITY) {
+        const threshold = windowHeightRef.current * 0.22;
+        if (g.dy > threshold || g.vy > DISMISS_VELOCITY) {
           dismissingByGesture.current = true;
           Keyboard.dismiss();
           keyboardY.value = 0;
-          translateY.value = withSpring(SCREEN_HEIGHT, SPRING.sheetOut, () => {
+          translateY.value = withSpring(windowHeightRef.current, SPRING.sheetOut, () => {
             runOnJS(setMounted)(false);
             runOnJS(onClose)();
           });
@@ -134,7 +150,8 @@ export function AppBottomSheet({ visible, onClose, children }: Props) {
         }
       },
       onPanResponderTerminate: (_, g) => {
-        if (g.dy < DISMISS_THRESHOLD) {
+        const threshold = windowHeightRef.current * 0.22;
+        if (g.dy < threshold) {
           translateY.value = withSpring(0, SPRING.sheetIn);
         }
       },
@@ -153,7 +170,7 @@ export function AppBottomSheet({ visible, onClose, children }: Props) {
       visible={mounted}
       transparent
       animationType="none"
-      statusBarTranslucent
+      statusBarTranslucent={false}
       onRequestClose={handleBackdropClose}
     >
       {/* Backdrop */}
@@ -163,8 +180,11 @@ export function AppBottomSheet({ visible, onClose, children }: Props) {
         onTouchEnd={handleBackdropClose}
       />
 
-      {/* Sheet — pushed up by keyboard via marginBottom */}
-      <View style={styles.container} pointerEvents="box-none">
+      {/* Sheet — top inset reserved; maxHeight shrinks with keyboard */}
+      <View
+        style={[styles.container, { paddingTop: topInset, paddingBottom: bottomInset }]}
+        pointerEvents="box-none"
+      >
         <Animated.View style={[styles.sheet, sheetStyle]}>
           <View style={styles.handleArea} {...panResponder.panHandlers}>
             <View style={styles.handle} />
@@ -174,6 +194,7 @@ export function AppBottomSheet({ visible, onClose, children }: Props) {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             bounces={false}
+            nestedScrollEnabled
           >
             {children}
           </ScrollView>
@@ -195,7 +216,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
-    maxHeight: SCREEN_HEIGHT * 0.88,
     overflow: 'hidden',
   },
   handleArea: {
