@@ -13,13 +13,48 @@ export function getCreditTransactionsByCard(
   limit = 100
 ): CreditTransaction[] {
   return db.getAllSync<CreditTransaction>(
-    `SELECT ct.*, i.competence
+    `SELECT ct.*, i.competence, c.name AS categoryName
      FROM credit_transactions ct
      JOIN invoices i ON i.id = ct.invoiceId
+     LEFT JOIN categories c ON c.id = ct.categoryId
      WHERE ct.creditCardId = ?
      ORDER BY ct.purchaseDate DESC, ct.installmentNumber DESC
      LIMIT ?`,
     [creditCardId, limit]
+  );
+}
+
+export function getCreditTransaction(id: number): CreditTransaction | null {
+  const row = db.getFirstSync<CreditTransaction>(
+    `SELECT ct.*, i.competence, c.name AS categoryName
+     FROM credit_transactions ct
+     JOIN invoices i ON i.id = ct.invoiceId
+     LEFT JOIN categories c ON c.id = ct.categoryId
+     WHERE ct.id = ?`,
+    [id]
+  );
+  return row ?? null;
+}
+
+/** Atualiza categoria de todas as parcelas do mesmo grupo. */
+export function updateInstallmentGroupCategory(
+  installmentGroupId: string,
+  categoryId: number | null
+): void {
+  const group = getInstallmentGroup(installmentGroupId);
+  if (group.length === 0) throw new Error('Compra não encontrada.');
+
+  if (categoryId != null) {
+    const cat = db.getFirstSync<{ id: number }>(
+      'SELECT id FROM categories WHERE id = ? AND active = 1',
+      [categoryId]
+    );
+    if (!cat) throw new Error('Categoria inválida.');
+  }
+
+  db.runSync(
+    'UPDATE credit_transactions SET categoryId = ? WHERE installmentGroupId = ?',
+    [categoryId, installmentGroupId]
   );
 }
 
@@ -43,9 +78,13 @@ export type CreatePurchaseInput = {
   purchaseDate: string;
   installments: number;
   notes?: string | null;
+  categoryId?: number | null;
 };
 
-/** New purchase with optional installments — does not touch account balance. */
+/**
+ * Compra no cartão — gasto econômico imediato (analytics via credit_transactions).
+ * Não movimenta saldo da conta até a fatura ser paga (invoice_payment).
+ */
 export function createCreditPurchase(input: CreatePurchaseInput): string {
   const card = getCreditCard(input.creditCardId);
   if (!card) throw new Error('Cartão não encontrado.');
@@ -65,8 +104,8 @@ export function createCreditPurchase(input: CreatePurchaseInput): string {
       db.runSync(
         `INSERT INTO credit_transactions
           (creditCardId, invoiceId, description, amount, purchaseDate,
-           installmentGroupId, installmentNumber, totalInstallments, notes, createdAt)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           installmentGroupId, installmentNumber, totalInstallments, notes, createdAt, categoryId)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           input.creditCardId,
           invoice.id,
@@ -78,6 +117,7 @@ export function createCreditPurchase(input: CreatePurchaseInput): string {
           count,
           input.notes?.trim() || null,
           createdAt,
+          input.categoryId ?? null,
         ]
       );
     }
@@ -94,6 +134,7 @@ export type CreateExistingInstallmentInput = {
   remainingInstallments: number;
   approximatePurchaseDate: string;
   notes?: string | null;
+  categoryId?: number | null;
 };
 
 /** Parcelamento já em andamento — gera só parcelas futuras. */
@@ -121,8 +162,8 @@ export function createExistingInstallmentPlan(
       db.runSync(
         `INSERT INTO credit_transactions
           (creditCardId, invoiceId, description, amount, purchaseDate,
-           installmentGroupId, installmentNumber, totalInstallments, notes, createdAt)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           installmentGroupId, installmentNumber, totalInstallments, notes, createdAt, categoryId)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           input.creditCardId,
           invoice.id,
@@ -134,6 +175,7 @@ export function createExistingInstallmentPlan(
           total,
           input.notes?.trim() || null,
           createdAt,
+          input.categoryId ?? null,
         ]
       );
     }

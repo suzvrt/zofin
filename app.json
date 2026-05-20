@@ -6,7 +6,13 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "financeapp",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0F1115",
+    "androidNavigationBar": {
+      "backgroundColor": "#0F1115",
+      "barStyle": "light-content",
+      "enforceContrast": false
+    },
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true
@@ -40,7 +46,13 @@
           }
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-notifications",
+        {
+          "color": "#8B93FF"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

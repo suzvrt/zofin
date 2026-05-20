@@ -15,40 +15,57 @@ import { MaterialIcons } from '@expo/vector-icons';
 
 import { AppBottomSheet } from '@/components/AppBottomSheet';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import {
+  CategorizeTransactionSheet,
+  type CategorizeTarget,
+} from '@/components/CategorizeTransactionSheet';
+import { CategoryPicker } from '@/components/CategoryPicker';
 import { EmptyState } from '@/components/EmptyState';
+import { FinancialActivityRow } from '@/components/FinancialActivityRow';
 import { FAB } from '@/components/FAB';
 import { colors, font, radius, spacing } from '@/constants/theme';
 import { getAccounts } from '@/services/accounts';
-import { createTransaction, getTransactions } from '@/services/transactions';
+import { canCategorizeTransactionType } from '@/constants/financial-transaction';
+import { createTransaction, createTransfer, getTransactions } from '@/services/transactions';
 import { Account, Transaction, TransactionType } from '@/types';
-import { formatCurrency, formatDate } from '@/utils/format';
+import { useTransactionDelete } from '@/hooks/useTransactionDelete';
+
+type SheetMode = TransactionType | 'transfer';
+import { accountTransactionToCategorizeTarget } from '@/utils/categorization';
 
 export default function TransactionsScreen() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [sheetVisible, setSheetVisible] = useState(false);
   const [selectedAccountId, setSelectedAccountId] = useState<number | null>(null);
-  const [type, setType] = useState<TransactionType>('income');
+  const [toAccountId, setToAccountId] = useState<number | null>(null);
+  const [sheetMode, setSheetMode] = useState<SheetMode>('income');
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
+  const [categoryId, setCategoryId] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
+  const [categorizeTarget, setCategorizeTarget] = useState<CategorizeTarget | null>(null);
 
   const load = useCallback(() => {
     setTransactions(getTransactions());
     const accs = getAccounts();
     setAccounts(accs);
-    if (accs.length > 0 && selectedAccountId === null) {
-      setSelectedAccountId(accs[0].id);
+    if (accs.length > 0) {
+      if (selectedAccountId === null) setSelectedAccountId(accs[0].id);
+      if (toAccountId === null && accs.length > 1) setToAccountId(accs[1].id);
+      else if (toAccountId === null) setToAccountId(accs[0].id);
     }
-  }, [selectedAccountId]);
+  }, [selectedAccountId, toAccountId]);
 
   useFocusEffect(load);
+
+  const { promptDeleteAccount } = useTransactionDelete(load);
 
   function openSheet() {
     setAmount('');
     setDescription('');
-    setType('income');
+    setCategoryId(null);
+    setSheetMode('income');
     setSheetVisible(true);
   }
 
@@ -59,20 +76,54 @@ export default function TransactionsScreen() {
 
   function handleCreate() {
     const parsed = parseFloat(amount.replace(',', '.'));
-    if (!selectedAccountId || isNaN(parsed) || parsed <= 0 || !description.trim()) return;
+    if (isNaN(parsed) || parsed <= 0) return;
 
     setLoading(true);
-    createTransaction(selectedAccountId, type, parsed, description.trim());
-    setLoading(false);
-    Keyboard.dismiss();
-    setSheetVisible(false);
-    load();
+    try {
+      if (sheetMode === 'transfer') {
+        if (!selectedAccountId || !toAccountId || selectedAccountId === toAccountId) {
+          setLoading(false);
+          return;
+        }
+        createTransfer(
+          selectedAccountId,
+          toAccountId,
+          parsed,
+          description.trim() || undefined
+        );
+      } else {
+        if (!selectedAccountId || !description.trim()) {
+          setLoading(false);
+          return;
+        }
+        createTransaction(
+          selectedAccountId,
+          sheetMode,
+          parsed,
+          description.trim(),
+          sheetMode === 'expense' ? categoryId : undefined
+        );
+      }
+      Keyboard.dismiss();
+      setSheetVisible(false);
+      load();
+    } catch {
+      // erro exibido via validação do formulário
+    } finally {
+      setLoading(false);
+    }
   }
 
+  const parsedAmount = parseFloat(amount.replace(',', '.'));
   const canSubmit =
-    !!selectedAccountId &&
-    !!description.trim() &&
-    parseFloat(amount.replace(',', '.')) > 0;
+    sheetMode === 'transfer'
+      ? !!selectedAccountId &&
+        !!toAccountId &&
+        selectedAccountId !== toAccountId &&
+        parsedAmount > 0
+      : !!selectedAccountId &&
+        !!description.trim() &&
+        parsedAmount > 0;
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -81,7 +132,21 @@ export default function TransactionsScreen() {
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={styles.content}
         ListHeaderComponent={<Text style={styles.screenTitle}>Transações</Text>}
-        renderItem={({ item }) => <TransactionRow item={item} />}
+        renderItem={({ item }) => {
+          const target = accountTransactionToCategorizeTarget(item);
+          return (
+            <FinancialActivityRow
+              variant="account"
+              item={item}
+              onPress={
+                target && canCategorizeTransactionType(item.transactionType)
+                  ? () => setCategorizeTarget(target)
+                  : undefined
+              }
+              onLongPress={() => promptDeleteAccount(item)}
+            />
+          );
+        }}
         ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
         ListEmptyComponent={
           <EmptyState
@@ -100,58 +165,150 @@ export default function TransactionsScreen() {
 
           <View style={styles.typeToggle}>
             <Pressable
-              onPress={() => setType('income')}
-              style={[styles.typeBtn, type === 'income' && styles.typeBtnIncome]}
+              onPress={() => setSheetMode('income')}
+              style={[styles.typeBtn, sheetMode === 'income' && styles.typeBtnIncome]}
             >
               <MaterialIcons
                 name="arrow-downward"
                 size={16}
-                color={type === 'income' ? '#000' : colors.textMuted}
+                color={sheetMode === 'income' ? '#000' : colors.textMuted}
               />
-              <Text style={[styles.typeBtnLabel, type === 'income' && styles.typeBtnLabelDark]}>
+              <Text
+                style={[styles.typeBtnLabel, sheetMode === 'income' && styles.typeBtnLabelDark]}
+              >
                 Entrada
               </Text>
             </Pressable>
             <Pressable
-              onPress={() => setType('expense')}
-              style={[styles.typeBtn, type === 'expense' && styles.typeBtnExpense]}
+              onPress={() => setSheetMode('expense')}
+              style={[styles.typeBtn, sheetMode === 'expense' && styles.typeBtnExpense]}
             >
               <MaterialIcons
                 name="arrow-upward"
                 size={16}
-                color={type === 'expense' ? '#fff' : colors.textMuted}
+                color={sheetMode === 'expense' ? '#fff' : colors.textMuted}
               />
-              <Text style={[styles.typeBtnLabel, type === 'expense' && styles.typeBtnLabelLight]}>
+              <Text
+                style={[styles.typeBtnLabel, sheetMode === 'expense' && styles.typeBtnLabelLight]}
+              >
                 Saída
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setSheetMode('transfer')}
+              style={[styles.typeBtn, sheetMode === 'transfer' && styles.typeBtnTransfer]}
+            >
+              <MaterialIcons
+                name="swap-horiz"
+                size={16}
+                color={sheetMode === 'transfer' ? colors.primary : colors.textMuted}
+              />
+              <Text
+                style={[
+                  styles.typeBtnLabel,
+                  sheetMode === 'transfer' && styles.typeBtnLabelTransfer,
+                ]}
+              >
+                Transferir
               </Text>
             </Pressable>
           </View>
 
-          <View style={styles.fieldGroup}>
-            <Text style={styles.inputLabel}>Conta</Text>
-            {accounts.length === 0 ? (
-              <Text style={styles.noAccounts}>Nenhuma conta cadastrada.</Text>
-            ) : (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
-                {accounts.map((acc) => (
-                  <Pressable
-                    key={acc.id}
-                    onPress={() => setSelectedAccountId(acc.id)}
-                    style={[styles.chip, selectedAccountId === acc.id && styles.chipActive]}
+          {sheetMode === 'transfer' ? (
+            <>
+              <View style={styles.fieldGroup}>
+                <Text style={styles.inputLabel}>De</Text>
+                {accounts.length === 0 ? (
+                  <Text style={styles.noAccounts}>Nenhuma conta cadastrada.</Text>
+                ) : (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={styles.chipScroll}
                   >
-                    <Text
-                      style={[
-                        styles.chipLabel,
-                        selectedAccountId === acc.id && styles.chipLabelActive,
-                      ]}
+                    {accounts.map((acc) => (
+                      <Pressable
+                        key={acc.id}
+                        onPress={() => setSelectedAccountId(acc.id)}
+                        style={[styles.chip, selectedAccountId === acc.id && styles.chipActive]}
+                      >
+                        <Text
+                          style={[
+                            styles.chipLabel,
+                            selectedAccountId === acc.id && styles.chipLabelActive,
+                          ]}
+                        >
+                          {acc.name}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </ScrollView>
+                )}
+              </View>
+              <View style={styles.fieldGroup}>
+                <Text style={styles.inputLabel}>Para</Text>
+                {accounts.length < 2 ? (
+                  <Text style={styles.noAccounts}>
+                    Cadastre pelo menos duas contas para transferir.
+                  </Text>
+                ) : (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={styles.chipScroll}
+                  >
+                    {accounts.map((acc) => (
+                      <Pressable
+                        key={acc.id}
+                        onPress={() => setToAccountId(acc.id)}
+                        style={[styles.chip, toAccountId === acc.id && styles.chipActive]}
+                      >
+                        <Text
+                          style={[
+                            styles.chipLabel,
+                            toAccountId === acc.id && styles.chipLabelActive,
+                          ]}
+                        >
+                          {acc.name}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </ScrollView>
+                )}
+                {selectedAccountId != null &&
+                  toAccountId != null &&
+                  selectedAccountId === toAccountId && (
+                    <Text style={styles.transferHint}>Escolha contas diferentes.</Text>
+                  )}
+              </View>
+            </>
+          ) : (
+            <View style={styles.fieldGroup}>
+              <Text style={styles.inputLabel}>Conta</Text>
+              {accounts.length === 0 ? (
+                <Text style={styles.noAccounts}>Nenhuma conta cadastrada.</Text>
+              ) : (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
+                  {accounts.map((acc) => (
+                    <Pressable
+                      key={acc.id}
+                      onPress={() => setSelectedAccountId(acc.id)}
+                      style={[styles.chip, selectedAccountId === acc.id && styles.chipActive]}
                     >
-                      {acc.name}
-                    </Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
-            )}
-          </View>
+                      <Text
+                        style={[
+                          styles.chipLabel,
+                          selectedAccountId === acc.id && styles.chipLabelActive,
+                        ]}
+                      >
+                        {acc.name}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              )}
+            </View>
+          )}
 
           <View style={styles.fieldGroup}>
             <Text style={styles.inputLabel}>Valor (R$)</Text>
@@ -167,17 +324,33 @@ export default function TransactionsScreen() {
           </View>
 
           <View style={styles.fieldGroup}>
-            <Text style={styles.inputLabel}>Descrição</Text>
+            <Text style={styles.inputLabel}>
+              {sheetMode === 'transfer' ? 'Descrição (opcional)' : 'Descrição'}
+            </Text>
             <TextInput
               style={styles.input}
               value={description}
               onChangeText={setDescription}
-              placeholder="Ex: Supermercado, Salário..."
+              placeholder={
+                sheetMode === 'transfer'
+                  ? 'Ex: Reserva de emergência...'
+                  : 'Ex: Supermercado, Salário...'
+              }
               placeholderTextColor={colors.textSubtle}
               returnKeyType="done"
               onSubmitEditing={handleCreate}
             />
           </View>
+
+          {sheetMode === 'transfer' && (
+            <Text style={styles.transferNote}>
+              Não entra em gastos do mês — apenas move saldo entre suas contas.
+            </Text>
+          )}
+
+          {sheetMode === 'expense' && (
+            <CategoryPicker value={categoryId} onChange={setCategoryId} />
+          )}
 
           <View style={styles.actions}>
             <Button label="Cancelar" onPress={handleClose} variant="ghost" style={styles.flex1} />
@@ -191,34 +364,14 @@ export default function TransactionsScreen() {
           </View>
         </View>
       </AppBottomSheet>
-    </SafeAreaView>
-  );
-}
 
-function TransactionRow({ item }: { item: Transaction }) {
-  const isIncome = item.type === 'income';
-  return (
-    <Card style={styles.txRow}>
-      <View
-        style={[
-          styles.txIcon,
-          { backgroundColor: isIncome ? `${colors.income}22` : `${colors.expense}22` },
-        ]}
-      >
-        <MaterialIcons
-          name={isIncome ? 'arrow-downward' : 'arrow-upward'}
-          size={18}
-          color={isIncome ? colors.income : colors.expense}
-        />
-      </View>
-      <View style={styles.txInfo}>
-        <Text style={styles.txDesc} numberOfLines={1}>{item.description}</Text>
-        <Text style={styles.txMeta}>{item.accountName} · {formatDate(item.createdAt)}</Text>
-      </View>
-      <Text style={[styles.txAmount, { color: isIncome ? colors.income : colors.expense }]}>
-        {isIncome ? '+' : '-'} {formatCurrency(item.amount)}
-      </Text>
-    </Card>
+      <CategorizeTransactionSheet
+        visible={categorizeTarget != null}
+        target={categorizeTarget}
+        onClose={() => setCategorizeTarget(null)}
+        onSaved={load}
+      />
+    </SafeAreaView>
   );
 }
 
@@ -232,12 +385,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     marginBottom: spacing.md,
   },
-  txRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm + 2 },
-  txIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  txInfo: { flex: 1, gap: 2 },
-  txDesc: { color: colors.text, fontSize: font.md, fontWeight: '500' },
-  txMeta: { color: colors.textMuted, fontSize: font.sm },
-  txAmount: { fontSize: font.md, fontWeight: '600' },
   sheetContent: { padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
   sheetTitle: { color: colors.text, fontSize: font.xl, fontWeight: '700', marginBottom: spacing.xs },
   typeToggle: {
@@ -259,9 +406,13 @@ const styles = StyleSheet.create({
   },
   typeBtnIncome: { backgroundColor: colors.income },
   typeBtnExpense: { backgroundColor: colors.expense },
-  typeBtnLabel: { fontSize: font.md, fontWeight: '600', color: colors.textMuted },
+  typeBtnTransfer: { backgroundColor: colors.primaryMuted },
+  typeBtnLabel: { fontSize: font.sm, fontWeight: '600', color: colors.textMuted },
   typeBtnLabelDark: { color: '#000' },
   typeBtnLabelLight: { color: '#fff' },
+  typeBtnLabelTransfer: { color: colors.primary },
+  transferHint: { color: colors.expense, fontSize: font.sm },
+  transferNote: { color: colors.textSubtle, fontSize: font.sm, lineHeight: 18 },
   fieldGroup: { gap: spacing.xs },
   inputLabel: { color: colors.textMuted, fontSize: font.sm, fontWeight: '500' },
   noAccounts: { color: colors.expense, fontSize: font.sm },

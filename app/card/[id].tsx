@@ -16,6 +16,11 @@ import { MaterialIcons } from '@expo/vector-icons';
 
 import { AppBottomSheet } from '@/components/AppBottomSheet';
 import { Button } from '@/components/Button';
+import {
+  CategorizeTransactionSheet,
+  type CategorizeTarget,
+} from '@/components/CategorizeTransactionSheet';
+import { CategoryPicker } from '@/components/CategoryPicker';
 import { Card } from '@/components/Card';
 import { EmptyState } from '@/components/EmptyState';
 import { FAB } from '@/components/FAB';
@@ -24,16 +29,18 @@ import { getCreditCard } from '@/services/creditCards';
 import {
   getInvoicesByCard,
   getInvoiceStatusLabel,
-  payInvoice,
   syncClosedInvoices,
 } from '@/services/invoices';
+import { payPayableItem } from '@/services/payables';
 import {
   createCreditPurchase,
   createExistingInstallmentPlan,
   getCreditTransactionsByCard,
 } from '@/services/creditTransactions';
+import { useTransactionDelete } from '@/hooks/useTransactionDelete';
 import { CreditCard, CreditTransaction, Invoice, InvoiceStatus } from '@/types';
 import { formatCompetenceLabel } from '@/utils/billing';
+import { creditTransactionToCategorizeTarget } from '@/utils/categorization';
 import { formatCurrency, formatDate, formatFullDate } from '@/utils/format';
 import { parseAmount } from '@/utils/parse';
 
@@ -58,6 +65,8 @@ export default function CardDetailScreen() {
   const [totalInstallments, setTotalInstallments] = useState('12');
   const [remainingInstallments, setRemainingInstallments] = useState('8');
   const [notes, setNotes] = useState('');
+  const [categoryId, setCategoryId] = useState<number | null>(null);
+  const [categorizeTarget, setCategorizeTarget] = useState<CategorizeTarget | null>(null);
 
   const load = useCallback(() => {
     if (!cardId || isNaN(cardId)) return;
@@ -69,6 +78,8 @@ export default function CardDetailScreen() {
 
   useFocusEffect(load);
 
+  const { promptDeleteCredit } = useTransactionDelete(load);
+
   function resetPurchaseForm() {
     setDescription('');
     setAmount('');
@@ -77,6 +88,7 @@ export default function CardDetailScreen() {
     setTotalInstallments('12');
     setRemainingInstallments('8');
     setNotes('');
+    setCategoryId(null);
     setPurchaseMode('new');
   }
 
@@ -105,6 +117,7 @@ export default function CardDetailScreen() {
           purchaseDate: new Date(purchaseDate).toISOString(),
           installments: count,
           notes: notes.trim() || null,
+          categoryId,
         });
       } else {
         const total = parseInt(totalInstallments, 10);
@@ -122,6 +135,7 @@ export default function CardDetailScreen() {
           remainingInstallments: remaining,
           approximatePurchaseDate: new Date(purchaseDate).toISOString(),
           notes: notes.trim() || null,
+          categoryId,
         });
       }
       Keyboard.dismiss();
@@ -147,7 +161,7 @@ export default function CardDetailScreen() {
           text: 'Pagar',
           onPress: () => {
             try {
-              payInvoice(invoice.id);
+              payPayableItem('credit_card_invoice', invoice.id);
               load();
             } catch (e) {
               Alert.alert('Erro', e instanceof Error ? e.message : 'Não foi possível pagar.');
@@ -220,7 +234,14 @@ export default function CardDetailScreen() {
               <Text style={styles.emptyHint}>Nenhuma compra registrada.</Text>
             ) : (
               purchases.map((p) => (
-                <PurchaseRow key={p.id} item={p} />
+                <PurchaseRow
+                  key={p.id}
+                  item={p}
+                  onPress={() =>
+                    setCategorizeTarget(creditTransactionToCategorizeTarget(p))
+                  }
+                  onLongPress={() => promptDeleteCredit(p)}
+                />
               ))
             )}
           </>
@@ -339,6 +360,8 @@ export default function CardDetailScreen() {
             </Text>
           )}
 
+          <CategoryPicker value={categoryId} onChange={setCategoryId} />
+
           <Field label="Observações (opcional)">
             <TextInput
               style={[styles.input, styles.inputMultiline]}
@@ -361,6 +384,13 @@ export default function CardDetailScreen() {
           </View>
         </View>
       </AppBottomSheet>
+
+      <CategorizeTransactionSheet
+        visible={categorizeTarget != null}
+        target={categorizeTarget}
+        onClose={() => setCategorizeTarget(null)}
+        onSaved={load}
+      />
     </SafeAreaView>
   );
 }
@@ -425,24 +455,45 @@ function InvoiceRow({
   );
 }
 
-function PurchaseRow({ item }: { item: CreditTransaction }) {
+function PurchaseRow({
+  item,
+  onPress,
+  onLongPress,
+}: {
+  item: CreditTransaction;
+  onPress: () => void;
+  onLongPress: () => void;
+}) {
   const parcelLabel =
     item.totalInstallments > 1
       ? `${item.installmentNumber}/${item.totalInstallments}`
       : 'à vista';
 
+  const metaParts = [parcelLabel, `Fatura ${item.competence}`, formatDate(item.purchaseDate)];
+  if (item.categoryName) metaParts.unshift(item.categoryName);
+
   return (
-    <Card style={styles.purchaseRow}>
-      <View style={styles.purchaseInfo}>
-        <Text style={styles.purchaseDesc} numberOfLines={1}>
-          {item.description}
-        </Text>
-        <Text style={styles.purchaseMeta}>
-          {parcelLabel} · Fatura {item.competence} · {formatDate(item.purchaseDate)}
-        </Text>
-      </View>
-      <Text style={styles.purchaseAmount}>{formatCurrency(item.amount)}</Text>
-    </Card>
+    <Pressable
+      onPress={onPress}
+      onLongPress={onLongPress}
+      accessibilityRole="button"
+      accessibilityHint="Mantenha pressionado para excluir"
+    >
+      <Card style={styles.purchaseRow}>
+        <View style={styles.purchaseInfo}>
+          <Text style={styles.purchaseDesc} numberOfLines={1}>
+            {item.description}
+          </Text>
+          <Text style={styles.purchaseMeta}>{metaParts.join(' · ')}</Text>
+          {!item.categoryName && (
+            <Text style={styles.purchaseUncategorized}>
+              Sem categoria · toque para definir
+            </Text>
+          )}
+        </View>
+        <Text style={styles.purchaseAmount}>{formatCurrency(item.amount)}</Text>
+      </Card>
+    </Pressable>
   );
 }
 
@@ -521,6 +572,7 @@ const styles = StyleSheet.create({
   purchaseInfo: { flex: 1, gap: 2 },
   purchaseDesc: { color: colors.text, fontSize: font.md, fontWeight: '500' },
   purchaseMeta: { color: colors.textMuted, fontSize: font.sm },
+  purchaseUncategorized: { color: colors.primary, fontSize: font.sm, opacity: 0.85 },
   purchaseAmount: { color: colors.expense, fontSize: font.md, fontWeight: '600' },
   sheetContent: { padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
   sheetTitle: { color: colors.text, fontSize: font.xl, fontWeight: '700' },

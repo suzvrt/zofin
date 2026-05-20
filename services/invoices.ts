@@ -5,8 +5,11 @@ import {
   getDueDateForCompetence,
   resolveInvoiceStatus,
 } from '@/utils/billing';
-import { createTransaction } from '@/services/transactions';
+import { scheduleInvoiceDueReminder } from '@/notification-services/notification-service';
 import { getCreditCard } from '@/services/creditCards';
+import { settleInvoicePayment } from '@/services/financial/invoice-payment';
+
+const INVOICE_REMINDER_DAYS = 3;
 
 type InvoiceRow = Invoice;
 
@@ -78,7 +81,7 @@ export function getOrCreateInvoice(
     [creditCardId, competence, dueDate, createdAt]
   );
 
-  return enrichInvoice({
+  const invoice = enrichInvoice({
     id: result.lastInsertRowId,
     creditCardId,
     competence,
@@ -88,9 +91,12 @@ export function getOrCreateInvoice(
     paymentTransactionId: null,
     createdAt,
   });
+
+  void scheduleInvoiceDueReminder(invoice, card, INVOICE_REMINDER_DAYS);
+  return invoice;
 }
 
-export function payInvoice(invoiceId: number): void {
+export function payInvoice(invoiceId: number, accountId?: number): void {
   const invoice = getInvoice(invoiceId);
   if (!invoice) throw new Error('Fatura não encontrada.');
   if (invoice.status === 'paid') throw new Error('Fatura já está paga.');
@@ -101,22 +107,12 @@ export function payInvoice(invoiceId: number): void {
   const card = getCreditCard(invoice.creditCardId);
   if (!card) throw new Error('Cartão não encontrado.');
 
-  const description = `Fatura ${card.name} · ${invoice.competence}`;
-  const paidAt = new Date().toISOString();
+  const payAccountId = accountId ?? card.accountId;
+  if (!payAccountId) {
+    throw new Error('Selecione uma conta para o pagamento.');
+  }
 
-  db.withTransactionSync(() => {
-    const txnId = createTransaction(
-      card.accountId,
-      'expense',
-      invoice.totalAmount!,
-      description
-    );
-    db.runSync(
-      `UPDATE invoices SET status = 'paid', paidAt = ?, paymentTransactionId = ?
-       WHERE id = ?`,
-      [paidAt, txnId, invoiceId]
-    );
-  });
+  settleInvoicePayment(invoice, payAccountId, card.name);
 }
 
 export function syncClosedInvoices(creditCardId: number): void {

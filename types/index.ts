@@ -1,21 +1,71 @@
+import type { FinancialTransactionType } from '@/constants/financial-transaction';
+
+export type { FinancialTransactionType };
+
+export type AccountType = 'transactional' | 'yield_account';
+
+export type YieldType = 'cdi_percent' | 'fixed_annual';
+
 export type Account = {
   id: number;
   name: string;
   initialBalance: number;
   currentBalance: number;
   createdAt: string;
+  accountType: AccountType;
+  yieldEnabled: boolean;
+  yieldType: YieldType | null;
+  percentageOfCDI: number | null;
+  fixedAnnualRate: number | null;
+  estimatedDailyYield?: number;
+  estimatedMonthlyYield?: number;
 };
 
-export type TransactionType = 'income' | 'expense';
+export type AccountInput = {
+  name: string;
+  initialBalance: number;
+  accountType: AccountType;
+  yieldType?: YieldType | null;
+  percentageOfCDI?: number | null;
+  fixedAnnualRate?: number | null;
+};
+
+/** Direção no extrato de conta (saldo). */
+export type BalanceDirection = 'income' | 'expense';
+
+/** @deprecated Use BalanceDirection — mantido para formulários manuais. */
+export type TransactionType = BalanceDirection;
 
 export type Transaction = {
   id: number;
   accountId: number;
   accountName?: string;
-  type: TransactionType;
+  type: BalanceDirection;
+  transactionType: FinancialTransactionType;
+  affectsAnalytics: boolean;
   amount: number;
   description: string;
   createdAt: string;
+  categoryId?: number | null;
+  categoryName?: string;
+  /** Liga as duas pernas de uma transferência entre contas. */
+  transferGroupId?: string | null;
+};
+
+/** Evento unificado para analytics, metas e categorias (futuro). */
+export type EconomicTransaction = {
+  id: string;
+  source: 'account' | 'credit_card';
+  sourceId: number;
+  transactionType: FinancialTransactionType;
+  affectsAnalytics: boolean;
+  amount: number;
+  description: string;
+  date: string;
+  accountId?: number;
+  accountName?: string;
+  creditCardId?: number;
+  categoryId?: number | null;
 };
 
 export type CreditCard = {
@@ -57,6 +107,23 @@ export type {
   RateType,
 } from '@/types/investments';
 
+export type {
+  RecurringBillType,
+  RecurrenceType,
+  RecurringBillInstanceStatus,
+  RecurringBillTemplate,
+  RecurringBillTemplateInput,
+  RecurringBillInstance,
+  RecurringBillsDashboard,
+} from '@/types/recurring-bills';
+
+export type {
+  PayableItem,
+  PayableSourceType,
+  PayableStatus,
+  PayablesDashboard,
+} from '@/types/payables';
+
 export type CreditTransaction = {
   id: number;
   creditCardId: number;
@@ -70,4 +137,26 @@ export type CreditTransaction = {
   notes: string | null;
   createdAt: string;
   competence?: string;
+  categoryId?: number | null;
+  categoryName?: string;
 };
+
+export type { Category, CategoryIcon, CategoryInput } from '@/types/categories';
+export type {
+  BudgetPlanMode,
+  DynamicBudgetSnapshot,
+  GoalProgress,
+  GoalProgressStatus,
+  MonthlyBudgetPlan,
+  MonthlyBudgetPlanInput,
+  SpendingGoal,
+  SpendingGoalInput,
+  SpendingPaceStatus,
+} from '@/types/budgeting';
+
+export type {
+  CategoryExpense,
+  PeriodPreset,
+  PeriodPresetId,
+  SpendingDashboard,
+} from '@/types/analytics';

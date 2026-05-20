@@ -26,3 +26,7 @@ export function setCdiAnnualRate(input: number): void {
 export function getCdiAnnualRatePercent(): number {
   return getCdiAnnualRate() * 100;
 }
+
+/** Alias — CDI global manual (mesmo valor usado em investimentos e contas remuneradas). */
+export const getCurrentCDI = getCdiAnnualRatePercent;
+export const setCurrentCDI = setCdiAnnualRate;

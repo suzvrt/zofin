@@ -37,29 +37,45 @@ export function Button({
     onPress();
   }
 
+  const flatStyle = StyleSheet.flatten(style);
+  const fillsWidth =
+    flatStyle?.flex === 1 ||
+    flatStyle?.alignSelf === 'stretch' ||
+    flatStyle?.width === '100%';
+
   return (
     <Pressable
       onPress={handlePress}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       disabled={disabled || loading}
+      style={[fillsWidth && styles.fill, style]}
     >
       <Animated.View
         style={[
           styles.base,
           styles[variant],
+          fillsWidth && styles.fillInner,
           (disabled || loading) && styles.disabled,
           animatedStyle,
-          style,
         ]}
       >
         {loading ? (
           <ActivityIndicator
-            color={variant === 'ghost' ? colors.primary : '#000'}
+            color={
+              variant === 'ghost'
+                ? colors.primary
+                : variant === 'danger'
+                  ? '#fff'
+                  : '#000'
+            }
             size="small"
           />
         ) : (
-          <Text style={[styles.label, styles[`${variant}Label` as keyof typeof styles]]}>
+          <Text
+            style={[styles.label, styles[`${variant}Label` as keyof typeof styles]]}
+            numberOfLines={1}
+          >
             {label}
           </Text>
         )}
@@ -69,12 +85,20 @@ export function Button({
 }
 
 const styles = StyleSheet.create({
+  fill: {
+    flex: 1,
+    minWidth: 0,
+  },
+  fillInner: {
+    width: '100%',
+  },
   base: {
     paddingVertical: spacing.sm + 4,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
+    minHeight: 44,
   },
   primary: {
     backgroundColor: colors.primary,
@@ -98,7 +122,7 @@ const styles = StyleSheet.create({
     color: '#000',
   },
   ghostLabel: {
-    color: colors.textMuted,
+    color: colors.text,
   },
   dangerLabel: {
     color: '#fff',
