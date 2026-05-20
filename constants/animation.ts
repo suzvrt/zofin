@@ -1,0 +1,29 @@
+import { Easing } from 'react-native-reanimated';
+
+export const SPRING = {
+  // Snappy: buttons, cards, FAB — instant but not rigid
+  snappy: { damping: 36, stiffness: 440, mass: 0.72 },
+  // Sheet open: smooth entry, minimal overshoot
+  sheetIn: { damping: 34, stiffness: 320, mass: 0.88 },
+  // Sheet close: slightly faster than open
+  sheetOut: { damping: 36, stiffness: 380, mass: 0.82 },
+  // Tab indicator sliding between tabs
+  indicator: { damping: 30, stiffness: 360, mass: 0.70 },
+  // Press feedback (icon/tab icon scale)
+  press: { damping: 32, stiffness: 500, mass: 0.60 },
+};
+
+export const TIMING = {
+  overlay: { duration: 190, easing: Easing.out(Easing.quad) },
+  fast:    { duration: 120, easing: Easing.out(Easing.quad) },
+  gentle:  { duration: 240, easing: Easing.inOut(Easing.quad) },
+};
+
+// Press feedback targets
+export const PRESS = {
+  scale:   0.965,
+  opacity: 0.72,
+  // Cards / list rows (slightly less pronounced)
+  cardScale:   0.975,
+  cardOpacity: 0.80,
+};

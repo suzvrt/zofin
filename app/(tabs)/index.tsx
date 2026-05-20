@@ -1,98 +1,181 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import {
+  FlatList,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from 'expo-router';
+import { MaterialIcons } from '@expo/vector-icons';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import { Card } from '@/components/Card';
+import { EmptyState } from '@/components/EmptyState';
+import { colors, font, spacing } from '@/constants/theme';
+import { getTotalBalance } from '@/services/accounts';
+import { getTransactions } from '@/services/transactions';
+import { Transaction } from '@/types';
+import { formatCurrency, formatDate } from '@/utils/format';
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const [balance, setBalance] = useState(0);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  const load = useCallback(() => {
+    setBalance(getTotalBalance());
+    setTransactions(getTransactions(10));
+  }, []);
+
+  useFocusEffect(load);
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <FlatList
+        data={transactions}
+        keyExtractor={(item) => String(item.id)}
+        contentContainerStyle={styles.content}
+        ListHeaderComponent={
+          <>
+            <Text style={styles.greeting}>Visão geral</Text>
+
+            <Card style={styles.balanceCard}>
+              <Text style={styles.balanceLabel}>Saldo total</Text>
+              <Text
+                style={[
+                  styles.balanceValue,
+                  { color: balance >= 0 ? colors.income : colors.expense },
+                ]}
+              >
+                {formatCurrency(balance)}
+              </Text>
+            </Card>
+
+            <Text style={styles.sectionTitle}>Transações recentes</Text>
+          </>
+        }
+        renderItem={({ item }) => <TransactionRow item={item} />}
+        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ListEmptyComponent={
+          <EmptyState
+            icon="receipt-long"
+            message="Sem transações"
+            subtitle="Adicione contas e transações para começar."
+          />
+        }
+      />
+    </SafeAreaView>
+  );
+}
+
+function TransactionRow({ item }: { item: Transaction }) {
+  const isIncome = item.type === 'income';
+  return (
+    <Card style={styles.txRow}>
+      <View
+        style={[
+          styles.txIcon,
+          { backgroundColor: isIncome ? `${colors.income}22` : `${colors.expense}22` },
+        ]}
+      >
+        <MaterialIcons
+          name={isIncome ? 'arrow-downward' : 'arrow-upward'}
+          size={18}
+          color={isIncome ? colors.income : colors.expense}
+        />
+      </View>
+      <View style={styles.txInfo}>
+        <Text style={styles.txDesc} numberOfLines={1}>
+          {item.description}
+        </Text>
+        <Text style={styles.txMeta}>
+          {item.accountName} · {formatDate(item.createdAt)}
+        </Text>
+      </View>
+      <Text
+        style={[
+          styles.txAmount,
+          { color: isIncome ? colors.income : colors.expense },
+        ]}
+      >
+        {isIncome ? '+' : '-'} {formatCurrency(item.amount)}
+      </Text>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
+  safe: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  content: {
+    padding: spacing.md,
+    paddingBottom: spacing.xl,
+    gap: spacing.sm,
+  },
+  greeting: {
+    color: colors.textMuted,
+    fontSize: font.sm,
+    fontWeight: '500',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    marginBottom: spacing.sm,
+    marginTop: spacing.md,
+  },
+  balanceCard: {
+    padding: spacing.lg,
+    marginBottom: spacing.md,
+    gap: spacing.xs,
+  },
+  balanceLabel: {
+    color: colors.textMuted,
+    fontSize: font.md,
+  },
+  balanceValue: {
+    fontSize: font.xxxl,
+    fontWeight: '700',
+    letterSpacing: -1,
+  },
+  sectionTitle: {
+    color: colors.textMuted,
+    fontSize: font.sm,
+    fontWeight: '600',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    marginTop: spacing.sm,
+    marginBottom: spacing.xs,
+  },
+  separator: {
+    height: spacing.sm,
+  },
+  txRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: spacing.md,
+    paddingVertical: spacing.sm + 2,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  txIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  txInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  txDesc: {
+    color: colors.text,
+    fontSize: font.md,
+    fontWeight: '500',
+  },
+  txMeta: {
+    color: colors.textMuted,
+    fontSize: font.sm,
+  },
+  txAmount: {
+    fontSize: font.md,
+    fontWeight: '600',
   },
 });
