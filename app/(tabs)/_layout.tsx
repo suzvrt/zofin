@@ -25,7 +25,8 @@ const TAB_CONFIG: Record<string, { icon: IconName; label: string }> = {
   index:        { icon: 'home',                    label: 'Home' },
   accounts:     { icon: 'account-balance-wallet',  label: 'Contas' },
   cards:        { icon: 'credit-card',             label: 'Cartões' },
-  transactions: { icon: 'swap-vert',               label: 'Transações' },
+  investments:  { icon: 'trending-up',             label: 'Invest.' },
+  transactions: { icon: 'swap-vert',               label: 'Tx' },
 };
 
 function AnimatedTabBar({ state, navigation }: BottomTabBarProps) {

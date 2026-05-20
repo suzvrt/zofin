@@ -13,16 +13,19 @@ import { Card } from '@/components/Card';
 import { EmptyState } from '@/components/EmptyState';
 import { colors, font, spacing } from '@/constants/theme';
 import { getTotalBalance } from '@/services/accounts';
+import { getDashboard } from '@/services/investments';
 import { getTransactions } from '@/services/transactions';
 import { Transaction } from '@/types';
 import { formatCurrency, formatDate } from '@/utils/format';
 
 export default function HomeScreen() {
   const [balance, setBalance] = useState(0);
+  const [invested, setInvested] = useState(0);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
 
   const load = useCallback(() => {
     setBalance(getTotalBalance());
+    setInvested(getDashboard().totalInvested);
     setTransactions(getTransactions(10));
   }, []);
 
@@ -39,7 +42,7 @@ export default function HomeScreen() {
             <Text style={styles.greeting}>Visão geral</Text>
 
             <Card style={styles.balanceCard}>
-              <Text style={styles.balanceLabel}>Saldo total</Text>
+              <Text style={styles.balanceLabel}>Saldo disponível</Text>
               <Text
                 style={[
                   styles.balanceValue,
@@ -48,6 +51,11 @@ export default function HomeScreen() {
               >
                 {formatCurrency(balance)}
               </Text>
+              {invested > 0 && (
+                <Text style={styles.investedHint}>
+                  Patrimônio investido: {formatCurrency(invested)} · ver aba Invest.
+                </Text>
+              )}
             </Card>
 
             <Text style={styles.sectionTitle}>Transações recentes</Text>
@@ -135,6 +143,11 @@ const styles = StyleSheet.create({
     fontSize: font.xxxl,
     fontWeight: '700',
     letterSpacing: -1,
+  },
+  investedHint: {
+    color: colors.textMuted,
+    fontSize: font.sm,
+    marginTop: spacing.xs,
   },
   sectionTitle: {
     color: colors.textMuted,

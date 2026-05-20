@@ -48,6 +48,15 @@ export type Invoice = {
   displayStatus?: InvoiceStatus;
 };
 
+export type {
+  Investment,
+  InvestmentDashboard,
+  InvestmentSnapshot,
+  InvestmentType,
+  FixedIncomeSubtype,
+  RateType,
+} from '@/types/investments';
+
 export type CreditTransaction = {
   id: number;
   creditCardId: number;

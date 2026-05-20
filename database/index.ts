@@ -63,7 +63,45 @@ db.execSync(`
     FOREIGN KEY (creditCardId) REFERENCES credit_cards(id),
     FOREIGN KEY (invoiceId) REFERENCES invoices(id)
   );
+
+  CREATE TABLE IF NOT EXISTS investment_settings (
+    key TEXT PRIMARY KEY NOT NULL,
+    value TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS investments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL CHECK(type IN ('fixed_income', 'fii')),
+    subtype TEXT,
+    initialValue REAL NOT NULL,
+    startDate TEXT NOT NULL,
+    notes TEXT,
+    createdAt TEXT NOT NULL,
+    rateType TEXT CHECK(rateType IN ('cdi_percent', 'fixed_annual')),
+    cdiPercent REAL,
+    fixedAnnualRate REAL,
+    manualCurrentValue REAL,
+    ticker TEXT,
+    quantity REAL,
+    averagePrice REAL,
+    currentQuote REAL,
+    monthlyDividend REAL
+  );
+
+  CREATE TABLE IF NOT EXISTS investment_snapshots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    investmentId INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    value REAL NOT NULL,
+    createdAt TEXT NOT NULL,
+    FOREIGN KEY (investmentId) REFERENCES investments(id)
+  );
 `);
+
+db.runSync(
+  `INSERT OR IGNORE INTO investment_settings (key, value) VALUES ('cdi_annual_rate', '0.1415')`
+);
 
 try {
   db.execSync(
