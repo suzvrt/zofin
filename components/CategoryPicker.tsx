@@ -10,6 +10,7 @@ import {
 import { MaterialIcons } from '@expo/vector-icons';
 
 import { AppBottomSheet } from '@/components/AppBottomSheet';
+import { formStyles } from '@/components/form/form-styles';
 import { colors, font, radius, spacing } from '@/constants/theme';
 import { Button } from '@/components/Button';
 import { createCategory, getCategories } from '@/services/category-services';
@@ -20,6 +21,7 @@ type Props = {
   onChange: (categoryId: number | null) => void;
   label?: string;
   allowNone?: boolean;
+  error?: string;
 };
 
 export function CategoryPicker({
@@ -27,6 +29,7 @@ export function CategoryPicker({
   onChange,
   label = 'Categoria',
   allowNone = true,
+  error,
 }: Props) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -73,30 +76,31 @@ export function CategoryPicker({
 
   return (
     <View style={styles.wrap}>
-      <Text style={styles.label}>{label}</Text>
+      <Text style={formStyles.label}>{label}</Text>
       <Pressable
         onPress={() => setSheetOpen(true)}
-        style={styles.trigger}
+        style={[formStyles.selectTrigger, error ? formStyles.selectTriggerError : null]}
         accessibilityRole="button"
       >
         {selected ? (
           <>
             <CategoryIconView icon={selected.icon} />
-            <Text style={styles.triggerText} numberOfLines={1}>
+            <Text style={formStyles.selectValue} numberOfLines={1}>
               {selected.name}
             </Text>
           </>
         ) : (
-          <Text style={styles.placeholder}>Selecionar categoria</Text>
+          <Text style={formStyles.selectPlaceholder}>Selecionar categoria</Text>
         )}
         <MaterialIcons name="expand-more" size={20} color={colors.textMuted} />
       </Pressable>
+      {error ? <Text style={formStyles.errorText}>{error}</Text> : null}
 
       <AppBottomSheet visible={sheetOpen} onClose={() => setSheetOpen(false)}>
         <View style={styles.sheet}>
           <Text style={styles.sheetTitle}>{label}</Text>
           <TextInput
-            style={styles.search}
+            style={formStyles.input}
             value={query}
             onChangeText={setQuery}
             placeholder="Buscar..."
@@ -127,7 +131,7 @@ export function CategoryPicker({
           </ScrollView>
           <View style={styles.createRow}>
             <TextInput
-              style={styles.createInput}
+              style={[formStyles.input, styles.createInput]}
               value={newName}
               onChangeText={setNewName}
               placeholder="Nova categoria..."
@@ -183,29 +187,6 @@ function CategoryIconView({ icon }: { icon: CategoryIcon | null }) {
 
 const styles = StyleSheet.create({
   wrap: { gap: spacing.xs },
-  label: { color: colors.textMuted, fontSize: font.sm, fontWeight: '500' },
-  trigger: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 4,
-  },
-  triggerText: {
-    flex: 1,
-    color: colors.text,
-    fontSize: font.md,
-    fontWeight: '500',
-  },
-  placeholder: {
-    flex: 1,
-    color: colors.textSubtle,
-    fontSize: font.md,
-  },
   sheet: {
     padding: spacing.lg,
     paddingBottom: spacing.xl,
@@ -216,16 +197,6 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: font.xl,
     fontWeight: '700',
-  },
-  search: {
-    backgroundColor: colors.card,
-    color: colors.text,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 2,
-    fontSize: font.md,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   list: { maxHeight: 300 },
   row: {
@@ -261,15 +232,5 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
     paddingTop: spacing.md,
   },
-  createInput: {
-    flex: 1,
-    backgroundColor: colors.card,
-    color: colors.text,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 2,
-    fontSize: font.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
+  createInput: { flex: 1 },
 });

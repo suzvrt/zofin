@@ -1,27 +1,33 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  Alert,
   FlatList,
   Keyboard,
   Pressable,
   StyleSheet,
   Switch,
   Text,
-  TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect, useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
+import { useFocusEffect } from 'expo-router';
+import { Stack } from 'expo-router';
 
 import { AppBottomSheet } from '@/components/AppBottomSheet';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { CategoryPicker } from '@/components/CategoryPicker';
+import { CurrencyInput } from '@/components/CurrencyInput';
+import { FormField } from '@/components/form/FormField';
+import { FormInput } from '@/components/form/FormInput';
+import { formStyles } from '@/components/form/form-styles';
+import { ScreenContainer } from '@/components/navigation/ScreenContainer';
+import { StackHeaderButton } from '@/components/navigation/StackHeaderButton';
 import { EmptyState } from '@/components/EmptyState';
 import { FinancialThermometer } from '@/components/FinancialThermometer';
 import { GoalProgressBar } from '@/components/GoalProgressBar';
 import { colors, font, radius, spacing } from '@/constants/theme';
+import { useFormValidation } from '@/hooks/useFormValidation';
+import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
 import { getRecurringFixedExpensesEstimate } from '@/services/budgeting-helpers';
 import {
   deactivateMonthlyBudgetPlan,
@@ -36,7 +42,6 @@ import {
   getSpendingGoals,
   updateSpendingGoal,
 } from '@/services/budgeting-services';
-import { getCategories } from '@/services/category-services';
 import type {
   BudgetPlanMode,
   DynamicBudgetSnapshot,
@@ -44,11 +49,11 @@ import type {
   MonthlyBudgetPlan,
   SpendingGoal,
 } from '@/types';
-import { parseAmount } from '@/utils/parse';
+import { centsToReais, reaisToCents } from '@/utils/currency';
 import { formatCurrency } from '@/utils/format';
 
 export default function BudgetScreen() {
-  const router = useRouter();
+  const { confirm, alert } = useConfirmDialog();
   const [goals, setGoals] = useState<SpendingGoal[]>([]);
   const [progress, setProgress] = useState<GoalProgress[]>([]);
   const [snapshot, setSnapshot] = useState<DynamicBudgetSnapshot | null>(null);
@@ -57,16 +62,18 @@ export default function BudgetScreen() {
   const [goalSheetOpen, setGoalSheetOpen] = useState(false);
   const [planSheetOpen, setPlanSheetOpen] = useState(false);
   const [editing, setEditing] = useState<SpendingGoal | null>(null);
-  const [limit, setLimit] = useState('');
+  const [limitCents, setLimitCents] = useState(0);
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [isGlobal, setIsGlobal] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const [planMode, setPlanMode] = useState<BudgetPlanMode>('savings_goal');
-  const [monthlyIncome, setMonthlyIncome] = useState('');
-  const [fixedExpenses, setFixedExpenses] = useState('');
-  const [targetAmount, setTargetAmount] = useState('');
+  const [monthlyIncomeCents, setMonthlyIncomeCents] = useState(0);
+  const [fixedExpensesCents, setFixedExpensesCents] = useState(0);
+  const [targetAmountCents, setTargetAmountCents] = useState(0);
   const [useActualIncome, setUseActualIncome] = useState(false);
+  const goalValidation = useFormValidation();
+  const planValidation = useFormValidation();
 
   const load = useCallback(() => {
     setGoals(getSpendingGoals(true));
@@ -78,63 +85,93 @@ export default function BudgetScreen() {
   useFocusEffect(load);
 
   const projectedVariable = useMemo(() => {
-    const income = parseAmount(monthlyIncome) ?? 0;
-    const fixed = parseAmount(fixedExpenses) ?? 0;
-    const target = parseAmount(targetAmount) ?? 0;
+    const income = centsToReais(monthlyIncomeCents);
+    const fixed = centsToReais(fixedExpensesCents);
+    const target = centsToReais(targetAmountCents);
     if (planMode === 'variable_cap') return target;
     return Math.max(0, income - fixed - target);
-  }, [planMode, monthlyIncome, fixedExpenses, targetAmount]);
+  }, [planMode, monthlyIncomeCents, fixedExpensesCents, targetAmountCents]);
 
   function openCreate() {
     setEditing(null);
-    setLimit('');
+    setLimitCents(0);
     setCategoryId(null);
     setIsGlobal(false);
+    goalValidation.resetAttempted();
     setGoalSheetOpen(true);
   }
 
   function openEdit(goal: SpendingGoal) {
     setEditing(goal);
-    setLimit(String(goal.monthlyLimit));
+    setLimitCents(reaisToCents(goal.monthlyLimit));
     setIsGlobal(goal.categoryId == null);
     setCategoryId(goal.categoryId);
+    goalValidation.resetAttempted();
     setGoalSheetOpen(true);
   }
+
+  const goalFormErrors = useMemo(() => {
+    const errors: { limit?: string; category?: string } = {};
+    if (limitCents <= 0) {
+      errors.limit = 'Campo obrigatório';
+    }
+    if (!isGlobal && categoryId == null) {
+      errors.category = 'Selecione uma categoria';
+    }
+    return errors;
+  }, [limitCents, isGlobal, categoryId]);
+
+  const hasGoalFormErrors = Object.keys(goalFormErrors).length > 0;
 
   function openPlanSheet() {
     const existing = getMonthlyBudgetPlan();
     if (existing) {
       setPlanMode(existing.mode);
-      setMonthlyIncome(String(existing.monthlyIncome));
-      setFixedExpenses(String(existing.fixedExpenses));
-      setTargetAmount(String(existing.targetAmount));
+      setMonthlyIncomeCents(reaisToCents(existing.monthlyIncome));
+      setFixedExpensesCents(reaisToCents(existing.fixedExpenses));
+      setTargetAmountCents(reaisToCents(existing.targetAmount));
       setUseActualIncome(existing.useActualIncome);
     } else {
       setPlanMode('savings_goal');
-      setMonthlyIncome('');
-      setFixedExpenses('');
-      setTargetAmount('');
+      setMonthlyIncomeCents(0);
+      setFixedExpensesCents(0);
+      setTargetAmountCents(0);
       setUseActualIncome(false);
     }
+    planValidation.resetAttempted();
     setPlanSheetOpen(true);
   }
+
+  const planFormErrors = useMemo(() => {
+    const errors: { targetAmount?: string } = {};
+    const target = centsToReais(targetAmountCents);
+    if (planMode === 'variable_cap' && targetAmountCents <= 0) {
+      errors.targetAmount = 'Informe um valor válido';
+    }
+    return errors;
+  }, [targetAmountCents, planMode]);
+
+  const hasPlanFormErrors = Object.keys(planFormErrors).length > 0;
 
   function applyFixedSuggestion() {
     const estimate = getRecurringFixedExpensesEstimate();
     if (estimate > 0) {
-      setFixedExpenses(String(estimate));
+      setFixedExpensesCents(reaisToCents(estimate));
     } else {
-      Alert.alert(
-        'Sem contas fixas',
-        'Cadastre contas recorrentes do tipo fixo para obter uma sugestão.'
-      );
+      alert({
+        title: 'Sem contas fixas',
+        message:
+          'Cadastre contas recorrentes do tipo fixo para obter uma sugestão.',
+        variant: 'info',
+      });
     }
   }
 
   function handleSaveGoal() {
-    const parsed = parseAmount(limit);
-    if (parsed == null || parsed <= 0) return;
+    goalValidation.markAttempted();
+    if (hasGoalFormErrors) return;
 
+    const parsed = centsToReais(limitCents);
     setLoading(true);
     try {
       const input = {
@@ -151,24 +188,23 @@ export default function BudgetScreen() {
       setGoalSheetOpen(false);
       load();
     } catch (e) {
-      Alert.alert('Erro', e instanceof Error ? e.message : 'Não foi possível salvar.');
+      alert({
+        title: 'Erro',
+        message: e instanceof Error ? e.message : 'Não foi possível salvar.',
+        variant: 'error',
+      });
     } finally {
       setLoading(false);
     }
   }
 
   function handleSavePlan() {
-    const income = parseAmount(monthlyIncome) ?? 0;
-    const fixed = parseAmount(fixedExpenses) ?? 0;
-    const target = parseAmount(targetAmount);
-    if (target == null || target < 0) {
-      Alert.alert('Erro', 'Informe um valor válido para a meta.');
-      return;
-    }
-    if (planMode === 'variable_cap' && target <= 0) {
-      Alert.alert('Erro', 'Informe o teto de consumo variável.');
-      return;
-    }
+    planValidation.markAttempted();
+    if (hasPlanFormErrors) return;
+
+    const income = centsToReais(monthlyIncomeCents);
+    const fixed = centsToReais(fixedExpensesCents);
+    const target = centsToReais(targetAmountCents);
 
     setLoading(true);
     try {
@@ -184,58 +220,54 @@ export default function BudgetScreen() {
       setPlanSheetOpen(false);
       load();
     } catch (e) {
-      Alert.alert('Erro', e instanceof Error ? e.message : 'Não foi possível salvar.');
+      alert({
+        title: 'Erro',
+        message: e instanceof Error ? e.message : 'Não foi possível salvar.',
+        variant: 'error',
+      });
     } finally {
       setLoading(false);
     }
   }
 
   function handleDeactivatePlan() {
-    Alert.alert(
-      'Desativar ritmo',
-      'O termômetro deixará de aparecer no início. Metas por categoria continuam ativas.',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Desativar',
-          style: 'destructive',
-          onPress: () => {
-            deactivateMonthlyBudgetPlan();
-            load();
-          },
-        },
-      ]
-    );
+    confirm({
+      title: 'Desativar ritmo',
+      message:
+        'O termômetro deixará de aparecer no início. Metas por categoria continuam ativas.',
+      confirmLabel: 'Desativar',
+      destructive: true,
+      onConfirm: () => {
+        deactivateMonthlyBudgetPlan();
+        load();
+      },
+    });
   }
 
   function handleDelete(goal: SpendingGoal) {
-    Alert.alert('Excluir meta', 'Deseja remover esta meta de gastos?', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Excluir',
-        style: 'destructive',
-        onPress: () => {
-          deleteSpendingGoal(goal.id);
-          load();
-        },
+    confirm({
+      title: 'Excluir meta',
+      message: 'Deseja remover esta meta de gastos?',
+      confirmLabel: 'Excluir',
+      destructive: true,
+      onConfirm: () => {
+        deleteSpendingGoal(goal.id);
+        load();
       },
-    ]);
+    });
   }
 
-  const categories = getCategories();
-
   return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
-          <MaterialIcons name="arrow-back" size={24} color={colors.text} />
-        </Pressable>
-        <Text style={styles.title}>Orçamento</Text>
-        <Pressable onPress={openCreate} hitSlop={12}>
-          <MaterialIcons name="add" size={26} color={colors.primary} />
-        </Pressable>
-      </View>
-
+    <>
+      <Stack.Screen
+        options={{
+          title: 'Orçamento',
+          headerRight: () => (
+            <StackHeaderButton icon="add" iconSize={26} onPress={openCreate} />
+          ),
+        }}
+      />
+      <ScreenContainer>
       <FlatList
         data={goals}
         keyExtractor={(item) => String(item.id)}
@@ -356,7 +388,7 @@ export default function BudgetScreen() {
             </View>
 
             <View style={styles.switchRow}>
-              <Text style={styles.fieldLabel}>Usar receitas reais do mês</Text>
+              <Text style={formStyles.label}>Usar receitas reais do mês</Text>
               <Switch
                 value={useActualIncome}
                 onValueChange={setUseActualIncome}
@@ -366,56 +398,46 @@ export default function BudgetScreen() {
             </View>
 
             {!useActualIncome && (
-              <View style={styles.field}>
-                <Text style={styles.fieldLabel}>Receita mensal estimada (R$)</Text>
-                <TextInput
-                  style={styles.input}
-                  value={monthlyIncome}
-                  onChangeText={setMonthlyIncome}
-                  keyboardType="decimal-pad"
-                  placeholder="0,00"
-                  placeholderTextColor={colors.textSubtle}
+              <FormField label="Receita mensal estimada (R$)">
+                <CurrencyInput
+                  valueCents={monthlyIncomeCents}
+                  onChangeCents={setMonthlyIncomeCents}
                 />
-              </View>
+              </FormField>
             )}
 
-            <View style={styles.field}>
+            <View style={formStyles.fieldGroup}>
               <View style={styles.fieldHeader}>
-                <Text style={styles.fieldLabel}>Despesas fixas do mês (R$)</Text>
+                <Text style={formStyles.label}>Despesas fixas do mês (R$)</Text>
                 <Pressable onPress={applyFixedSuggestion} hitSlop={8}>
                   <Text style={styles.suggestLink}>Sugerir</Text>
                 </Pressable>
               </View>
-              <Text style={styles.fieldHint}>
+              <Text style={formStyles.hintText}>
                 Aluguel, internet, financiamentos — não entram no ritmo diário.
               </Text>
-              <TextInput
-                style={styles.input}
-                value={fixedExpenses}
-                onChangeText={setFixedExpenses}
-                keyboardType="decimal-pad"
-                placeholder="0,00"
-                placeholderTextColor={colors.textSubtle}
+              <CurrencyInput
+                valueCents={fixedExpensesCents}
+                onChangeCents={setFixedExpensesCents}
               />
             </View>
 
-            <View style={styles.field}>
-              <Text style={styles.fieldLabel}>
-                {planMode === 'savings_goal'
+            <FormField
+              label={
+                planMode === 'savings_goal'
                   ? 'Quero economizar por mês (R$)'
-                  : 'Gasto máximo variável por mês (R$)'}
-              </Text>
-              <TextInput
-                style={styles.input}
-                value={targetAmount}
-                onChangeText={setTargetAmount}
-                keyboardType="decimal-pad"
-                placeholder="0,00"
-                placeholderTextColor={colors.textSubtle}
+                  : 'Gasto máximo variável por mês (R$)'
+              }
+              error={planValidation.fieldError(planFormErrors.targetAmount)}
+            >
+              <CurrencyInput
+                valueCents={targetAmountCents}
+                onChangeCents={setTargetAmountCents}
+                error={planValidation.fieldError(planFormErrors.targetAmount)}
               />
-            </View>
+            </FormField>
 
-            {(parseAmount(targetAmount) ?? 0) > 0 && (
+            {targetAmountCents > 0 && (
               <View style={styles.previewBox}>
                 <Text style={styles.previewLabel}>Orçamento variável estimado</Text>
                 <Text style={styles.previewValue}>
@@ -435,7 +457,6 @@ export default function BudgetScreen() {
                 label="Salvar"
                 onPress={handleSavePlan}
                 loading={loading}
-                disabled={parseAmount(targetAmount) == null}
                 style={styles.flex1}
               />
             </View>
@@ -476,20 +497,20 @@ export default function BudgetScreen() {
               onChange={setCategoryId}
               label="Categoria"
               allowNone={false}
+              error={goalValidation.fieldError(goalFormErrors.category)}
             />
           )}
 
-          <View style={styles.field}>
-            <Text style={styles.fieldLabel}>Limite mensal (R$)</Text>
-            <TextInput
-              style={styles.input}
-              value={limit}
-              onChangeText={setLimit}
-              keyboardType="decimal-pad"
-              placeholder="0,00"
-              placeholderTextColor={colors.textSubtle}
+          <FormField
+            label="Limite mensal (R$)"
+            error={goalValidation.fieldError(goalFormErrors.limit)}
+          >
+            <CurrencyInput
+              valueCents={limitCents}
+              onChangeCents={setLimitCents}
+              error={goalValidation.fieldError(goalFormErrors.limit)}
             />
-          </View>
+          </FormField>
 
           <View style={styles.actions}>
             <Button
@@ -502,32 +523,17 @@ export default function BudgetScreen() {
               label="Salvar"
               onPress={handleSaveGoal}
               loading={loading}
-              disabled={parseAmount(limit) == null || (!isGlobal && categoryId == null)}
               style={styles.flex1}
             />
           </View>
         </View>
       </AppBottomSheet>
-    </SafeAreaView>
+      </ScreenContainer>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    gap: spacing.md,
-  },
-  title: {
-    flex: 1,
-    color: colors.text,
-    fontSize: font.lg,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
   content: { padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.sm },
   planCard: { padding: spacing.md, gap: spacing.md, marginBottom: spacing.md },
   planHeader: {
@@ -584,25 +590,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.md,
   },
-  field: { gap: spacing.xs },
   fieldHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  fieldLabel: { color: colors.textMuted, fontSize: font.sm, fontWeight: '500' },
-  fieldHint: { color: colors.textSubtle, fontSize: font.sm, lineHeight: 18 },
   suggestLink: { color: colors.primary, fontSize: font.sm, fontWeight: '600' },
-  input: {
-    backgroundColor: colors.card,
-    color: colors.text,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 4,
-    fontSize: font.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
   previewBox: {
     backgroundColor: colors.primaryMuted,
     borderRadius: radius.md,

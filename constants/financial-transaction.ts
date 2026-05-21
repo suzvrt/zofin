@@ -4,7 +4,10 @@ export type FinancialTransactionType =
   | 'income'
   | 'transfer'
   | 'credit_card_purchase'
-  | 'invoice_payment';
+  | 'invoice_payment'
+  | 'investment_yield'
+  | 'investment_deposit'
+  | 'investment_withdrawal';
 
 export type TransactionRules = {
   affectsAnalytics: boolean;
@@ -21,6 +24,9 @@ export const TRANSACTION_RULES: Record<
   transfer: { affectsAnalytics: false, affectsBalance: true },
   credit_card_purchase: { affectsAnalytics: true, affectsBalance: false },
   invoice_payment: { affectsAnalytics: false, affectsBalance: true },
+  investment_yield: { affectsAnalytics: false, affectsBalance: true },
+  investment_deposit: { affectsAnalytics: false, affectsBalance: true },
+  investment_withdrawal: { affectsAnalytics: false, affectsBalance: true },
 };
 
 export function getTransactionRules(
@@ -39,7 +45,14 @@ export function defaultAffectsAnalytics(
 export function toBalanceDirection(
   transactionType: FinancialTransactionType
 ): 'income' | 'expense' {
-  return transactionType === 'income' ? 'income' : 'expense';
+  if (
+    transactionType === 'income' ||
+    transactionType === 'investment_yield' ||
+    transactionType === 'investment_withdrawal'
+  ) {
+    return 'income';
+  }
+  return 'expense';
 }
 
 /** Gastos que aceitam categoria (metas e analytics). */
@@ -57,4 +70,18 @@ export const TRANSACTION_TYPE_LABELS: Record<FinancialTransactionType, string> =
   transfer: 'Transferência',
   credit_card_purchase: 'Compra no cartão',
   invoice_payment: 'Pagamento de fatura',
+  investment_yield: 'Rendimento de investimento',
+  investment_deposit: 'Aporte em investimento',
+  investment_withdrawal: 'Resgate de investimento',
 };
+
+/** Movimentações de patrimônio — não entram em gastos/receitas de consumo. */
+export function isInvestmentTransactionType(
+  transactionType: FinancialTransactionType
+): boolean {
+  return (
+    transactionType === 'investment_yield' ||
+    transactionType === 'investment_deposit' ||
+    transactionType === 'investment_withdrawal'
+  );
+}

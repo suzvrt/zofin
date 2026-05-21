@@ -1,6 +1,5 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
-  Alert,
   FlatList,
   Keyboard,
   Pressable,
@@ -8,22 +7,25 @@ import {
   StyleSheet,
   Switch,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
-import Animated from 'react-native-reanimated';
-
 import { AppBottomSheet } from '@/components/AppBottomSheet';
 import { Button } from '@/components/Button';
+import { CurrencyInput } from '@/components/CurrencyInput';
+import { FormField } from '@/components/form/FormField';
+import { FormInput } from '@/components/form/FormInput';
+import { formStyles } from '@/components/form/form-styles';
 import { Card } from '@/components/Card';
 import { EmptyState } from '@/components/EmptyState';
 import { FAB } from '@/components/FAB';
 import { CARD_COLORS } from '@/constants/cardColors';
 import { colors, font, radius, spacing } from '@/constants/theme';
-import { usePressAnimation } from '@/hooks/usePressAnimation';
+import { useFormValidation } from '@/hooks/useFormValidation';
+import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
+import { PressableCard } from '@/components/PressableCard';
 import { haptic } from '@/utils/haptics';
 import { getAccounts } from '@/services/accounts';
 import {
@@ -34,10 +36,12 @@ import {
 } from '@/services/creditCards';
 import { Account, CreditCard } from '@/types';
 import { formatCurrency } from '@/utils/format';
-import { parseAmount, parseDay } from '@/utils/parse';
+import { centsToReais, reaisToCents } from '@/utils/currency';
+import { parseDay } from '@/utils/parse';
 
 export default function CardsScreen() {
   const router = useRouter();
+  const { confirm, alert } = useConfirmDialog();
   const [cards, setCards] = useState<CreditCard[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [sheetVisible, setSheetVisible] = useState(false);
@@ -46,12 +50,13 @@ export default function CardsScreen() {
 
   const [name, setName] = useState('');
   const [brand, setBrand] = useState('');
-  const [limit, setLimit] = useState('');
+  const [limitCents, setLimitCents] = useState(0);
   const [accountId, setAccountId] = useState<number | null>(null);
   const [closingDay, setClosingDay] = useState('5');
   const [dueDay, setDueDay] = useState('12');
   const [color, setColor] = useState<string>(CARD_COLORS[0]);
   const [active, setActive] = useState(true);
+  const { markAttempted, resetAttempted, fieldError } = useFormValidation();
 
   const load = useCallback(() => {
     setCards(getCreditCards());
@@ -65,12 +70,13 @@ export default function CardsScreen() {
   function resetForm() {
     setName('');
     setBrand('');
-    setLimit('');
+    setLimitCents(0);
     setClosingDay('5');
     setDueDay('12');
     setColor(CARD_COLORS[0]);
     setActive(true);
     if (accounts.length > 0) setAccountId(accounts[0].id);
+    resetAttempted();
   }
 
   function openCreate() {
@@ -83,7 +89,7 @@ export default function CardsScreen() {
     setEditing(card);
     setName(card.name);
     setBrand(card.brand ?? '');
-    setLimit(String(card.creditLimit));
+    setLimitCents(reaisToCents(card.creditLimit));
     setAccountId(card.accountId);
     setClosingDay(String(card.closingDay));
     setDueDay(String(card.dueDay));
@@ -97,13 +103,45 @@ export default function CardsScreen() {
     setSheetVisible(false);
   }
 
-  function handleSave() {
-    const creditLimit = parseAmount(limit);
-    const close = parseDay(closingDay);
-    const due = parseDay(dueDay);
-    if (!name.trim() || creditLimit === null || close === null || due === null || !accountId) {
-      return;
+  const formErrors = useMemo(() => {
+    const errors: {
+      name?: string;
+      limit?: string;
+      account?: string;
+      closingDay?: string;
+      dueDay?: string;
+    } = {};
+
+    if (!name.trim()) errors.name = 'Campo obrigatório';
+
+    if (limitCents <= 0) {
+      errors.limit = 'Campo obrigatório';
     }
+
+    if (accounts.length > 0 && !accountId) {
+      errors.account = 'Selecione uma conta';
+    }
+
+    if (parseDay(closingDay) === null) {
+      errors.closingDay = closingDay.trim() ? 'Dia inválido (1–31)' : 'Campo obrigatório';
+    }
+
+    if (parseDay(dueDay) === null) {
+      errors.dueDay = dueDay.trim() ? 'Dia inválido (1–31)' : 'Campo obrigatório';
+    }
+
+    return errors;
+  }, [name, limitCents, accounts.length, accountId, closingDay, dueDay]);
+
+  const hasFormErrors = Object.keys(formErrors).length > 0;
+
+  function handleSave() {
+    markAttempted();
+    if (hasFormErrors) return;
+
+    const creditLimit = centsToReais(limitCents);
+    const close = parseDay(closingDay)!;
+    const due = parseDay(dueDay)!;
 
     setLoading(true);
     try {
@@ -126,7 +164,11 @@ export default function CardsScreen() {
       setSheetVisible(false);
       load();
     } catch (e) {
-      Alert.alert('Erro', e instanceof Error ? e.message : 'Não foi possível salvar.');
+      alert({
+        title: 'Erro',
+        message: e instanceof Error ? e.message : 'Não foi possível salvar.',
+        variant: 'error',
+      });
     } finally {
       setLoading(false);
     }
@@ -134,35 +176,27 @@ export default function CardsScreen() {
 
   function handleDelete() {
     if (!editing) return;
-    Alert.alert(
-      'Excluir cartão',
-      `Deseja excluir "${editing.name}"? Só é possível se não houver faturas em aberto.`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Excluir',
-          style: 'destructive',
-          onPress: () => {
-            try {
-              deleteCreditCard(editing.id);
-              Keyboard.dismiss();
-              setSheetVisible(false);
-              load();
-            } catch (e) {
-              Alert.alert('Erro', e instanceof Error ? e.message : 'Não foi possível excluir.');
-            }
-          },
-        },
-      ]
-    );
+    confirm({
+      title: 'Excluir cartão',
+      message: `Deseja excluir "${editing.name}"? Só é possível se não houver faturas em aberto.`,
+      confirmLabel: 'Excluir',
+      destructive: true,
+      onConfirm: () => {
+        try {
+          deleteCreditCard(editing.id);
+          Keyboard.dismiss();
+          setSheetVisible(false);
+          load();
+        } catch (e) {
+          alert({
+            title: 'Erro',
+            message: e instanceof Error ? e.message : 'Não foi possível excluir.',
+            variant: 'error',
+          });
+        }
+      },
+    });
   }
-
-  const canSave =
-    name.trim().length > 0 &&
-    !!accountId &&
-    parseAmount(limit) !== null &&
-    parseDay(closingDay) !== null &&
-    parseDay(dueDay) !== null;
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -204,40 +238,34 @@ export default function CardsScreen() {
             {editing ? 'Editar cartão' : 'Novo cartão'}
           </Text>
 
-          <Field label="Nome">
-            <TextInput
-              style={styles.input}
+          <FormField label="Nome" error={fieldError(formErrors.name)}>
+            <FormInput
               value={name}
               onChangeText={setName}
               placeholder="Ex: Nubank Ultravioleta"
-              placeholderTextColor={colors.textSubtle}
+              error={fieldError(formErrors.name)}
             />
-          </Field>
+          </FormField>
 
-          <Field label="Bandeira (opcional)">
-            <TextInput
-              style={styles.input}
+          <FormField label="Bandeira (opcional)">
+            <FormInput
               value={brand}
               onChangeText={setBrand}
               placeholder="Ex: Visa, Mastercard"
-              placeholderTextColor={colors.textSubtle}
             />
-          </Field>
+          </FormField>
 
-          <Field label="Limite (R$)">
-            <TextInput
-              style={styles.input}
-              value={limit}
-              onChangeText={setLimit}
-              placeholder="0,00"
-              placeholderTextColor={colors.textSubtle}
-              keyboardType="decimal-pad"
+          <FormField label="Limite (R$)" error={fieldError(formErrors.limit)}>
+            <CurrencyInput
+              valueCents={limitCents}
+              onChangeCents={setLimitCents}
+              error={fieldError(formErrors.limit)}
             />
-          </Field>
+          </FormField>
 
-          <Field label="Conta para pagamento da fatura">
+          <FormField label="Conta para pagamento da fatura" error={fieldError(formErrors.account)}>
             {accounts.length === 0 ? (
-              <Text style={styles.warn}>Cadastre uma conta primeiro.</Text>
+              <Text style={formStyles.errorText}>Cadastre uma conta primeiro.</Text>
             ) : (
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                 {accounts.map((acc) => (
@@ -258,32 +286,40 @@ export default function CardsScreen() {
                 ))}
               </ScrollView>
             )}
-          </Field>
+          </FormField>
 
           <View style={styles.row}>
-            <Field label="Fechamento (dia)" style={styles.flex1}>
-              <TextInput
-                style={styles.input}
+            <FormField
+              label="Fechamento (dia)"
+              style={styles.flex1}
+              error={fieldError(formErrors.closingDay)}
+            >
+              <FormInput
                 value={closingDay}
                 onChangeText={setClosingDay}
                 keyboardType="number-pad"
                 maxLength={2}
-                placeholderTextColor={colors.textSubtle}
+                placeholder="5"
+                error={fieldError(formErrors.closingDay)}
               />
-            </Field>
-            <Field label="Vencimento (dia)" style={styles.flex1}>
-              <TextInput
-                style={styles.input}
+            </FormField>
+            <FormField
+              label="Vencimento (dia)"
+              style={styles.flex1}
+              error={fieldError(formErrors.dueDay)}
+            >
+              <FormInput
                 value={dueDay}
                 onChangeText={setDueDay}
                 keyboardType="number-pad"
                 maxLength={2}
-                placeholderTextColor={colors.textSubtle}
+                placeholder="12"
+                error={fieldError(formErrors.dueDay)}
               />
-            </Field>
+            </FormField>
           </View>
 
-          <Field label="Cor">
+          <FormField label="Cor">
             <View style={styles.colorRow}>
               {CARD_COLORS.map((c) => (
                 <Pressable
@@ -297,11 +333,11 @@ export default function CardsScreen() {
                 />
               ))}
             </View>
-          </Field>
+          </FormField>
 
           {editing && (
             <View style={styles.activeRow}>
-              <Text style={styles.inputLabel}>Cartão ativo</Text>
+              <Text style={formStyles.label}>Cartão ativo</Text>
               <Switch
                 value={active}
                 onValueChange={setActive}
@@ -316,7 +352,6 @@ export default function CardsScreen() {
               label={editing ? 'Salvar' : 'Criar'}
               onPress={handleSave}
               loading={loading}
-              disabled={!canSave}
               style={styles.flex1}
             />
           </View>
@@ -333,23 +368,6 @@ export default function CardsScreen() {
   );
 }
 
-function Field({
-  label,
-  children,
-  style,
-}: {
-  label: string;
-  children: React.ReactNode;
-  style?: object;
-}) {
-  return (
-    <View style={[styles.fieldGroup, style]}>
-      <Text style={styles.inputLabel}>{label}</Text>
-      {children}
-    </View>
-  );
-}
-
 function CreditCardRow({
   card,
   onPress,
@@ -359,15 +377,13 @@ function CreditCardRow({
   onPress: () => void;
   onLongPress: () => void;
 }) {
-  const { animatedStyle, onPressIn, onPressOut } = usePressAnimation('card');
   const accent = card.color ?? colors.primary;
   const used = card.usedLimit ?? 0;
   const available = card.creditLimit - used;
   const usagePct = card.creditLimit > 0 ? Math.min(used / card.creditLimit, 1) : 0;
 
   return (
-    <Pressable onPress={onPress} onLongPress={onLongPress} onPressIn={onPressIn} onPressOut={onPressOut}>
-      <Animated.View style={animatedStyle}>
+    <PressableCard onPress={onPress} onLongPress={onLongPress}>
         <View style={[styles.cardVisual, { borderColor: `${accent}44` }]}>
           <View style={[styles.cardAccent, { backgroundColor: accent }]} />
           <View style={styles.cardBody}>
@@ -404,8 +420,7 @@ function CreditCardRow({
             )}
           </View>
         </View>
-      </Animated.View>
-    </Pressable>
+    </PressableCard>
   );
 }
 
@@ -450,18 +465,6 @@ const styles = StyleSheet.create({
   inactiveText: { color: colors.textMuted, fontSize: font.sm },
   sheetContent: { padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
   sheetTitle: { color: colors.text, fontSize: font.xl, fontWeight: '700' },
-  fieldGroup: { gap: spacing.xs },
-  inputLabel: { color: colors.textMuted, fontSize: font.sm, fontWeight: '500' },
-  input: {
-    backgroundColor: colors.card,
-    color: colors.text,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 4,
-    fontSize: font.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
   row: { flexDirection: 'row', gap: spacing.sm },
   flex1: { flex: 1 },
   chip: {
@@ -484,7 +487,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  warn: { color: colors.expense, fontSize: font.sm },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   deleteBtn: {
     flexDirection: 'row',

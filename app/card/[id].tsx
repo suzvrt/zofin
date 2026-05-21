@@ -1,29 +1,27 @@
 import React, { useCallback, useState } from 'react';
 import {
-  Alert,
   FlatList,
-  Keyboard,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack } from 'expo-router';
+import { useNavigation } from '@react-navigation/native';
+import { useLayoutEffect } from 'react';
 import { MaterialIcons } from '@expo/vector-icons';
 
-import { AppBottomSheet } from '@/components/AppBottomSheet';
-import { Button } from '@/components/Button';
 import {
   CategorizeTransactionSheet,
   type CategorizeTarget,
 } from '@/components/CategorizeTransactionSheet';
-import { CategoryPicker } from '@/components/CategoryPicker';
 import { Card } from '@/components/Card';
+import { PressableCard } from '@/components/PressableCard';
 import { EmptyState } from '@/components/EmptyState';
+import { ScreenContainer } from '@/components/navigation/ScreenContainer';
 import { FAB } from '@/components/FAB';
+import { NewTransactionSheet } from '@/components/NewTransactionSheet';
 import { colors, font, radius, spacing } from '@/constants/theme';
 import { getCreditCard } from '@/services/creditCards';
 import {
@@ -32,40 +30,26 @@ import {
   syncClosedInvoices,
 } from '@/services/invoices';
 import { payPayableItem } from '@/services/payables';
-import {
-  createCreditPurchase,
-  createExistingInstallmentPlan,
-  getCreditTransactionsByCard,
-} from '@/services/creditTransactions';
+import { getCreditTransactionsByCard } from '@/services/creditTransactions';
+import { useDeleteStatement } from '@/hooks/useDeleteStatement';
 import { useTransactionDelete } from '@/hooks/useTransactionDelete';
+import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
+import { getStatementDeletePreview } from '@/services/statements';
 import { CreditCard, CreditTransaction, Invoice, InvoiceStatus } from '@/types';
 import { formatCompetenceLabel } from '@/utils/billing';
 import { creditTransactionToCategorizeTarget } from '@/utils/categorization';
 import { formatCurrency, formatDate, formatFullDate } from '@/utils/format';
-import { parseAmount } from '@/utils/parse';
-
-type PurchaseMode = 'new' | 'existing';
 
 export default function CardDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const navigation = useNavigation();
   const cardId = Number(id);
 
   const [card, setCard] = useState<CreditCard | null>(null);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [purchases, setPurchases] = useState<CreditTransaction[]>([]);
   const [sheetVisible, setSheetVisible] = useState(false);
-  const [purchaseMode, setPurchaseMode] = useState<PurchaseMode>('new');
-  const [loading, setLoading] = useState(false);
-
-  const [description, setDescription] = useState('');
-  const [amount, setAmount] = useState('');
-  const [purchaseDate, setPurchaseDate] = useState(todayISO());
-  const [installments, setInstallments] = useState('1');
-  const [totalInstallments, setTotalInstallments] = useState('12');
-  const [remainingInstallments, setRemainingInstallments] = useState('8');
-  const [notes, setNotes] = useState('');
-  const [categoryId, setCategoryId] = useState<number | null>(null);
   const [categorizeTarget, setCategorizeTarget] = useState<CategorizeTarget | null>(null);
 
   const load = useCallback(() => {
@@ -78,110 +62,47 @@ export default function CardDetailScreen() {
 
   useFocusEffect(load);
 
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      title: card?.name ?? 'Cartão',
+    });
+  }, [navigation, card?.name]);
+
   const { promptDeleteCredit } = useTransactionDelete(load);
-
-  function resetPurchaseForm() {
-    setDescription('');
-    setAmount('');
-    setPurchaseDate(todayISO());
-    setInstallments('1');
-    setTotalInstallments('12');
-    setRemainingInstallments('8');
-    setNotes('');
-    setCategoryId(null);
-    setPurchaseMode('new');
-  }
-
-  function openPurchaseSheet() {
-    resetPurchaseForm();
-    setSheetVisible(true);
-  }
-
-  function handleClose() {
-    Keyboard.dismiss();
-    setSheetVisible(false);
-  }
-
-  function handleCreatePurchase() {
-    const parsedAmount = parseAmount(amount);
-    if (!description.trim() || parsedAmount === null) return;
-
-    setLoading(true);
-    try {
-      if (purchaseMode === 'new') {
-        const count = Math.max(1, parseInt(installments, 10) || 1);
-        createCreditPurchase({
-          creditCardId: cardId,
-          description: description.trim(),
-          totalAmount: parsedAmount,
-          purchaseDate: new Date(purchaseDate).toISOString(),
-          installments: count,
-          notes: notes.trim() || null,
-          categoryId,
-        });
-      } else {
-        const total = parseInt(totalInstallments, 10);
-        const remaining = parseInt(remainingInstallments, 10);
-        if (!total || !remaining || remaining > total) {
-          Alert.alert('Erro', 'Informe parcelas totais e restantes válidas.');
-          setLoading(false);
-          return;
-        }
-        createExistingInstallmentPlan({
-          creditCardId: cardId,
-          description: description.trim(),
-          totalAmount: parsedAmount,
-          totalInstallments: total,
-          remainingInstallments: remaining,
-          approximatePurchaseDate: new Date(purchaseDate).toISOString(),
-          notes: notes.trim() || null,
-          categoryId,
-        });
-      }
-      Keyboard.dismiss();
-      setSheetVisible(false);
-      load();
-    } catch (e) {
-      Alert.alert('Erro', e instanceof Error ? e.message : 'Não foi possível salvar.');
-    } finally {
-      setLoading(false);
-    }
-  }
+  const { promptDeleteStatement } = useDeleteStatement(load);
+  const { confirm, alert } = useConfirmDialog();
 
   function handlePayInvoice(invoice: Invoice) {
     const status = invoice.displayStatus ?? invoice.status;
     if (status === 'paid') return;
 
-    Alert.alert(
-      'Pagar fatura',
-      `Confirmar pagamento de ${formatCurrency(invoice.totalAmount ?? 0)}?\nSerá debitado da conta vinculada.`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Pagar',
-          onPress: () => {
-            try {
-              payPayableItem('credit_card_invoice', invoice.id);
-              load();
-            } catch (e) {
-              Alert.alert('Erro', e instanceof Error ? e.message : 'Não foi possível pagar.');
-            }
-          },
-        },
-      ]
-    );
+    confirm({
+      title: 'Pagar fatura',
+      message: `Confirmar pagamento de ${formatCurrency(invoice.totalAmount ?? 0)}?\nSerá debitado da conta vinculada.`,
+      confirmLabel: 'Pagar',
+      onConfirm: () => {
+        try {
+          payPayableItem('credit_card_invoice', invoice.id);
+          load();
+        } catch (e) {
+          alert({
+            title: 'Erro',
+            message: e instanceof Error ? e.message : 'Não foi possível pagar.',
+            variant: 'error',
+          });
+        }
+      },
+    });
   }
 
   if (!card) {
     return (
-      <SafeAreaView style={styles.safe}>
-        <View style={styles.header}>
-          <Pressable onPress={() => router.back()} hitSlop={12}>
-            <MaterialIcons name="arrow-back" size={24} color={colors.text} />
-          </Pressable>
-        </View>
-        <EmptyState icon="credit-card" message="Cartão não encontrado" />
-      </SafeAreaView>
+      <>
+        <Stack.Screen options={{ title: 'Cartão' }} />
+        <ScreenContainer>
+          <EmptyState icon="credit-card" message="Cartão não encontrado" />
+        </ScreenContainer>
+      </>
     );
   }
 
@@ -189,15 +110,9 @@ export default function CardDetailScreen() {
   const used = card.usedLimit ?? 0;
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
-          <MaterialIcons name="arrow-back" size={24} color={colors.text} />
-        </Pressable>
-        <Text style={styles.headerTitle} numberOfLines={1}>{card.name}</Text>
-        <View style={{ width: 24 }} />
-      </View>
-
+    <>
+      <Stack.Screen options={{ title: card.name }} />
+      <ScreenContainer>
       <FlatList
         data={invoices}
         keyExtractor={(item) => String(item.id)}
@@ -213,13 +128,30 @@ export default function CardDetailScreen() {
               <Text style={styles.heroSub}>
                 Fechamento dia {card.closingDay} · Vencimento dia {card.dueDay}
               </Text>
+              <Pressable
+                style={styles.importBtn}
+                onPress={() =>
+                  router.push({
+                    pathname: '/card/import-csv',
+                    params: { cardId: String(cardId), bank: 'xp' },
+                  })
+                }
+              >
+                <MaterialIcons name="upload-file" size={18} color={colors.primary} />
+                <Text style={styles.importBtnLabel}>Importar fatura CSV</Text>
+              </Pressable>
             </View>
 
             <Text style={styles.sectionTitle}>Faturas</Text>
           </>
         }
         renderItem={({ item }) => (
-          <InvoiceRow invoice={item} onPay={() => handlePayInvoice(item)} />
+          <InvoiceRow
+            invoice={item}
+            cardId={cardId}
+            onPay={() => handlePayInvoice(item)}
+            onDelete={() => promptDeleteStatement(item.id)}
+          />
         )}
         ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
         ListEmptyComponent={
@@ -248,142 +180,14 @@ export default function CardDetailScreen() {
         }
       />
 
-      <FAB onPress={openPurchaseSheet} />
+      <FAB onPress={() => setSheetVisible(true)} />
 
-      <AppBottomSheet visible={sheetVisible} onClose={handleClose}>
-        <View style={styles.sheetContent}>
-          <Text style={styles.sheetTitle}>Nova compra</Text>
-
-          <View style={styles.modeToggle}>
-            <Pressable
-              onPress={() => setPurchaseMode('new')}
-              style={[styles.modeBtn, purchaseMode === 'new' && styles.modeBtnActive]}
-            >
-              <Text
-                style={[
-                  styles.modeBtnLabel,
-                  purchaseMode === 'new' && styles.modeBtnLabelActive,
-                ]}
-              >
-                Compra nova
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setPurchaseMode('existing')}
-              style={[styles.modeBtn, purchaseMode === 'existing' && styles.modeBtnActive]}
-            >
-              <Text
-                style={[
-                  styles.modeBtnLabel,
-                  purchaseMode === 'existing' && styles.modeBtnLabelActive,
-                ]}
-              >
-                Parcelas anteriores
-              </Text>
-            </Pressable>
-          </View>
-
-          <Field label="Descrição">
-            <TextInput
-              style={styles.input}
-              value={description}
-              onChangeText={setDescription}
-              placeholder="Ex: Notebook, Viagem..."
-              placeholderTextColor={colors.textSubtle}
-            />
-          </Field>
-
-          <Field label={purchaseMode === 'new' ? 'Valor total (R$)' : 'Valor total da compra (R$)'}>
-            <TextInput
-              style={styles.input}
-              value={amount}
-              onChangeText={setAmount}
-              keyboardType="decimal-pad"
-              placeholder="0,00"
-              placeholderTextColor={colors.textSubtle}
-            />
-          </Field>
-
-          <Field
-            label={
-              purchaseMode === 'new'
-                ? 'Data da compra (AAAA-MM-DD)'
-                : 'Data aproximada da compra (AAAA-MM-DD)'
-            }
-          >
-            <TextInput
-              style={styles.input}
-              value={purchaseDate}
-              onChangeText={setPurchaseDate}
-              placeholder="2026-01-15"
-              placeholderTextColor={colors.textSubtle}
-            />
-          </Field>
-
-          {purchaseMode === 'new' ? (
-            <Field label="Parcelas">
-              <TextInput
-                style={styles.input}
-                value={installments}
-                onChangeText={setInstallments}
-                keyboardType="number-pad"
-                placeholder="1"
-                placeholderTextColor={colors.textSubtle}
-              />
-            </Field>
-          ) : (
-            <View style={styles.row}>
-              <Field label="Total parcelas" style={styles.flex1}>
-                <TextInput
-                  style={styles.input}
-                  value={totalInstallments}
-                  onChangeText={setTotalInstallments}
-                  keyboardType="number-pad"
-                  placeholderTextColor={colors.textSubtle}
-                />
-              </Field>
-              <Field label="Restantes" style={styles.flex1}>
-                <TextInput
-                  style={styles.input}
-                  value={remainingInstallments}
-                  onChangeText={setRemainingInstallments}
-                  keyboardType="number-pad"
-                  placeholderTextColor={colors.textSubtle}
-                />
-              </Field>
-            </View>
-          )}
-
-          {purchaseMode === 'existing' && (
-            <Text style={styles.hint}>
-              Serão geradas apenas as parcelas futuras. Parcelas já pagas são ignoradas.
-            </Text>
-          )}
-
-          <CategoryPicker value={categoryId} onChange={setCategoryId} />
-
-          <Field label="Observações (opcional)">
-            <TextInput
-              style={[styles.input, styles.inputMultiline]}
-              value={notes}
-              onChangeText={setNotes}
-              multiline
-              placeholderTextColor={colors.textSubtle}
-            />
-          </Field>
-
-          <View style={styles.actions}>
-            <Button label="Cancelar" onPress={handleClose} variant="ghost" style={styles.flex1} />
-            <Button
-              label="Salvar"
-              onPress={handleCreatePurchase}
-              loading={loading}
-              disabled={!description.trim() || parseAmount(amount) === null}
-              style={styles.flex1}
-            />
-          </View>
-        </View>
-      </AppBottomSheet>
+      <NewTransactionSheet
+        visible={sheetVisible}
+        onClose={() => setSheetVisible(false)}
+        onCreated={load}
+        preset={{ creditCardId: cardId, lockCredit: true }}
+      />
 
       <CategorizeTransactionSheet
         visible={categorizeTarget != null}
@@ -391,40 +195,25 @@ export default function CardDetailScreen() {
         onClose={() => setCategorizeTarget(null)}
         onSaved={load}
       />
-    </SafeAreaView>
+      </ScreenContainer>
+    </>
   );
 }
-
-function Field({
-  label,
-  children,
-  style,
-}: {
-  label: string;
-  children: React.ReactNode;
-  style?: object;
-}) {
-  return (
-    <View style={[fieldStyles.group, style]}>
-      <Text style={fieldStyles.label}>{label}</Text>
-      {children}
-    </View>
-  );
-}
-
-const fieldStyles = StyleSheet.create({
-  group: { gap: spacing.xs },
-  label: { color: colors.textMuted, fontSize: font.sm, fontWeight: '500' },
-});
 
 function InvoiceRow({
   invoice,
+  cardId,
   onPay,
+  onDelete,
 }: {
   invoice: Invoice;
+  cardId: number;
   onPay: () => void;
+  onDelete: () => void;
 }) {
+  const router = useRouter();
   const status = (invoice.displayStatus ?? invoice.status) as InvoiceStatus;
+  const deletePreview = getStatementDeletePreview(invoice.id);
   const statusColor =
     status === 'paid'
       ? colors.income
@@ -433,25 +222,59 @@ function InvoiceRow({
         : colors.primary;
 
   return (
-    <Card style={styles.invoiceRow}>
-      <View style={styles.invoiceInfo}>
-        <Text style={styles.invoiceTitle}>{formatCompetenceLabel(invoice.competence)}</Text>
-        <Text style={styles.invoiceMeta}>
-          Vence {formatFullDate(invoice.dueDate)} · {getInvoiceStatusLabel(status)}
-        </Text>
-      </View>
-      <View style={styles.invoiceRight}>
-        <Text style={styles.invoiceAmount}>{formatCurrency(invoice.totalAmount ?? 0)}</Text>
-        {status !== 'paid' && (invoice.totalAmount ?? 0) > 0 && (
-          <Pressable onPress={onPay} style={[styles.payBtn, { borderColor: statusColor }]}>
-            <Text style={[styles.payBtnLabel, { color: statusColor }]}>Pagar</Text>
-          </Pressable>
-        )}
-        {status === 'paid' && (
-          <MaterialIcons name="check-circle" size={22} color={colors.income} />
-        )}
-      </View>
-    </Card>
+    <PressableCard
+      onPress={() =>
+        router.push({
+          pathname: '/card/invoice/[id]',
+          params: { id: String(invoice.id), cardId: String(cardId) },
+        })
+      }
+      onLongPress={onDelete}
+      accessibilityHint="Mantenha pressionado para excluir a fatura"
+    >
+      <Card style={styles.invoiceRow}>
+        <View style={styles.invoiceInfo}>
+          <Text style={styles.invoiceTitle}>
+            {formatCompetenceLabel(invoice.competence)}
+          </Text>
+          <Text style={styles.invoiceMeta}>
+            Competência {invoice.competence} · Vence {formatFullDate(invoice.dueDate)}
+          </Text>
+          <Text style={styles.invoiceMeta}>{getInvoiceStatusLabel(status)}</Text>
+        </View>
+        <View style={styles.invoiceRight}>
+          <Text style={styles.invoiceAmount}>
+            {formatCurrency(invoice.totalAmount ?? 0)}
+          </Text>
+          <View style={styles.invoiceActions}>
+            <Pressable
+              onPress={(e) => {
+                e.stopPropagation?.();
+                onDelete();
+              }}
+              hitSlop={8}
+              accessibilityLabel="Excluir fatura"
+            >
+              <MaterialIcons name="delete-outline" size={20} color={colors.expense} />
+            </Pressable>
+            {status !== 'paid' && (invoice.totalAmount ?? 0) > 0 && (
+              <Pressable
+                onPress={(e) => {
+                  e.stopPropagation?.();
+                  onPay();
+                }}
+                style={[styles.payBtn, { borderColor: statusColor }]}
+              >
+                <Text style={[styles.payBtnLabel, { color: statusColor }]}>Pagar</Text>
+              </Pressable>
+            )}
+            {status === 'paid' && (
+              <MaterialIcons name="check-circle" size={22} color={colors.income} />
+            )}
+          </View>
+        </View>
+      </Card>
+    </PressableCard>
   );
 }
 
@@ -473,7 +296,7 @@ function PurchaseRow({
   if (item.categoryName) metaParts.unshift(item.categoryName);
 
   return (
-    <Pressable
+    <PressableCard
       onPress={onPress}
       onLongPress={onLongPress}
       accessibilityRole="button"
@@ -493,31 +316,11 @@ function PurchaseRow({
         </View>
         <Text style={styles.purchaseAmount}>{formatCurrency(item.amount)}</Text>
       </Card>
-    </Pressable>
+    </PressableCard>
   );
 }
 
-function todayISO(): string {
-  const d = new Date();
-  return d.toISOString().slice(0, 10);
-}
-
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    gap: spacing.md,
-  },
-  headerTitle: {
-    flex: 1,
-    color: colors.text,
-    fontSize: font.lg,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
   content: { padding: spacing.md, paddingBottom: 100 },
   hero: {
     borderRadius: radius.lg,
@@ -536,6 +339,23 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   heroSub: { color: colors.textMuted, fontSize: font.sm },
+  importBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginTop: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: `${colors.primary}66`,
+    alignSelf: 'flex-start',
+  },
+  importBtnLabel: {
+    color: colors.primary,
+    fontSize: font.sm,
+    fontWeight: '600',
+  },
   sectionTitle: {
     color: colors.textMuted,
     fontSize: font.sm,
@@ -555,6 +375,11 @@ const styles = StyleSheet.create({
   invoiceTitle: { color: colors.text, fontSize: font.md, fontWeight: '600' },
   invoiceMeta: { color: colors.textMuted, fontSize: font.sm },
   invoiceRight: { alignItems: 'flex-end', gap: spacing.xs },
+  invoiceActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   invoiceAmount: { color: colors.text, fontSize: font.md, fontWeight: '600' },
   payBtn: {
     paddingHorizontal: spacing.sm,
@@ -574,38 +399,4 @@ const styles = StyleSheet.create({
   purchaseMeta: { color: colors.textMuted, fontSize: font.sm },
   purchaseUncategorized: { color: colors.primary, fontSize: font.sm, opacity: 0.85 },
   purchaseAmount: { color: colors.expense, fontSize: font.md, fontWeight: '600' },
-  sheetContent: { padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
-  sheetTitle: { color: colors.text, fontSize: font.xl, fontWeight: '700' },
-  modeToggle: {
-    flexDirection: 'row',
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
-    padding: 4,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  modeBtn: {
-    flex: 1,
-    paddingVertical: spacing.sm,
-    alignItems: 'center',
-    borderRadius: radius.sm,
-  },
-  modeBtnActive: { backgroundColor: colors.primaryMuted },
-  modeBtnLabel: { color: colors.textMuted, fontSize: font.sm, fontWeight: '600' },
-  modeBtnLabelActive: { color: colors.primary },
-  input: {
-    backgroundColor: colors.card,
-    color: colors.text,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 4,
-    fontSize: font.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  inputMultiline: { minHeight: 72, textAlignVertical: 'top' },
-  row: { flexDirection: 'row', gap: spacing.sm },
-  flex1: { flex: 1 },
-  hint: { color: colors.textSubtle, fontSize: font.sm, lineHeight: 18 },
-  actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
 });

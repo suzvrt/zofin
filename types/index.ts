@@ -1,6 +1,8 @@
 import type { FinancialTransactionType } from '@/constants/financial-transaction';
+import type { IncomeType } from '@/constants/income-type';
 
 export type { FinancialTransactionType };
+export type { IncomeType };
 
 export type AccountType = 'transactional' | 'yield_account';
 
@@ -50,6 +52,11 @@ export type Transaction = {
   categoryName?: string;
   /** Liga as duas pernas de uma transferência entre contas. */
   transferGroupId?: string | null;
+  /** Classificação quando transactionType é income. */
+  incomeType?: IncomeType | null;
+  /** Investimento de origem (dividendo, rendimento, etc.). */
+  investmentId?: number | null;
+  investmentName?: string;
 };
 
 /** Evento unificado para analytics, metas e categorias (futuro). */
@@ -58,6 +65,8 @@ export type EconomicTransaction = {
   source: 'account' | 'credit_card';
   sourceId: number;
   transactionType: FinancialTransactionType;
+  /** Direção no extrato (conta). Necessário para transferências e exibição correta. */
+  balanceDirection?: BalanceDirection;
   affectsAnalytics: boolean;
   amount: number;
   description: string;
@@ -66,6 +75,8 @@ export type EconomicTransaction = {
   accountName?: string;
   creditCardId?: number;
   categoryId?: number | null;
+  incomeType?: IncomeType | null;
+  investmentId?: number | null;
 };
 
 export type CreditCard = {
@@ -103,9 +114,15 @@ export type {
   InvestmentDashboard,
   InvestmentSnapshot,
   InvestmentType,
-  FixedIncomeSubtype,
   RateType,
+  RedeemInvestmentInput,
 } from '@/types/investments';
+
+export type {
+  FixedIncomeSubtype,
+  InvestmentStatus,
+  MaturityBehavior,
+} from '@/constants/investment';
 
 export type {
   RecurringBillType,
@@ -139,6 +156,8 @@ export type CreditTransaction = {
   competence?: string;
   categoryId?: number | null;
   categoryName?: string;
+  /** Compra criada por importação de fatura CSV. */
+  createdByStatementImport?: boolean;
 };
 
 export type { Category, CategoryIcon, CategoryInput } from '@/types/categories';
@@ -160,3 +179,23 @@ export type {
   PeriodPresetId,
   SpendingDashboard,
 } from '@/types/analytics';
+
+export type {
+  SalaryCycleBounds,
+  SalaryCycleDashboard,
+  SalaryCycleSettings,
+} from '@/types/salary-cycle';
+
+export type {
+  CashFlowDashboard,
+  CashFlowEvent,
+  CashFlowSummary,
+  FinancialHealthIndicators,
+  FutureRecurrence,
+  FutureTransaction,
+  FutureTransactionDirection,
+  FutureTransactionInput,
+  FutureTransactionOccurrence,
+  FutureTransactionStatus,
+  ProjectionType,
+} from '@/types/forecasting';

@@ -1,38 +1,45 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Alert,
   FlatList,
   Keyboard,
+  LayoutAnimation,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Switch,
   Text,
-  TextInput,
+  UIManager,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
-import Animated from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import Swipeable from 'react-native-gesture-handler/Swipeable';
 
 import { AppBottomSheet } from '@/components/AppBottomSheet';
 import { Button } from '@/components/Button';
 import { CategoryPicker } from '@/components/CategoryPicker';
+import { DateField } from '@/components/form/DateField';
+import { CurrencyInput } from '@/components/CurrencyInput';
+import { FormField } from '@/components/form/FormField';
+import { FormInput } from '@/components/form/FormInput';
 import { Card } from '@/components/Card';
 import { EmptyState } from '@/components/EmptyState';
 import { FAB } from '@/components/FAB';
 import { PayableRow } from '@/components/PayableRow';
 import { colors, font, radius, spacing } from '@/constants/theme';
+import { useFormValidation } from '@/hooks/useFormValidation';
 import { usePressAnimation } from '@/hooks/usePressAnimation';
+import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
 import { useDeletePayableInstance } from '@/hooks/useDeletePayableInstance';
 import { useUndoPayablePayment } from '@/hooks/useUndoPayablePayment';
 import { haptic } from '@/utils/haptics';
 import { getAccounts } from '@/services/accounts';
+import { getCreditCards } from '@/services/creditCards';
 import {
   getRecurringBillInstance,
-  payRecurringBillInstance,
   updateInstanceAmount,
   updateInstanceDueDate,
   updateInstanceNotes,
@@ -44,8 +51,10 @@ import {
   updateRecurringBillTemplate,
 } from '@/services/recurring-bill-templates';
 import { getPayablesDashboard, payPayableItem } from '@/services/payables';
+import type { PaymentSettlementType } from '@/constants/payment-settlement';
+import { formatBillPaymentLabel } from '@/constants/payment-settlement';
 import { syncPayables } from '@/services/payable-sync';
-import { Account, PayableItem, PayablesDashboard } from '@/types';
+import { Account, CreditCard, PayableItem, PayablesDashboard } from '@/types';
 import type {
   RecurrenceType,
   RecurringBillInstance,
@@ -54,16 +63,34 @@ import type {
   RecurringBillType,
 } from '@/types/recurring-bills';
 import { formatBillCompetenceLabel } from '@/utils/recurrence-helpers';
-import { formatCurrency, formatFullDate, isoToDateBr } from '@/utils/format';
-import { parseAmount, parseDateBr, parseDay } from '@/utils/parse';
+import { formatCurrency, formatFullDate } from '@/utils/format';
+import { centsToReais, centsToReaisOrNull, reaisToCents } from '@/utils/currency';
+import { parseDay } from '@/utils/parse';
+
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
+function animateListLayout() {
+  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+}
+
+const UPCOMING_PREVIEW_COUNT = 5;
+
+type BillPaySource = 'bank_account' | 'credit_card';
+const UPCOMING_ENTER_STAGGER_MS = 40;
+const UPCOMING_ENTER_DURATION_MS = 220;
 
 type ListItem =
   | { kind: 'section'; title: string; count: number }
-  | { kind: 'payable'; payable: PayableItem }
+  | { kind: 'payable'; payable: PayableItem; animateEnter?: boolean; enterIndex?: number }
+  | { kind: 'upcoming-more' }
+  | { kind: 'upcoming-less' }
   | { kind: 'templates-header' }
   | { kind: 'template'; template: RecurringBillTemplate };
 
 export default function BillsScreen() {
+  const { confirm, alert } = useConfirmDialog();
   const [dashboard, setDashboard] = useState<PayablesDashboard>({
     upcoming: [],
     overdue: [],
@@ -72,6 +99,7 @@ export default function BillsScreen() {
   });
   const [templates, setTemplates] = useState<RecurringBillTemplate[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [creditCards, setCreditCards] = useState<CreditCard[]>([]);
 
   const [templateSheet, setTemplateSheet] = useState(false);
   const [paySheet, setPaySheet] = useState(false);
@@ -79,11 +107,12 @@ export default function BillsScreen() {
   const [payingInstance, setPayingInstance] = useState<RecurringBillInstance | null>(null);
   const [payingPayable, setPayingPayable] = useState<PayableItem | null>(null);
   const [loading, setLoading] = useState(false);
+  const [upcomingShowAll, setUpcomingShowAll] = useState(false);
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [billType, setBillType] = useState<RecurringBillType>('fixed');
-  const [defaultAmount, setDefaultAmount] = useState('');
+  const [defaultAmountCents, setDefaultAmountCents] = useState(0);
   const [recurrence, setRecurrence] = useState<RecurrenceType>('monthly');
   const [dueDay, setDueDay] = useState('10');
   const [accountId, setAccountId] = useState<number | null>(null);
@@ -93,9 +122,13 @@ export default function BillsScreen() {
   const [defaultCategoryId, setDefaultCategoryId] = useState<number | null>(null);
 
   const [payAccountId, setPayAccountId] = useState<number | null>(null);
-  const [editAmount, setEditAmount] = useState('');
+  const [paySource, setPaySource] = useState<BillPaySource>('bank_account');
+  const [payCreditCardId, setPayCreditCardId] = useState<number | null>(null);
+  const [editAmountCents, setEditAmountCents] = useState(0);
   const [editDueDate, setEditDueDate] = useState('');
   const [editNotes, setEditNotes] = useState('');
+  const templateValidation = useFormValidation();
+  const payValidation = useFormValidation();
 
   const applyDashboard = useCallback(() => {
     setDashboard(getPayablesDashboard());
@@ -106,9 +139,14 @@ export default function BillsScreen() {
     applyDashboard();
     void syncPayables().then(applyDashboard);
     const accs = getAccounts();
+    const cards = getCreditCards(true);
     setAccounts(accs);
+    setCreditCards(cards);
     if (accs.length > 0 && payAccountId === null) setPayAccountId(accs[0].id);
-  }, [applyDashboard, payAccountId]);
+    if (cards.length > 0 && payCreditCardId === null) {
+      setPayCreditCardId(cards[0].id);
+    }
+  }, [applyDashboard, payAccountId, payCreditCardId]);
 
   useFocusEffect(load);
 
@@ -123,14 +161,43 @@ export default function BillsScreen() {
   const { promptUndoPayment } = useUndoPayablePayment(refreshPayables);
   const { promptDeleteInstance } = useDeletePayableInstance(refreshPayables);
 
+  useEffect(() => {
+    if (dashboard.upcoming.length <= UPCOMING_PREVIEW_COUNT) {
+      setUpcomingShowAll(false);
+    }
+  }, [dashboard.upcoming.length]);
+
   const listData: ListItem[] = [];
   if (dashboard.overdue.length > 0) {
     listData.push({ kind: 'section', title: 'Vencidas', count: dashboard.overdue.length });
     dashboard.overdue.forEach((p) => listData.push({ kind: 'payable', payable: p }));
   }
   if (dashboard.upcoming.length > 0) {
-    listData.push({ kind: 'section', title: 'Próximos pagamentos', count: dashboard.upcoming.length });
-    dashboard.upcoming.forEach((p) => listData.push({ kind: 'payable', payable: p }));
+    const upcomingTotal = dashboard.upcoming.length;
+    const hasMoreUpcoming = upcomingTotal > UPCOMING_PREVIEW_COUNT;
+    const visibleUpcoming = upcomingShowAll
+      ? dashboard.upcoming
+      : dashboard.upcoming.slice(0, UPCOMING_PREVIEW_COUNT);
+
+    listData.push({
+      kind: 'section',
+      title: 'Próximos pagamentos',
+      count: upcomingTotal,
+    });
+
+    visibleUpcoming.forEach((p, index) => {
+      const isBeyondPreview = upcomingShowAll && index >= UPCOMING_PREVIEW_COUNT;
+      listData.push({
+        kind: 'payable',
+        payable: p,
+        animateEnter: isBeyondPreview,
+        enterIndex: isBeyondPreview ? index - UPCOMING_PREVIEW_COUNT : undefined,
+      });
+    });
+
+    if (hasMoreUpcoming) {
+      listData.push({ kind: upcomingShowAll ? 'upcoming-less' : 'upcoming-more' });
+    }
   }
   if (dashboard.recentlyPaid.length > 0) {
     listData.push({
@@ -147,7 +214,7 @@ export default function BillsScreen() {
     setName('');
     setDescription('');
     setBillType('fixed');
-    setDefaultAmount('');
+    setDefaultAmountCents(0);
     setRecurrence('monthly');
     setDueDay('10');
     setRemindersEnabled(true);
@@ -157,9 +224,64 @@ export default function BillsScreen() {
     if (accounts.length > 0) setAccountId(accounts[0].id);
   }
 
+  const templateFormErrors = useMemo(() => {
+    const errors: { name?: string; dueDay?: string; defaultAmount?: string } = {};
+    if (!name.trim()) errors.name = 'Campo obrigatório';
+    if (parseDay(dueDay) === null) {
+      errors.dueDay = dueDay.trim() ? 'Dia inválido (1–31)' : 'Campo obrigatório';
+    }
+    if (billType === 'fixed') {
+      if (defaultAmountCents <= 0) {
+        errors.defaultAmount = 'Campo obrigatório';
+      }
+    }
+    return errors;
+  }, [name, dueDay, billType, defaultAmountCents]);
+
+  const hasTemplateFormErrors = Object.keys(templateFormErrors).length > 0;
+
+  const payFormErrors = useMemo(() => {
+    const errors: { amount?: string; account?: string; creditCard?: string } =
+      {};
+    if (
+      payingInstance?.billType === 'variable' &&
+      payingInstance.status !== 'paid'
+    ) {
+      if (editAmountCents <= 0) {
+        errors.amount = 'Campo obrigatório';
+      }
+    }
+    const payingRecurringBill =
+      payingPayable?.sourceType === 'recurring_bill' &&
+      payingInstance != null &&
+      payingInstance.status !== 'paid';
+
+    if (payingPayable?.sourceType === 'credit_card_invoice') {
+      if (!payAccountId) errors.account = 'Selecione uma conta';
+    } else if (payingRecurringBill) {
+      if (paySource === 'bank_account' && !payAccountId) {
+        errors.account = 'Selecione uma conta';
+      }
+      if (paySource === 'credit_card' && !payCreditCardId) {
+        errors.creditCard = 'Selecione um cartão';
+      }
+    }
+    return errors;
+  }, [
+    payingInstance,
+    editAmountCents,
+    payingPayable,
+    payAccountId,
+    paySource,
+    payCreditCardId,
+  ]);
+
+  const hasPayFormErrors = Object.keys(payFormErrors).length > 0;
+
   function openCreateTemplate() {
     setEditingTemplate(null);
     resetTemplateForm();
+    templateValidation.resetAttempted();
     setTemplateSheet(true);
   }
 
@@ -168,7 +290,9 @@ export default function BillsScreen() {
     setName(t.name);
     setDescription(t.description ?? '');
     setBillType(t.billType);
-    setDefaultAmount(t.defaultAmount != null ? String(t.defaultAmount) : '');
+    setDefaultAmountCents(
+      t.defaultAmount != null ? reaisToCents(t.defaultAmount) : 0
+    );
     setRecurrence(t.recurrence);
     setDueDay(String(t.dueDay));
     setAccountId(t.accountId);
@@ -176,10 +300,12 @@ export default function BillsScreen() {
     setReminderDays(String(t.reminderDaysBefore));
     setActive(t.active);
     setDefaultCategoryId(t.defaultCategoryId);
+    templateValidation.resetAttempted();
     setTemplateSheet(true);
   }
 
   function openPay(payable: PayableItem) {
+    payValidation.resetAttempted();
     setPayingPayable(payable);
 
     if (payable.sourceType === 'credit_card_invoice') {
@@ -192,20 +318,22 @@ export default function BillsScreen() {
     if (!instance) return;
 
     setPayingInstance(instance);
-    setEditAmount(instance.amount > 0 ? String(instance.amount) : '');
-    setEditDueDate(isoToDateBr(instance.dueDate));
+    setEditAmountCents(instance.amount > 0 ? reaisToCents(instance.amount) : 0);
+    setEditDueDate(instance.dueDate);
     setEditNotes(instance.notes ?? '');
     const tpl = templates.find((t) => t.id === instance.templateId);
     setPayAccountId(
       instance.accountId ?? tpl?.accountId ?? (accounts[0]?.id ?? null)
     );
+    setPaySource('bank_account');
+    setPayCreditCardId(creditCards[0]?.id ?? null);
     setPaySheet(true);
   }
 
   async function applyInstanceEdits(instance: RecurringBillInstance): Promise<void> {
-    const parsedDue = parseDateBr(editDueDate);
-    if (!parsedDue) {
-      throw new Error('Data de vencimento inválida. Use DD/MM/AAAA.');
+    const parsedDue = editDueDate;
+    if (!parsedDue || Number.isNaN(new Date(parsedDue).getTime())) {
+      throw new Error('Data de vencimento inválida.');
     }
 
     const newDue = new Date(parsedDue);
@@ -217,7 +345,7 @@ export default function BillsScreen() {
     }
 
     if (instance.billType === 'variable') {
-      const amount = parseAmount(editAmount);
+      const amount = centsToReaisOrNull(editAmountCents);
       if (amount == null || amount <= 0) {
         throw new Error('Informe um valor válido.');
       }
@@ -243,23 +371,27 @@ export default function BillsScreen() {
       setPaySheet(false);
       load();
     } catch (e) {
-      Alert.alert('Erro', e instanceof Error ? e.message : 'Não foi possível salvar.');
+      alert({
+        title: 'Erro',
+        message: e instanceof Error ? e.message : 'Não foi possível salvar.',
+        variant: 'error',
+      });
     } finally {
       setLoading(false);
     }
   }
 
   function handleSaveTemplate() {
-    if (!name.trim()) return;
-    const day = parseDay(dueDay);
-    if (day == null) return;
+    templateValidation.markAttempted();
+    if (hasTemplateFormErrors) return;
 
+    const day = parseDay(dueDay)!;
     const input = {
       name: name.trim(),
       description: description.trim() || null,
       billType,
       defaultAmount:
-        defaultAmount.trim() !== '' ? parseAmount(defaultAmount) : null,
+        defaultAmountCents > 0 ? centsToReais(defaultAmountCents) : null,
       recurrence,
       dueDay: day,
       accountId,
@@ -268,8 +400,6 @@ export default function BillsScreen() {
       reminderDaysBefore: parseInt(reminderDays, 10) || 1,
       active,
     };
-
-    if (billType === 'fixed' && input.defaultAmount == null) return;
 
     setLoading(true);
     try {
@@ -282,29 +412,37 @@ export default function BillsScreen() {
       setTemplateSheet(false);
       load();
     } catch (e) {
-      Alert.alert('Erro', e instanceof Error ? e.message : 'Não foi possível salvar.');
+      alert({
+        title: 'Erro',
+        message: e instanceof Error ? e.message : 'Não foi possível salvar.',
+        variant: 'error',
+      });
     } finally {
       setLoading(false);
     }
   }
 
   async function handlePay() {
-    if (!payAccountId) {
-      Alert.alert('Conta', 'Selecione a conta de pagamento.');
-      return;
-    }
+    payValidation.markAttempted();
+    if (hasPayFormErrors) return;
 
     if (payingPayable?.sourceType === 'credit_card_invoice') {
       setLoading(true);
       try {
-        payPayableItem('credit_card_invoice', payingPayable.sourceId, payAccountId);
+        payPayableItem('credit_card_invoice', payingPayable.sourceId, {
+          accountId: payAccountId ?? undefined,
+        });
         haptic.medium();
         Keyboard.dismiss();
         setPaySheet(false);
         setPayingPayable(null);
         load();
       } catch (e) {
-        Alert.alert('Erro', e instanceof Error ? e.message : 'Não foi possível pagar.');
+        alert({
+          title: 'Erro',
+          message: e instanceof Error ? e.message : 'Não foi possível pagar.',
+          variant: 'error',
+        });
       } finally {
         setLoading(false);
       }
@@ -316,44 +454,55 @@ export default function BillsScreen() {
     const amount =
       payingInstance.billType === 'fixed'
         ? payingInstance.amount
-        : parseAmount(editAmount);
-    if (amount == null || amount <= 0) {
-      Alert.alert('Valor', 'Informe um valor válido para pagar.');
-      return;
-    }
+        : centsToReais(editAmountCents);
 
     setLoading(true);
     try {
       await applyInstanceEdits(payingInstance);
-      payRecurringBillInstance(payingInstance.id, payAccountId);
+
+      const settlementType: PaymentSettlementType =
+        paySource === 'credit_card' ? 'credit_card' : 'debit_account';
+
+      payPayableItem('recurring_bill', payingInstance.id, {
+        settlementType,
+        accountId: payAccountId ?? undefined,
+        creditCardId: payCreditCardId ?? undefined,
+      });
       haptic.medium();
       Keyboard.dismiss();
       setPaySheet(false);
       setPayingPayable(null);
       load();
     } catch (e) {
-      Alert.alert('Erro', e instanceof Error ? e.message : 'Não foi possível pagar.');
+      alert({
+        title: 'Erro',
+        message: e instanceof Error ? e.message : 'Não foi possível pagar.',
+        variant: 'error',
+      });
     } finally {
       setLoading(false);
     }
   }
 
   function handleDeleteTemplate(t: RecurringBillTemplate) {
-    Alert.alert('Excluir', `Remover "${t.name}"?`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Excluir',
-        style: 'destructive',
-        onPress: () => {
-          try {
-            deleteRecurringBillTemplate(t.id);
-            load();
-          } catch (e) {
-            Alert.alert('Erro', e instanceof Error ? e.message : 'Não foi possível excluir.');
-          }
-        },
+    confirm({
+      title: 'Excluir',
+      message: `Remover "${t.name}"?`,
+      confirmLabel: 'Excluir',
+      destructive: true,
+      onConfirm: () => {
+        try {
+          deleteRecurringBillTemplate(t.id);
+          load();
+        } catch (e) {
+          alert({
+            title: 'Erro',
+            message: e instanceof Error ? e.message : 'Não foi possível excluir.',
+            variant: 'error',
+          });
+        }
       },
-    ]);
+    });
   }
 
   const isEmpty =
@@ -366,9 +515,11 @@ export default function BillsScreen() {
     <SafeAreaView style={styles.safe}>
       <FlatList
         data={listData}
-        keyExtractor={(item, index) => {
+        keyExtractor={(item) => {
           if (item.kind === 'section') return `section-${item.title}`;
           if (item.kind === 'payable') return item.payable.id;
+          if (item.kind === 'upcoming-more') return 'upcoming-more';
+          if (item.kind === 'upcoming-less') return 'upcoming-less';
           if (item.kind === 'template') return `tpl-${item.template.id}`;
           return 'templates-header';
         }}
@@ -390,8 +541,23 @@ export default function BillsScreen() {
               </View>
             );
           }
-          if (item.kind === 'payable') {
+          if (item.kind === 'upcoming-more' || item.kind === 'upcoming-less') {
+            const showAll = item.kind === 'upcoming-more';
+            const hiddenCount = dashboard.upcoming.length - UPCOMING_PREVIEW_COUNT;
             return (
+              <UpcomingListToggle
+                showAll={showAll}
+                hiddenCount={hiddenCount}
+                onPress={() => {
+                  haptic.light();
+                  animateListLayout();
+                  setUpcomingShowAll(showAll);
+                }}
+              />
+            );
+          }
+          if (item.kind === 'payable') {
+            const row = (
               <PayableSwipeRow
                 payable={item.payable}
                 onPay={() => openPay(item.payable)}
@@ -400,6 +566,17 @@ export default function BillsScreen() {
                 onDelete={() => promptDeleteInstance(item.payable)}
               />
             );
+            if (item.animateEnter) {
+              const delay = (item.enterIndex ?? 0) * UPCOMING_ENTER_STAGGER_MS;
+              return (
+                <Animated.View
+                  entering={FadeIn.duration(UPCOMING_ENTER_DURATION_MS).delay(delay)}
+                >
+                  {row}
+                </Animated.View>
+              );
+            }
+            return row;
           }
           if (item.kind === 'templates-header') {
             return <Text style={styles.templatesTitle}>Templates</Text>;
@@ -436,26 +613,20 @@ export default function BillsScreen() {
               {editingTemplate ? 'Editar template' : 'Nova conta recorrente'}
             </Text>
 
-            <Field label="Nome">
-              <TextInput
-                style={styles.input}
+            <FormField label="Nome" error={templateValidation.fieldError(templateFormErrors.name)}>
+              <FormInput
                 value={name}
                 onChangeText={setName}
                 placeholder="Ex: Internet, Aluguel"
-                placeholderTextColor={colors.textSubtle}
+                error={templateValidation.fieldError(templateFormErrors.name)}
               />
-            </Field>
+            </FormField>
 
-            <Field label="Descrição (opcional)">
-              <TextInput
-                style={styles.input}
-                value={description}
-                onChangeText={setDescription}
-                placeholderTextColor={colors.textSubtle}
-              />
-            </Field>
+            <FormField label="Descrição (opcional)">
+              <FormInput value={description} onChangeText={setDescription} />
+            </FormField>
 
-            <Field label="Tipo">
+            <FormField label="Tipo">
               <View style={styles.chipRow}>
                 <Chip
                   label="Fixa"
@@ -468,24 +639,22 @@ export default function BillsScreen() {
                   onPress={() => setBillType('variable')}
                 />
               </View>
-            </Field>
+            </FormField>
 
-            <Field
+            <FormField
               label={
                 billType === 'fixed' ? 'Valor padrão' : 'Valor estimado (opcional)'
               }
+              error={templateValidation.fieldError(templateFormErrors.defaultAmount)}
             >
-              <TextInput
-                style={styles.input}
-                value={defaultAmount}
-                onChangeText={setDefaultAmount}
-                keyboardType="decimal-pad"
-                placeholder="0,00"
-                placeholderTextColor={colors.textSubtle}
+              <CurrencyInput
+                valueCents={defaultAmountCents}
+                onChangeCents={setDefaultAmountCents}
+                error={templateValidation.fieldError(templateFormErrors.defaultAmount)}
               />
-            </Field>
+            </FormField>
 
-            <Field label="Recorrência">
+            <FormField label="Recorrência">
               <View style={styles.chipRow}>
                 {(['monthly', 'yearly', 'none'] as RecurrenceType[]).map((r) => (
                   <Chip
@@ -498,20 +667,23 @@ export default function BillsScreen() {
                   />
                 ))}
               </View>
-            </Field>
+            </FormField>
 
-            <Field label="Dia de vencimento">
-              <TextInput
-                style={styles.input}
+            <FormField
+              label="Dia de vencimento"
+              error={templateValidation.fieldError(templateFormErrors.dueDay)}
+            >
+              <FormInput
                 value={dueDay}
                 onChangeText={setDueDay}
                 keyboardType="number-pad"
                 maxLength={2}
-                placeholderTextColor={colors.textSubtle}
+                placeholder="10"
+                error={templateValidation.fieldError(templateFormErrors.dueDay)}
               />
-            </Field>
+            </FormField>
 
-            <Field label="Conta de pagamento (opcional)">
+            <FormField label="Conta de pagamento (opcional)">
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                 <View style={styles.chipRow}>
                   <Chip
@@ -529,7 +701,7 @@ export default function BillsScreen() {
                   ))}
                 </View>
               </ScrollView>
-            </Field>
+            </FormField>
 
             <CategoryPicker
               value={defaultCategoryId}
@@ -547,7 +719,7 @@ export default function BillsScreen() {
             </View>
 
             {remindersEnabled && (
-              <Field label="Dias de antecedência">
+              <FormField label="Dias de antecedência">
                 <View style={styles.chipRow}>
                   {['0', '1', '3', '7'].map((d) => (
                     <Chip
@@ -558,7 +730,7 @@ export default function BillsScreen() {
                     />
                   ))}
                 </View>
-              </Field>
+              </FormField>
             )}
 
             <View style={styles.switchRow}>
@@ -612,7 +784,10 @@ export default function BillsScreen() {
               </Text>
               {payingPayable.status !== 'paid' ? (
                 <>
-                  <Field label="Conta de débito">
+                  <FormField
+                    label="Conta de débito"
+                    error={payValidation.fieldError(payFormErrors.account)}
+                  >
                     <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                       <View style={styles.chipRow}>
                         {accounts.map((a) => (
@@ -625,7 +800,7 @@ export default function BillsScreen() {
                         ))}
                       </View>
                     </ScrollView>
-                  </Field>
+                  </FormField>
                   <Button label="Pagar fatura" onPress={handlePay} loading={loading} />
                 </>
               ) : (
@@ -642,38 +817,33 @@ export default function BillsScreen() {
           )}
 
           {payingPayable?.sourceType === 'recurring_bill' && payingInstance?.status !== 'paid' ? (
-            <Field label="Vencimento">
-              <TextInput
-                style={styles.input}
-                value={editDueDate}
-                onChangeText={setEditDueDate}
-                placeholder="DD/MM/AAAA"
-                placeholderTextColor={colors.textSubtle}
-                keyboardType="number-pad"
-              />
-              <Text style={styles.fieldHint}>
-                Ajuste se caiu em fim de semana ou feriado
-              </Text>
-            </Field>
+            <DateField
+              label="Vencimento"
+              value={editDueDate}
+              onChange={setEditDueDate}
+              hint="Ajuste se caiu em fim de semana ou feriado"
+              required
+              touched={payValidation.attempted}
+            />
           ) : payingInstance ? (
-            <Field label="Vencimento">
+            <FormField label="Vencimento">
               <Text style={styles.readOnlyValue}>
                 {formatFullDate(payingInstance.dueDate)}
               </Text>
-            </Field>
+            </FormField>
           ) : null}
 
           {payingPayable?.sourceType === 'recurring_bill' && payingInstance?.billType === 'variable' && (
-            <Field label="Valor desta conta">
-              <TextInput
-                style={styles.input}
-                value={editAmount}
-                onChangeText={setEditAmount}
-                keyboardType="decimal-pad"
-                placeholder="0,00"
-                placeholderTextColor={colors.textSubtle}
+            <FormField
+              label="Valor desta conta"
+              error={payValidation.fieldError(payFormErrors.amount)}
+            >
+              <CurrencyInput
+                valueCents={editAmountCents}
+                onChangeCents={setEditAmountCents}
+                error={payValidation.fieldError(payFormErrors.amount)}
               />
-            </Field>
+            </FormField>
           )}
 
           {payingPayable?.sourceType === 'recurring_bill' && payingInstance?.billType === 'fixed' && (
@@ -684,29 +854,84 @@ export default function BillsScreen() {
 
           {payingPayable?.sourceType === 'recurring_bill' && (
             <>
-              <Field label="Conta">
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                  <View style={styles.chipRow}>
-                    {accounts.map((a) => (
+              {payingInstance?.status !== 'paid' ? (
+                <>
+                  <FormField label="Forma de pagamento">
+                    <View style={styles.chipRow}>
                       <Chip
-                        key={a.id}
-                        label={a.name}
-                        selected={payAccountId === a.id}
-                        onPress={() => setPayAccountId(a.id)}
+                        label="Conta bancária"
+                        selected={paySource === 'bank_account'}
+                        onPress={() => setPaySource('bank_account')}
+                        icon="account-balance-wallet"
                       />
-                    ))}
-                  </View>
-                </ScrollView>
-              </Field>
+                      <Chip
+                        label="Cartão de crédito"
+                        selected={paySource === 'credit_card'}
+                        onPress={() => setPaySource('credit_card')}
+                        icon="credit-card"
+                      />
+                    </View>
+                  </FormField>
 
-              <Field label="Observações (opcional)">
-                <TextInput
-                  style={styles.input}
-                  value={editNotes}
-                  onChangeText={setEditNotes}
-                  placeholderTextColor={colors.textSubtle}
-                />
-              </Field>
+                  {paySource === 'bank_account' ? (
+                    <FormField
+                      label="Conta"
+                      error={payValidation.fieldError(payFormErrors.account)}
+                    >
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                        <View style={styles.chipRow}>
+                          {accounts.map((a) => (
+                            <Chip
+                              key={a.id}
+                              label={a.name}
+                              selected={payAccountId === a.id}
+                              onPress={() => setPayAccountId(a.id)}
+                            />
+                          ))}
+                        </View>
+                      </ScrollView>
+                    </FormField>
+                  ) : (
+                    <FormField
+                      label="Cartão"
+                      error={payValidation.fieldError(payFormErrors.creditCard)}
+                    >
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                        <View style={styles.chipRow}>
+                          {creditCards.map((c) => (
+                            <Chip
+                              key={c.id}
+                              label={c.name}
+                              selected={payCreditCardId === c.id}
+                              onPress={() => setPayCreditCardId(c.id)}
+                            />
+                          ))}
+                        </View>
+                      </ScrollView>
+                      {creditCards.length === 0 && (
+                        <Text style={styles.fieldHint}>
+                          Cadastre um cartão ativo na aba Cartões.
+                        </Text>
+                      )}
+                      <Text style={styles.fieldHint}>
+                        O valor entra na fatura do cartão. O saldo bancário só
+                        muda quando a fatura for paga.
+                      </Text>
+                    </FormField>
+                  )}
+                </>
+              ) : payingInstance?.paymentSettlementType ? (
+                <Text style={styles.readOnlyValue}>
+                  {formatBillPaymentLabel(
+                    payingInstance.paymentSettlementType,
+                    payingInstance.creditCardName
+                  )}
+                </Text>
+              ) : null}
+
+              <FormField label="Observações (opcional)">
+                <FormInput value={editNotes} onChangeText={setEditNotes} />
+              </FormField>
 
               {payingInstance?.status !== 'paid' ? (
                 <>
@@ -744,6 +969,46 @@ export default function BillsScreen() {
         </View>
       </AppBottomSheet>
     </SafeAreaView>
+  );
+}
+
+function UpcomingListToggle({
+  showAll,
+  hiddenCount,
+  onPress,
+}: {
+  showAll: boolean;
+  hiddenCount: number;
+  onPress: () => void;
+}) {
+  const { animatedStyle, onPressIn, onPressOut } = usePressAnimation();
+
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      accessibilityRole="button"
+      accessibilityLabel={
+        showAll
+          ? `Mostrar todos, mais ${hiddenCount} pagamentos`
+          : 'Mostrar menos pagamentos'
+      }
+    >
+      <Animated.View
+        entering={FadeIn.duration(UPCOMING_ENTER_DURATION_MS)}
+        style={[styles.upcomingToggle, animatedStyle]}
+      >
+        <Text style={styles.upcomingToggleText}>
+          {showAll ? 'Mostrar todos' : 'Mostrar menos'}
+        </Text>
+        <MaterialIcons
+          name={showAll ? 'expand-more' : 'expand-less'}
+          size={20}
+          color={colors.primary}
+        />
+      </Animated.View>
+    </Pressable>
   );
 }
 
@@ -834,29 +1099,29 @@ function TemplateRow({
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <View style={styles.field}>
-      <Text style={styles.fieldLabel}>{label}</Text>
-      {children}
-    </View>
-  );
-}
-
 function Chip({
   label,
   selected,
   onPress,
+  icon,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
+  icon?: keyof typeof MaterialIcons.glyphMap;
 }) {
   return (
     <Pressable
       onPress={onPress}
       style={[styles.chip, selected && styles.chipSelected]}
     >
+      {icon ? (
+        <MaterialIcons
+          name={icon}
+          size={16}
+          color={selected ? colors.background : colors.textMuted}
+        />
+      ) : null}
       <Text style={[styles.chipLabel, selected && styles.chipLabelSelected]}>
         {label}
       </Text>
@@ -898,6 +1163,19 @@ const styles = StyleSheet.create({
   sectionCount: {
     color: colors.textSubtle,
     fontSize: font.sm,
+  },
+  upcomingToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  upcomingToggleText: {
+    color: colors.primary,
+    fontSize: font.sm,
+    fontWeight: '600',
   },
   templatesTitle: {
     color: colors.textMuted,
@@ -985,6 +1263,9 @@ const styles = StyleSheet.create({
   },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.md,

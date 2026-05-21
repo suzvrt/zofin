@@ -1,15 +1,20 @@
 import type { AnalyticsPeriod } from '@/services/financial/analytics';
+import {
+  getOthersCategoryId,
+  isOthersCategory,
+  OTHERS_LABEL,
+} from '@/services/analytics-helpers/category-others';
 import { getMonthlySpendingByCategory, getMonthlyTotalSpending } from '@/services/analytics-helpers/monthly-spending';
 import { getCategoryMap } from '@/services/category-services';
 import type { CategoryExpense } from '@/types/analytics';
+
+export { OTHERS_LABEL, getOthersCategoryId, isOthersCategory, resolveAnalyticsCategoryId } from '@/services/analytics-helpers/category-others';
 
 /** Fatias visíveis no gráfico (restante → Outros). */
 export const MAX_CHART_CATEGORIES = 5;
 
 /** Itens na lista de top categorias. */
 export const MAX_TOP_CATEGORIES = 5;
-
-const OTHERS_LABEL = 'Outros';
 
 /** Paleta discreta alinhada ao dark mode. */
 export const CATEGORY_CHART_COLORS = [
@@ -27,18 +32,11 @@ type RawCategoryRow = {
   amount: number;
 };
 
-function findOthersCategoryId(categoryMap: Map<number, { name: string }>): number | null {
-  for (const [id, cat] of categoryMap) {
-    if (cat.name.toLowerCase() === 'outros') return id;
-  }
-  return null;
-}
-
 function buildRawRows(
   totals: Map<number | null, number>,
   categoryMap: Map<number, { name: string }>
 ): RawCategoryRow[] {
-  const othersId = findOthersCategoryId(categoryMap);
+  const othersId = getOthersCategoryId();
   const rows: RawCategoryRow[] = [];
 
   for (const [categoryId, amount] of totals) {
@@ -101,27 +99,44 @@ function withPercents(
   }));
 }
 
-/** Agrupa categorias menores em "Outros" após os N maiores. */
+/**
+ * Limita fatias do gráfico e agrupa o excedente em um único "Outros".
+ * Nunca cria um segundo "Outros" se já existir (sem categoria + sistema + pequenas).
+ */
 export function groupWithOthers(
   items: CategoryExpense[],
   maxVisible: number
 ): CategoryExpense[] {
   if (items.length <= maxVisible) return items;
 
-  const top = items.slice(0, maxVisible - 1);
-  const rest = items.slice(maxVisible - 1);
-  const othersAmount = rest.reduce((s, c) => s + c.amount, 0);
   const total = items.reduce((s, c) => s + c.amount, 0);
+  const othersItems = items.filter(isOthersCategory);
+  const regularItems = items.filter((c) => !isOthersCategory(c));
 
-  const othersSlice: CategoryExpense = {
-    categoryId: null,
-    name: OTHERS_LABEL,
-    amount: othersAmount,
-    percent: total > 0 ? othersAmount / total : 0,
-    color: CATEGORY_CHART_COLORS[CATEGORY_CHART_COLORS.length - 1],
-  };
+  const topRegular = regularItems.slice(0, maxVisible - 1);
+  const overflowRegular = regularItems.slice(maxVisible - 1);
 
-  return [...top, othersSlice];
+  const othersAmount =
+    othersItems.reduce((s, c) => s + c.amount, 0) +
+    overflowRegular.reduce((s, c) => s + c.amount, 0);
+
+  const canonicalOthersId =
+    othersItems.find((c) => c.categoryId != null)?.categoryId ??
+    getOthersCategoryId();
+
+  const result: CategoryExpense[] = [...topRegular];
+
+  if (othersAmount > 0) {
+    result.push({
+      categoryId: canonicalOthersId,
+      name: OTHERS_LABEL,
+      amount: othersAmount,
+      percent: total > 0 ? othersAmount / total : 0,
+      color: CATEGORY_CHART_COLORS[CATEGORY_CHART_COLORS.length - 1],
+    });
+  }
+
+  return result;
 }
 
 /** Gastos por categoria no período (sem agrupamento visual). */

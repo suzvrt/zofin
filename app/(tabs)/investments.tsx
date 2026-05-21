@@ -1,13 +1,10 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
-  Alert,
   FlatList,
   Keyboard,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -17,10 +14,17 @@ import Animated from 'react-native-reanimated';
 
 import { AppBottomSheet } from '@/components/AppBottomSheet';
 import { Button } from '@/components/Button';
+import { DateField } from '@/components/form/DateField';
+import { CurrencyInput } from '@/components/CurrencyInput';
+import { FormField } from '@/components/form/FormField';
+import { FormInput } from '@/components/form/FormInput';
+import { formStyles } from '@/components/form/form-styles';
 import { Card } from '@/components/Card';
 import { EmptyState } from '@/components/EmptyState';
 import { FAB } from '@/components/FAB';
 import { colors, font, radius, spacing } from '@/constants/theme';
+import { useFormValidation } from '@/hooks/useFormValidation';
+import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
 import { usePressAnimation } from '@/hooks/usePressAnimation';
 import { haptic } from '@/utils/haptics';
 import {
@@ -28,6 +32,9 @@ import {
   getCdiAnnualRatePercent,
   setCdiAnnualRate,
 } from '@/services/investment-settings';
+import { RedeemInvestmentSheet } from '@/components/investments/RedeemInvestmentSheet';
+import { getAccounts } from '@/services/accounts';
+import { processDueMaturities } from '@/services/investment-services';
 import {
   createFii,
   createFixedIncome,
@@ -37,12 +44,13 @@ import {
   updateFii,
   updateFixedIncome,
 } from '@/services/investments';
-import type {
-  FixedIncomeSubtype,
-  Investment,
-  InvestmentDashboard,
-  RateType,
-} from '@/types/investments';
+import {
+  FIXED_INCOME_SUBTYPE_LABELS,
+  MATURITY_BEHAVIOR_LABELS,
+  type FixedIncomeSubtype,
+  type MaturityBehavior,
+} from '@/constants/investment';
+import type { Investment, InvestmentDashboard, RateType } from '@/types/investments';
 import {
   projectMonthlyGain,
   resolveAnnualRate,
@@ -50,12 +58,15 @@ import {
   typeLabel,
 } from '@/utils/investment-calculations';
 import { formatCurrency } from '@/utils/format';
-import { parseAmount } from '@/utils/parse';
+import { todayIso } from '@/utils/date-input';
+import { centsToReais, reaisToCents } from '@/utils/currency';
 
 type SheetMode = 'create' | 'edit' | 'cdi' | null;
+type FixedIncomeSubtypeKey = FixedIncomeSubtype;
 type InvestKind = 'fixed_income' | 'fii';
 
 export default function InvestmentsScreen() {
+  const { confirm, alert } = useConfirmDialog();
   const [items, setItems] = useState<Investment[]>([]);
   const [dashboard, setDashboard] = useState<InvestmentDashboard | null>(null);
   const [sheetMode, setSheetMode] = useState<SheetMode>(null);
@@ -66,20 +77,31 @@ export default function InvestmentsScreen() {
   const [cdiInput, setCdiInput] = useState('');
   const [name, setName] = useState('');
   const [subtype, setSubtype] = useState<FixedIncomeSubtype>('cdb');
-  const [initialValue, setInitialValue] = useState('');
-  const [startDate, setStartDate] = useState(todayISO());
+  const [initialValueCents, setInitialValueCents] = useState(0);
+  const [startDate, setStartDate] = useState(todayIso());
   const [notes, setNotes] = useState('');
   const [rateType, setRateType] = useState<RateType>('cdi_percent');
   const [cdiPercent, setCdiPercent] = useState('110');
   const [fixedAnnual, setFixedAnnual] = useState('');
-  const [manualCurrent, setManualCurrent] = useState('');
+  const [manualCurrentCents, setManualCurrentCents] = useState(0);
   const [ticker, setTicker] = useState('');
   const [quantity, setQuantity] = useState('');
-  const [averagePrice, setAveragePrice] = useState('');
-  const [currentQuote, setCurrentQuote] = useState('');
-  const [monthlyDividend, setMonthlyDividend] = useState('');
+  const [averagePriceCents, setAveragePriceCents] = useState(0);
+  const [currentQuoteCents, setCurrentQuoteCents] = useState(0);
+  const [monthlyDividendCents, setMonthlyDividendCents] = useState(0);
+  const [institution, setInstitution] = useState('');
+  const [maturityDate, setMaturityDate] = useState('');
+  const [maturityBehavior, setMaturityBehavior] =
+    useState<MaturityBehavior>('manual_redemption');
+  const [destinationAccountId, setDestinationAccountId] = useState<number | null>(null);
+  const [redeemTarget, setRedeemTarget] = useState<Investment | null>(null);
+  const formValidation = useFormValidation();
+  const cdiValidation = useFormValidation();
+
+  const accounts = useMemo(() => getAccounts(), [sheetMode]);
 
   const load = useCallback(() => {
+    processDueMaturities();
     setItems(getInvestments());
     setDashboard(getDashboard());
     setCdiInput(String(getCdiAnnualRatePercent().toFixed(2)));
@@ -90,19 +112,24 @@ export default function InvestmentsScreen() {
   function resetForm() {
     setName('');
     setSubtype('cdb');
-    setInitialValue('');
-    setStartDate(todayISO());
+    setInitialValueCents(0);
+    setStartDate(todayIso());
     setNotes('');
     setRateType('cdi_percent');
     setCdiPercent('110');
     setFixedAnnual('');
-    setManualCurrent('');
+    setManualCurrentCents(0);
     setTicker('');
     setQuantity('');
-    setAveragePrice('');
-    setCurrentQuote('');
-    setMonthlyDividend('');
+    setAveragePriceCents(0);
+    setCurrentQuoteCents(0);
+    setMonthlyDividendCents(0);
+    setInstitution('');
+    setMaturityDate('');
+    setMaturityBehavior('manual_redemption');
+    setDestinationAccountId(accounts[0]?.id ?? null);
     setKind('fixed_income');
+    formValidation.resetAttempted();
   }
 
   function openCreate() {
@@ -115,11 +142,11 @@ export default function InvestmentsScreen() {
     setEditing(inv);
     setKind(inv.type);
     setName(inv.name);
-    setStartDate(inv.startDate.slice(0, 10));
+    setStartDate(inv.startDate);
     setNotes(inv.notes ?? '');
     if (inv.type === 'fixed_income') {
       setSubtype(inv.subtype ?? 'cdb');
-      setInitialValue(String(inv.initialValue));
+      setInitialValueCents(reaisToCents(inv.initialValue));
       setRateType(inv.rateType ?? 'cdi_percent');
       setCdiPercent(inv.cdiPercent != null ? String(inv.cdiPercent) : '100');
       setFixedAnnual(
@@ -127,25 +154,102 @@ export default function InvestmentsScreen() {
           ? String((inv.fixedAnnualRate > 1 ? inv.fixedAnnualRate : inv.fixedAnnualRate * 100).toFixed(2))
           : ''
       );
-      setManualCurrent(
-        inv.manualCurrentValue != null ? String(inv.manualCurrentValue) : ''
+      setManualCurrentCents(
+        inv.manualCurrentValue != null ? reaisToCents(inv.manualCurrentValue) : 0
       );
+      setInstitution(inv.institution ?? '');
+      setMaturityDate(inv.maturityDate ?? '');
+      setMaturityBehavior(inv.maturityBehavior ?? 'manual_redemption');
+      setDestinationAccountId(inv.defaultDestinationAccountId ?? accounts[0]?.id ?? null);
     } else {
       setTicker(inv.ticker ?? '');
       setQuantity(inv.quantity != null ? String(inv.quantity) : '');
-      setAveragePrice(inv.averagePrice != null ? String(inv.averagePrice) : '');
-      setCurrentQuote(inv.currentQuote != null ? String(inv.currentQuote) : '');
-      setMonthlyDividend(
-        inv.monthlyDividend != null ? String(inv.monthlyDividend) : ''
+      setAveragePriceCents(
+        inv.averagePrice != null ? reaisToCents(inv.averagePrice) : 0
+      );
+      setCurrentQuoteCents(
+        inv.currentQuote != null ? reaisToCents(inv.currentQuote) : 0
+      );
+      setMonthlyDividendCents(
+        inv.monthlyDividend != null ? reaisToCents(inv.monthlyDividend) : 0
       );
     }
+    formValidation.resetAttempted();
     setSheetMode('edit');
   }
 
   function openCdiSettings() {
     setCdiInput(String(getCdiAnnualRatePercent().toFixed(2)));
+    cdiValidation.resetAttempted();
     setSheetMode('cdi');
   }
+
+  const cdiFormErrors = useMemo(() => {
+    const parsed = parseFloat(cdiInput.replace(',', '.'));
+    if (isNaN(parsed) || parsed <= 0) {
+      return {
+        cdi: cdiInput.trim() ? 'Informe um valor válido' : 'Campo obrigatório',
+      };
+    }
+    return {};
+  }, [cdiInput]);
+
+  const formErrors = useMemo(() => {
+    const errors: Record<string, string> = {};
+    if (!name.trim()) errors.name = 'Campo obrigatório';
+
+    if (kind === 'fixed_income') {
+      if (initialValueCents <= 0) {
+        errors.initialValue = 'Campo obrigatório';
+      }
+      if (rateType === 'cdi_percent') {
+        const p = parseFloat(cdiPercent.replace(',', '.'));
+        if (isNaN(p) || p <= 0) {
+          errors.cdiPercent = cdiPercent.trim()
+            ? 'Informe um valor válido'
+            : 'Campo obrigatório';
+        }
+      } else {
+        const p = parseFloat(fixedAnnual.replace(',', '.'));
+        if (isNaN(p) || p <= 0) {
+          errors.fixedAnnual = fixedAnnual.trim()
+            ? 'Informe um valor válido'
+            : 'Campo obrigatório';
+        }
+      }
+    } else {
+      if (!ticker.trim()) errors.ticker = 'Campo obrigatório';
+      const q = parseFloat(quantity.replace(',', '.'));
+      if (isNaN(q) || q <= 0) {
+        errors.quantity = quantity.trim()
+          ? 'Informe um valor válido'
+          : 'Campo obrigatório';
+      }
+      if (averagePriceCents <= 0) {
+        errors.averagePrice = 'Campo obrigatório';
+      }
+      if (currentQuoteCents <= 0) {
+        errors.currentQuote = 'Campo obrigatório';
+      }
+    }
+
+    return errors;
+  }, [
+    name,
+    kind,
+    initialValueCents,
+    rateType,
+    cdiPercent,
+    fixedAnnual,
+    manualCurrentCents,
+    ticker,
+    quantity,
+    averagePriceCents,
+    currentQuoteCents,
+    monthlyDividendCents,
+  ]);
+
+  const hasFormErrors = Object.keys(formErrors).length > 0;
 
   function handleClose() {
     Keyboard.dismiss();
@@ -153,54 +257,56 @@ export default function InvestmentsScreen() {
   }
 
   function handleSaveCdi() {
+    cdiValidation.markAttempted();
+    if (Object.keys(cdiFormErrors).length > 0) return;
     const parsed = parseFloat(cdiInput.replace(',', '.'));
-    if (isNaN(parsed) || parsed <= 0) return;
     setCdiAnnualRate(parsed);
     setSheetMode(null);
     load();
   }
 
   function handleSave() {
+    formValidation.markAttempted();
+    if (hasFormErrors) return;
+
     setLoading(true);
     try {
       if (kind === 'fixed_income') {
-        const initial = parseAmount(initialValue);
-        if (!name.trim() || initial === null) return;
+        const initial = centsToReais(initialValueCents);
         const payload = {
           name: name.trim(),
           subtype,
           initialValue: initial,
-          startDate: new Date(startDate).toISOString(),
+          startDate,
           rateType,
           cdiPercent: rateType === 'cdi_percent' ? parseFloat(cdiPercent.replace(',', '.')) : undefined,
           fixedAnnualRate:
             rateType === 'fixed_annual'
               ? parseFloat(fixedAnnual.replace(',', '.')) / 100
               : undefined,
-          manualCurrentValue: manualCurrent.trim()
-            ? parseAmount(manualCurrent)
-            : null,
+          manualCurrentValue:
+            manualCurrentCents > 0 ? centsToReais(manualCurrentCents) : null,
+          institution: institution.trim() || null,
+          maturityDate: maturityDate.trim() || null,
+          maturityBehavior,
+          defaultDestinationAccountId: destinationAccountId,
           notes: notes.trim() || null,
         };
         if (editing) updateFixedIncome(editing.id, payload);
         else createFixedIncome(payload);
       } else {
         const q = parseFloat(quantity.replace(',', '.'));
-        const avg = parseAmount(averagePrice);
-        const quote = parseAmount(currentQuote);
-        if (!name.trim() || !ticker.trim() || isNaN(q) || q <= 0 || avg === null || quote === null) {
-          return;
-        }
+        const avg = centsToReais(averagePriceCents);
+        const quote = centsToReais(currentQuoteCents);
         const payload = {
           name: name.trim(),
           ticker: ticker.trim(),
           quantity: q,
           averagePrice: avg,
           currentQuote: quote,
-          startDate: new Date(startDate).toISOString(),
-          monthlyDividend: monthlyDividend.trim()
-            ? parseAmount(monthlyDividend)
-            : null,
+          startDate,
+          monthlyDividend:
+            monthlyDividendCents > 0 ? centsToReais(monthlyDividendCents) : null,
           notes: notes.trim() || null,
         };
         if (editing) updateFii(editing.id, payload);
@@ -210,7 +316,11 @@ export default function InvestmentsScreen() {
       setSheetMode(null);
       load();
     } catch (e) {
-      Alert.alert('Erro', e instanceof Error ? e.message : 'Não foi possível salvar.');
+      alert({
+        title: 'Erro',
+        message: e instanceof Error ? e.message : 'Não foi possível salvar.',
+        variant: 'error',
+      });
     } finally {
       setLoading(false);
     }
@@ -218,19 +328,18 @@ export default function InvestmentsScreen() {
 
   function handleDelete() {
     if (!editing) return;
-    Alert.alert('Excluir investimento', `Remover "${editing.name}"?`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Excluir',
-        style: 'destructive',
-        onPress: () => {
-          deleteInvestment(editing.id);
-          Keyboard.dismiss();
-          setSheetMode(null);
-          load();
-        },
+    confirm({
+      title: 'Excluir investimento',
+      message: `Remover "${editing.name}"?`,
+      confirmLabel: 'Excluir',
+      destructive: true,
+      onConfirm: () => {
+        deleteInvestment(editing.id);
+        Keyboard.dismiss();
+        setSheetMode(null);
+        load();
       },
-    ]);
+    });
   }
 
   const sheetVisible = sheetMode !== null;
@@ -271,6 +380,13 @@ export default function InvestmentsScreen() {
 
       <FAB onPress={openCreate} />
 
+      <RedeemInvestmentSheet
+        investment={redeemTarget}
+        visible={redeemTarget != null}
+        onClose={() => setRedeemTarget(null)}
+        onSuccess={load}
+      />
+
       <AppBottomSheet visible={sheetVisible} onClose={handleClose}>
         {sheetMode === 'cdi' ? (
           <View style={styles.sheetContent}>
@@ -278,16 +394,15 @@ export default function InvestmentsScreen() {
             <Text style={styles.hint}>
               Usada para estimar renda fixa atrelada ao CDI. Não busca dados externos.
             </Text>
-            <Field label="CDI (% a.a.)">
-              <TextInput
-                style={styles.input}
+            <FormField label="CDI (% a.a.)" error={cdiValidation.fieldError(cdiFormErrors.cdi)}>
+              <FormInput
                 value={cdiInput}
                 onChangeText={setCdiInput}
                 keyboardType="decimal-pad"
                 placeholder="14.15"
-                placeholderTextColor={colors.textSubtle}
+                error={cdiValidation.fieldError(cdiFormErrors.cdi)}
               />
-            </Field>
+            </FormField>
             <View style={styles.actions}>
               <Button label="Cancelar" onPress={handleClose} variant="ghost" style={styles.flex1} />
               <Button label="Salvar" onPress={handleSaveCdi} style={styles.flex1} />
@@ -320,45 +435,57 @@ export default function InvestmentsScreen() {
               </View>
             )}
 
-            <Field label="Nome">
-              <TextInput
-                style={styles.input}
+            <FormField label="Nome" error={formValidation.fieldError(formErrors.name)}>
+              <FormInput
                 value={name}
                 onChangeText={setName}
                 placeholder={kind === 'fii' ? 'Ex: Fundo XYZ' : 'Ex: CDB Banco X'}
-                placeholderTextColor={colors.textSubtle}
+                error={formValidation.fieldError(formErrors.name)}
               />
-            </Field>
+            </FormField>
 
             {kind === 'fixed_income' ? (
               <>
-                <Field label="Tipo">
-                  <View style={styles.chipRow}>
-                    {(['cdb', 'savings'] as FixedIncomeSubtype[]).map((s) => (
-                      <Pressable
-                        key={s}
-                        onPress={() => setSubtype(s)}
-                        style={[styles.chip, subtype === s && styles.chipActive]}
-                      >
-                        <Text style={[styles.chipLabel, subtype === s && styles.chipLabelActive]}>
-                          {subtypeLabel(s)}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                </Field>
-
-                <Field label="Valor inicial (R$)">
-                  <TextInput
-                    style={styles.input}
-                    value={initialValue}
-                    onChangeText={setInitialValue}
-                    keyboardType="decimal-pad"
-                    placeholderTextColor={colors.textSubtle}
+                <FormField label="Instituição (opcional)">
+                  <FormInput
+                    value={institution}
+                    onChangeText={setInstitution}
+                    placeholder="Ex: XP, Nubank"
                   />
-                </Field>
+                </FormField>
 
-                <Field label="Rentabilidade">
+                <FormField label="Tipo">
+                  <View style={styles.chipRow}>
+                    {(Object.keys(FIXED_INCOME_SUBTYPE_LABELS) as FixedIncomeSubtypeKey[]).map(
+                      (s) => (
+                        <Pressable
+                          key={s}
+                          onPress={() => setSubtype(s)}
+                          style={[styles.chip, subtype === s && styles.chipActive]}
+                        >
+                          <Text
+                            style={[styles.chipLabel, subtype === s && styles.chipLabelActive]}
+                          >
+                            {FIXED_INCOME_SUBTYPE_LABELS[s]}
+                          </Text>
+                        </Pressable>
+                      )
+                    )}
+                  </View>
+                </FormField>
+
+                <FormField
+                  label="Valor inicial (R$)"
+                  error={formValidation.fieldError(formErrors.initialValue)}
+                >
+                  <CurrencyInput
+                    valueCents={initialValueCents}
+                    onChangeCents={setInitialValueCents}
+                    error={formValidation.fieldError(formErrors.initialValue)}
+                  />
+                </FormField>
+
+                <FormField label="Rentabilidade">
                   <View style={styles.chipRow}>
                     <Pressable
                       onPress={() => setRateType('cdi_percent')}
@@ -387,116 +514,186 @@ export default function InvestmentsScreen() {
                       </Text>
                     </Pressable>
                   </View>
-                </Field>
+                </FormField>
 
                 {rateType === 'cdi_percent' ? (
-                  <Field label="% do CDI">
-                    <TextInput
-                      style={styles.input}
+                  <FormField
+                    label="% do CDI"
+                    error={formValidation.fieldError(formErrors.cdiPercent)}
+                  >
+                    <FormInput
                       value={cdiPercent}
                       onChangeText={setCdiPercent}
                       keyboardType="decimal-pad"
                       placeholder="110"
-                      placeholderTextColor={colors.textSubtle}
+                      error={formValidation.fieldError(formErrors.cdiPercent)}
                     />
-                  </Field>
+                  </FormField>
                 ) : (
-                  <Field label="Taxa fixa (% a.a.)">
-                    <TextInput
-                      style={styles.input}
+                  <FormField
+                    label="Taxa fixa (% a.a.)"
+                    error={formValidation.fieldError(formErrors.fixedAnnual)}
+                  >
+                    <FormInput
                       value={fixedAnnual}
                       onChangeText={setFixedAnnual}
                       keyboardType="decimal-pad"
                       placeholder="12"
-                      placeholderTextColor={colors.textSubtle}
+                      error={formValidation.fieldError(formErrors.fixedAnnual)}
                     />
-                  </Field>
+                  </FormField>
                 )}
 
-                <Field label="Valor atual manual (opcional)">
-                  <TextInput
-                    style={styles.input}
-                    value={manualCurrent}
-                    onChangeText={setManualCurrent}
-                    keyboardType="decimal-pad"
+                <FormField
+                  label="Valor atual manual (opcional)"
+                  error={formValidation.fieldError(formErrors.manualCurrent)}
+                >
+                  <CurrencyInput
+                    valueCents={manualCurrentCents}
+                    onChangeCents={setManualCurrentCents}
                     placeholder="Deixe vazio para estimativa"
-                    placeholderTextColor={colors.textSubtle}
+                    error={formValidation.fieldError(formErrors.manualCurrent)}
                   />
-                </Field>
+                </FormField>
+
+                <DateField
+                  label="Vencimento (opcional)"
+                  value={maturityDate}
+                  onChange={setMaturityDate}
+                  touched={formValidation.attempted}
+                />
+
+                <FormField label="Ao vencer">
+                  <View style={styles.chipRow}>
+                    {(
+                      Object.entries(MATURITY_BEHAVIOR_LABELS) as [
+                        MaturityBehavior,
+                        string,
+                      ][]
+                    ).map(([key, label]) => (
+                      <Pressable
+                        key={key}
+                        onPress={() => setMaturityBehavior(key)}
+                        style={[
+                          styles.chip,
+                          maturityBehavior === key && styles.chipActive,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.chipLabel,
+                            maturityBehavior === key && styles.chipLabelActive,
+                          ]}
+                        >
+                          {label}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </FormField>
+
+                {maturityBehavior === 'auto_credit' && (
+                  <FormField label="Conta destino padrão">
+                    <View style={styles.chipRow}>
+                      {accounts.map((acc) => (
+                        <Pressable
+                          key={acc.id}
+                          onPress={() => setDestinationAccountId(acc.id)}
+                          style={[
+                            styles.chip,
+                            destinationAccountId === acc.id && styles.chipActive,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.chipLabel,
+                              destinationAccountId === acc.id && styles.chipLabelActive,
+                            ]}
+                          >
+                            {acc.name}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </FormField>
+                )}
               </>
             ) : (
               <>
-                <Field label="Ticker">
-                  <TextInput
-                    style={styles.input}
+                <FormField label="Ticker" error={formValidation.fieldError(formErrors.ticker)}>
+                  <FormInput
                     value={ticker}
                     onChangeText={setTicker}
                     autoCapitalize="characters"
                     placeholder="HGLG11"
-                    placeholderTextColor={colors.textSubtle}
+                    error={formValidation.fieldError(formErrors.ticker)}
                   />
-                </Field>
+                </FormField>
                 <View style={styles.row}>
-                  <Field label="Quantidade" style={styles.flex1}>
-                    <TextInput
-                      style={styles.input}
+                  <FormField
+                    label="Quantidade"
+                    style={styles.flex1}
+                    error={formValidation.fieldError(formErrors.quantity)}
+                  >
+                    <FormInput
                       value={quantity}
                       onChangeText={setQuantity}
                       keyboardType="decimal-pad"
-                      placeholderTextColor={colors.textSubtle}
+                      error={formValidation.fieldError(formErrors.quantity)}
                     />
-                  </Field>
-                  <Field label="Preço médio" style={styles.flex1}>
-                    <TextInput
-                      style={styles.input}
-                      value={averagePrice}
-                      onChangeText={setAveragePrice}
-                      keyboardType="decimal-pad"
-                      placeholderTextColor={colors.textSubtle}
+                  </FormField>
+                  <FormField
+                    label="Preço médio"
+                    style={styles.flex1}
+                    error={formValidation.fieldError(formErrors.averagePrice)}
+                  >
+                    <CurrencyInput
+                      valueCents={averagePriceCents}
+                      onChangeCents={setAveragePriceCents}
+                      error={formValidation.fieldError(formErrors.averagePrice)}
                     />
-                  </Field>
+                  </FormField>
                 </View>
-                <Field label="Cotação atual">
-                  <TextInput
-                    style={styles.input}
-                    value={currentQuote}
-                    onChangeText={setCurrentQuote}
-                    keyboardType="decimal-pad"
-                    placeholderTextColor={colors.textSubtle}
+                <FormField
+                  label="Cotação atual"
+                  error={formValidation.fieldError(formErrors.currentQuote)}
+                >
+                  <CurrencyInput
+                    valueCents={currentQuoteCents}
+                    onChangeCents={setCurrentQuoteCents}
+                    error={formValidation.fieldError(formErrors.currentQuote)}
                   />
-                </Field>
-                <Field label="Dividendo mensal (opcional)">
-                  <TextInput
-                    style={styles.input}
-                    value={monthlyDividend}
-                    onChangeText={setMonthlyDividend}
-                    keyboardType="decimal-pad"
+                </FormField>
+                <FormField
+                  label="Dividendo mensal (opcional)"
+                  error={formValidation.fieldError(formErrors.monthlyDividend)}
+                >
+                  <CurrencyInput
+                    valueCents={monthlyDividendCents}
+                    onChangeCents={setMonthlyDividendCents}
                     placeholder="Renda passiva estimada"
-                    placeholderTextColor={colors.textSubtle}
+                    error={formValidation.fieldError(formErrors.monthlyDividend)}
                   />
-                </Field>
+                </FormField>
               </>
             )}
 
-            <Field label="Data de início (AAAA-MM-DD)">
-              <TextInput
-                style={styles.input}
-                value={startDate}
-                onChangeText={setStartDate}
-                placeholder="2026-01-01"
-                placeholderTextColor={colors.textSubtle}
-              />
-            </Field>
+            <DateField
+              label="Data de início"
+              value={startDate}
+              onChange={setStartDate}
+              required
+              touched={formValidation.attempted}
+            />
 
-            <Field label="Observações (opcional)">
-              <TextInput
-                style={[styles.input, styles.inputMultiline]}
+            <FormField label="Observações (opcional)">
+              <FormInput
+                style={formStyles.inputMultiline}
                 value={notes}
                 onChangeText={setNotes}
                 multiline
-                placeholderTextColor={colors.textSubtle}
               />
-            </Field>
+            </FormField>
 
             <View style={styles.actions}>
               <Button label="Cancelar" onPress={handleClose} variant="ghost" style={styles.flex1} />
@@ -507,6 +704,17 @@ export default function InvestmentsScreen() {
                 style={styles.flex1}
               />
             </View>
+
+            {editing && editing.status === 'active' && (
+              <Button
+                label={editing.type === 'fii' ? 'Vender posição' : 'Resgatar'}
+                onPress={() => {
+                  setSheetMode(null);
+                  setRedeemTarget(editing);
+                }}
+                variant="ghost"
+              />
+            )}
 
             {editing && (
               <Pressable onPress={handleDelete} style={styles.deleteBtn}>
@@ -537,8 +745,23 @@ function DashboardSummary({ data }: { data: InvestmentDashboard }) {
         ]}
       >
         {data.returnPct >= 0 ? '+' : ''}
-        {data.returnPct.toFixed(2)}% sobre valor inicial
+        {data.returnPct.toFixed(2)}% valorização estimada
       </Text>
+
+      <View style={styles.patrimonyRow}>
+        <View style={styles.patrimonyItem}>
+          <Text style={styles.patrimonyLabel}>Realizado</Text>
+          <Text style={[styles.patrimonyValue, { color: colors.income }]}>
+            {formatCurrency(data.totalRealizedYield)}
+          </Text>
+        </View>
+        <View style={styles.patrimonyItem}>
+          <Text style={styles.patrimonyLabel}>Estimado (não creditado)</Text>
+          <Text style={styles.patrimonyValue}>
+            {formatCurrency(data.totalUnrealizedYield)}
+          </Text>
+        </View>
+      </View>
 
       <View style={styles.distRow}>
         <View style={styles.distItem}>
@@ -619,9 +842,19 @@ function InvestmentRow({
               {' · '}
               {typeLabel(item.type)}
             </Text>
+            {item.unrealizedYield > 0 && (
+              <Text style={styles.invProj}>
+                +{formatCurrency(item.unrealizedYield)} estimado
+              </Text>
+            )}
+            {item.realizedYield > 0 && (
+              <Text style={styles.invRealized}>
+                {formatCurrency(item.realizedYield)} realizado
+              </Text>
+            )}
             {item.type === 'fixed_income' && monthlyProj > 0 && (
               <Text style={styles.invProj}>
-                Projeção ~{formatCurrency(monthlyProj)}/mês
+                ~{formatCurrency(monthlyProj)}/mês
               </Text>
             )}
             {item.type === 'fii' && (item.monthlyDividend ?? 0) > 0 && (
@@ -646,27 +879,6 @@ function InvestmentRow({
       </Animated.View>
     </Pressable>
   );
-}
-
-function Field({
-  label,
-  children,
-  style,
-}: {
-  label: string;
-  children: React.ReactNode;
-  style?: object;
-}) {
-  return (
-    <View style={[styles.fieldGroup, style]}>
-      <Text style={styles.inputLabel}>{label}</Text>
-      {children}
-    </View>
-  );
-}
-
-function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
 }
 
 const styles = StyleSheet.create({
@@ -696,6 +908,17 @@ const styles = StyleSheet.create({
   dashboardLabel: { color: colors.textMuted, fontSize: font.sm },
   dashboardValue: { color: colors.text, fontSize: font.xxl, fontWeight: '700', letterSpacing: -0.5 },
   dashboardReturn: { fontSize: font.md, fontWeight: '600' },
+  patrimonyRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    marginTop: spacing.xs,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  patrimonyItem: { flex: 1, gap: 2 },
+  patrimonyLabel: { color: colors.textSubtle, fontSize: font.sm },
+  patrimonyValue: { color: colors.text, fontSize: font.md, fontWeight: '600' },
   distRow: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.sm },
   distItem: { flex: 1, gap: 4 },
   distLabel: { color: colors.textMuted, fontSize: font.sm },
@@ -736,6 +959,7 @@ const styles = StyleSheet.create({
   invName: { color: colors.text, fontSize: font.md, fontWeight: '600' },
   invMeta: { color: colors.textMuted, fontSize: font.sm },
   invProj: { color: colors.textSubtle, fontSize: font.sm },
+  invRealized: { color: colors.income, fontSize: font.sm },
   invRight: { alignItems: 'flex-end', gap: 2 },
   invValue: { color: colors.text, fontSize: font.md, fontWeight: '600' },
   invReturn: { fontSize: font.sm, fontWeight: '500' },
@@ -754,19 +978,6 @@ const styles = StyleSheet.create({
   kindBtnActive: { backgroundColor: colors.primaryMuted },
   kindLabel: { color: colors.textMuted, fontSize: font.sm, fontWeight: '600' },
   kindLabelActive: { color: colors.primary },
-  fieldGroup: { gap: spacing.xs },
-  inputLabel: { color: colors.textMuted, fontSize: font.sm, fontWeight: '500' },
-  input: {
-    backgroundColor: colors.card,
-    color: colors.text,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 4,
-    fontSize: font.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  inputMultiline: { minHeight: 64, textAlignVertical: 'top' },
   row: { flexDirection: 'row', gap: spacing.sm },
   flex1: { flex: 1 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

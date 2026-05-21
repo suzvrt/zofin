@@ -1,12 +1,14 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 
 import { Card } from '@/components/Card';
+import { PressableCard } from '@/components/PressableCard';
 import {
   TRANSACTION_TYPE_LABELS,
   type FinancialTransactionType,
 } from '@/constants/financial-transaction';
+import { INCOME_TYPE_LABELS, type IncomeType } from '@/constants/income-type';
 import { colors, font, spacing } from '@/constants/theme';
 import { getCategoryMap } from '@/services/category-services';
 import type { EconomicTransaction, Transaction } from '@/types';
@@ -19,6 +21,7 @@ function isIncomeLike(
   if (transactionType === 'income') return true;
   if (transactionType === 'invoice_payment') return false;
   if (transactionType === 'credit_card_purchase') return false;
+  if (transactionType === 'transfer') return balanceType === 'income';
   return balanceType === 'income';
 }
 
@@ -34,8 +37,12 @@ export function FinancialActivityRow(props: RowProps) {
   const categoryMap = getCategoryMap();
   const transactionType =
     props.variant === 'account' ? props.item.transactionType : props.item.transactionType;
-  const balanceType = props.variant === 'account' ? props.item.type : undefined;
+  const balanceType =
+    props.variant === 'account'
+      ? props.item.type
+      : props.item.balanceDirection;
   const isIncome = isIncomeLike(transactionType, balanceType);
+  const isTransfer = transactionType === 'transfer';
   const isAnalyticsExcluded =
     props.variant === 'account'
       ? !props.item.affectsAnalytics
@@ -58,7 +65,19 @@ export function FinancialActivityRow(props: RowProps) {
         ? categoryMap.get(categoryId)?.name
         : undefined;
 
+  const incomeType: IncomeType | null | undefined =
+    props.variant === 'account'
+      ? props.item.incomeType
+      : props.item.incomeType;
+
+  const investmentName =
+    props.variant === 'account' ? props.item.investmentName : undefined;
+
   const metaParts: string[] = [];
+  if (transactionType === 'income' && incomeType) {
+    metaParts.push(INCOME_TYPE_LABELS[incomeType]);
+  }
+  if (investmentName) metaParts.push(investmentName);
   if (categoryName) metaParts.push(categoryName);
   if (props.variant === 'account' && props.item.accountName) {
     metaParts.push(props.item.accountName);
@@ -83,18 +102,15 @@ export function FinancialActivityRow(props: RowProps) {
         style={[
           styles.txIcon,
           {
-            backgroundColor:
-              transactionType === 'transfer'
-                ? colors.primaryMuted
-                : isIncome
-                  ? `${colors.income}22`
-                  : `${colors.expense}22`,
+            backgroundColor: isIncome
+              ? `${colors.income}22`
+              : `${colors.expense}22`,
           },
         ]}
       >
         <MaterialIcons
           name={
-            transactionType === 'transfer'
+            isTransfer
               ? 'swap-horiz'
               : transactionType === 'invoice_payment'
                 ? 'credit-card'
@@ -105,13 +121,7 @@ export function FinancialActivityRow(props: RowProps) {
                     : 'arrow-upward'
           }
           size={18}
-          color={
-            transactionType === 'transfer'
-              ? colors.primary
-              : isIncome
-                ? colors.income
-                : colors.expense
-          }
+          color={isIncome ? colors.income : colors.expense}
         />
       </View>
       <View style={styles.txInfo}>
@@ -132,6 +142,10 @@ export function FinancialActivityRow(props: RowProps) {
             {typeLabel}
             {isAnalyticsExcluded ? ' · não entra em gastos' : ''}
           </Text>
+        ) : transactionType === 'income' ? (
+          <Text style={styles.txTag} numberOfLines={1}>
+            Receita · não entra em metas de gasto
+          </Text>
         ) : null}
       </View>
       <Text
@@ -147,7 +161,7 @@ export function FinancialActivityRow(props: RowProps) {
 
   if (props.onPress || props.onLongPress) {
     return (
-      <Pressable
+      <PressableCard
         onPress={props.onPress}
         onLongPress={props.onLongPress}
         accessibilityRole="button"
@@ -156,7 +170,7 @@ export function FinancialActivityRow(props: RowProps) {
         }
       >
         <Card style={styles.txRow}>{content}</Card>
-      </Pressable>
+      </PressableCard>
     );
   }
 

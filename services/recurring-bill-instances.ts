@@ -3,9 +3,14 @@ import {
   cancelBillInstanceReminder,
   scheduleBillInstanceReminder,
 } from '@/notification-services/notification-service';
-import { createTransaction } from '@/services/transactions';
+import type { PaymentSettlementType } from '@/constants/payment-settlement';
+import {
+  revertCreditCardBillSettlement,
+  settleRecurringBillInstance,
+} from '@/services/financial/bill-settlement';
 import { getRecurringBillTemplate } from '@/services/recurring-bill-templates';
 import type {
+  PayRecurringBillOptions,
   RecurringBillInstance,
   RecurringBillInstanceStatus,
   RecurringBillsDashboard,
@@ -27,11 +32,21 @@ type InstanceRow = {
   paidAt: string | null;
   notes: string | null;
   transactionId: number | null;
+  paymentSettlementType?: PaymentSettlementType | null;
+  creditCardId?: number | null;
+  creditCardName?: string | null;
+  installmentGroupId?: string | null;
   createdAt: string;
   templateName?: string;
   billType?: 'fixed' | 'variable';
   accountId?: number | null;
 };
+
+const INSTANCE_SELECT = `SELECT i.*, t.name AS templateName, t.billType, t.accountId,
+  t.defaultCategoryId, cc.name AS creditCardName
+  FROM recurring_bill_instances i
+  JOIN recurring_bill_templates t ON i.templateId = t.id
+  LEFT JOIN credit_cards cc ON cc.id = i.creditCardId`;
 
 function enrichInstance(row: InstanceRow): RecurringBillInstance {
   const displayStatus = resolveInstanceStatus(row.status, row.dueDate);
@@ -40,10 +55,7 @@ function enrichInstance(row: InstanceRow): RecurringBillInstance {
 
 export function getRecurringBillInstance(id: number): RecurringBillInstance | null {
   const row = db.getFirstSync<InstanceRow>(
-    `SELECT i.*, t.name AS templateName, t.billType, t.accountId
-     FROM recurring_bill_instances i
-     JOIN recurring_bill_templates t ON i.templateId = t.id
-     WHERE i.id = ?`,
+    `${INSTANCE_SELECT} WHERE i.id = ?`,
     [id]
   );
   return row ? enrichInstance(row) : null;
@@ -51,10 +63,7 @@ export function getRecurringBillInstance(id: number): RecurringBillInstance | nu
 
 export function getInstancesByTemplate(templateId: number): RecurringBillInstance[] {
   const rows = db.getAllSync<InstanceRow>(
-    `SELECT i.*, t.name AS templateName, t.billType, t.accountId
-     FROM recurring_bill_instances i
-     JOIN recurring_bill_templates t ON i.templateId = t.id
-     WHERE i.templateId = ?
+    `${INSTANCE_SELECT} WHERE i.templateId = ?
      ORDER BY i.competence DESC`,
     [templateId]
   );
@@ -65,11 +74,7 @@ export function getRecurringBillsDashboard(): RecurringBillsDashboard {
   syncOverdueInstances();
 
   const all = db.getAllSync<InstanceRow>(
-    `SELECT i.*, t.name AS templateName, t.billType, t.accountId
-     FROM recurring_bill_instances i
-     JOIN recurring_bill_templates t ON i.templateId = t.id
-     WHERE t.active = 1
-     ORDER BY i.dueDate ASC`
+    `${INSTANCE_SELECT} WHERE t.active = 1 ORDER BY i.dueDate ASC`
   );
 
   const enriched = all.map(enrichInstance);
@@ -266,8 +271,22 @@ export function deleteRecurringBillInstance(instanceId: number): void {
 export function revertRecurringBillInstancePayment(instanceId: number): void {
   const instance = getRecurringBillInstance(instanceId);
   if (!instance) throw new Error('Conta não encontrada.');
-  if (instance.status !== 'paid' || instance.transactionId == null) {
+  if (instance.status !== 'paid') {
     throw new Error('Esta competência não está paga.');
+  }
+
+  if (instance.paymentSettlementType === 'credit_card') {
+    revertCreditCardBillSettlement(instanceId);
+    const template = getRecurringBillTemplate(instance.templateId);
+    const updated = getRecurringBillInstance(instanceId);
+    if (template?.remindersEnabled && updated) {
+      void scheduleBillInstanceReminder(updated, template);
+    }
+    return;
+  }
+
+  if (instance.transactionId == null) {
+    throw new Error('Pagamento vinculado não encontrado.');
   }
   revertRecurringBillPayment(instance.transactionId);
 }
@@ -291,7 +310,8 @@ export function revertRecurringBillPayment(transactionId: number): void {
   db.withTransactionSync(() => {
     db.runSync(
       `UPDATE recurring_bill_instances
-       SET status = ?, paidAt = NULL, transactionId = NULL
+       SET status = ?, paidAt = NULL, transactionId = NULL,
+           paymentSettlementType = NULL, creditCardId = NULL, installmentGroupId = NULL
        WHERE id = ?`,
       [newStatus, instance.id]
     );
@@ -307,8 +327,11 @@ export function revertRecurringBillPayment(transactionId: number): void {
 
 export function payRecurringBillInstance(
   instanceId: number,
-  accountId?: number
+  options?: PayRecurringBillOptions | number
 ): void {
+  const opts: PayRecurringBillOptions =
+    typeof options === 'number' ? { accountId: options } : (options ?? {});
+
   const instance = getRecurringBillInstance(instanceId);
   if (!instance) throw new Error('Conta não encontrada.');
   if (instance.status === 'paid') throw new Error('Conta já está paga.');
@@ -317,28 +340,29 @@ export function payRecurringBillInstance(
   const template = getRecurringBillTemplate(instance.templateId);
   if (!template) throw new Error('Template não encontrado.');
 
-  const payAccountId = accountId ?? template.accountId ?? instance.accountId;
-  if (!payAccountId) {
+  const settlementType: PaymentSettlementType =
+    opts.settlementType ?? 'debit_account';
+
+  const payAccountId =
+    settlementType !== 'credit_card'
+      ? (opts.accountId ?? template.accountId ?? instance.accountId ?? undefined)
+      : undefined;
+
+  if (settlementType !== 'credit_card' && !payAccountId) {
     throw new Error('Selecione uma conta para o pagamento.');
   }
 
-  const description = `${template.name} · ${instance.competence}`;
-  const paidAt = new Date().toISOString();
-
-  db.withTransactionSync(() => {
-    const txnId = createTransaction(
-      payAccountId,
-      'expense',
-      instance.amount,
-      description,
-      template.defaultCategoryId
-    );
-    db.runSync(
-      `UPDATE recurring_bill_instances
-       SET status = 'paid', paidAt = ?, transactionId = ?
-       WHERE id = ?`,
-      [paidAt, txnId, instanceId]
-    );
+  settleRecurringBillInstance({
+    instanceId,
+    templateName: template.name,
+    competence: instance.competence,
+    amount: instance.amount,
+    settlementType,
+    accountId: payAccountId,
+    creditCardId: opts.creditCardId,
+    categoryId: template.defaultCategoryId,
+    purchaseDate: opts.purchaseDate ?? new Date().toISOString(),
+    installments: opts.installments,
   });
 
   void cancelBillInstanceReminder(instanceId);

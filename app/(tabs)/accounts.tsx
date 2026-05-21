@@ -1,12 +1,10 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
-  Alert,
   FlatList,
   Keyboard,
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,10 +14,16 @@ import { MaterialIcons } from '@expo/vector-icons';
 import Animated from 'react-native-reanimated';
 import { AppBottomSheet } from '@/components/AppBottomSheet';
 import { Button } from '@/components/Button';
+import { CurrencyInput } from '@/components/CurrencyInput';
+import { FormField } from '@/components/form/FormField';
+import { FormInput } from '@/components/form/FormInput';
+import { formStyles } from '@/components/form/form-styles';
 import { Card } from '@/components/Card';
 import { EmptyState } from '@/components/EmptyState';
 import { FAB } from '@/components/FAB';
 import { colors, font, radius, spacing } from '@/constants/theme';
+import { useFormValidation } from '@/hooks/useFormValidation';
+import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
 import { usePressAnimation } from '@/hooks/usePressAnimation';
 import { haptic } from '@/utils/haptics';
 import {
@@ -33,21 +37,24 @@ import {
 import { getCdiAnnualRatePercent } from '@/services/investment-settings';
 import { Account, AccountType, YieldType } from '@/types';
 import { yieldRateLabel } from '@/utils/account-yield-calculations';
+import { centsToReais, reaisToCents } from '@/utils/currency';
 import { formatCurrency } from '@/utils/format';
 
 export default function AccountsScreen() {
+  const { confirm, alert } = useConfirmDialog();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [totalBalance, setTotalBalance] = useState(0);
   const [monthlyYield, setMonthlyYield] = useState(0);
   const [sheetVisible, setSheetVisible] = useState(false);
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
   const [name, setName] = useState('');
-  const [initialBalance, setInitialBalance] = useState('');
+  const [initialBalanceCents, setInitialBalanceCents] = useState(0);
   const [accountType, setAccountType] = useState<AccountType>('transactional');
   const [yieldType, setYieldType] = useState<YieldType>('cdi_percent');
   const [percentageOfCDI, setPercentageOfCDI] = useState('100');
   const [fixedAnnual, setFixedAnnual] = useState('');
   const [loading, setLoading] = useState(false);
+  const { markAttempted, resetAttempted, fieldError } = useFormValidation();
 
   const load = useCallback(() => {
     setAccounts(getAccounts());
@@ -59,11 +66,12 @@ export default function AccountsScreen() {
 
   function resetForm() {
     setName('');
-    setInitialBalance('');
+    setInitialBalanceCents(0);
     setAccountType('transactional');
     setYieldType('cdi_percent');
     setPercentageOfCDI('100');
     setFixedAnnual('');
+    resetAttempted();
   }
 
   function openCreate() {
@@ -75,8 +83,8 @@ export default function AccountsScreen() {
   function openEdit(account: Account) {
     setEditingAccount(account);
     setName(account.name);
-    setInitialBalance(
-      account.initialBalance > 0 ? String(account.initialBalance) : ''
+    setInitialBalanceCents(
+      account.initialBalance > 0 ? reaisToCents(account.initialBalance) : 0
     );
     setAccountType(account.accountType);
     setYieldType(account.yieldType ?? 'cdi_percent');
@@ -101,16 +109,11 @@ export default function AccountsScreen() {
     setSheetVisible(false);
   }
 
-  function parseBalance(raw: string): number {
-    const parsed = parseFloat(raw.replace(',', '.'));
-    return isNaN(parsed) ? 0 : parsed;
-  }
-
   function buildInput() {
     const isYield = accountType === 'yield_account';
     return {
       name: name.trim(),
-      initialBalance: parseBalance(initialBalance),
+      initialBalance: centsToReais(initialBalanceCents),
       accountType,
       yieldType: isYield ? yieldType : null,
       percentageOfCDI:
@@ -124,25 +127,54 @@ export default function AccountsScreen() {
     };
   }
 
+  const isEditing = editingAccount !== null;
+  const isYield = accountType === 'yield_account';
+  const cdiPercent = getCdiAnnualRatePercent();
+
+  const formErrors = useMemo(() => {
+    const errors: {
+      name?: string;
+      percentageOfCDI?: string;
+      fixedAnnual?: string;
+      initialBalance?: string;
+    } = {};
+
+    if (!name.trim()) errors.name = 'Campo obrigatório';
+
+    if (isYield && yieldType === 'cdi_percent') {
+      const parsed = parseFloat(percentageOfCDI.replace(',', '.'));
+      if (isNaN(parsed) || parsed <= 0) {
+        errors.percentageOfCDI = percentageOfCDI.trim()
+          ? 'Informe um valor válido'
+          : 'Campo obrigatório';
+      }
+    }
+
+    if (isYield && yieldType === 'fixed_annual') {
+      const parsed = parseFloat(fixedAnnual.replace(',', '.'));
+      if (isNaN(parsed) || parsed <= 0) {
+        errors.fixedAnnual = fixedAnnual.trim()
+          ? 'Informe um valor válido'
+          : 'Campo obrigatório';
+      }
+    }
+
+    return errors;
+  }, [
+    name,
+    isYield,
+    yieldType,
+    percentageOfCDI,
+    fixedAnnual,
+  ]);
+
+  const hasFormErrors = Object.keys(formErrors).length > 0;
+
   function handleSave() {
-    if (!name.trim()) return;
+    markAttempted();
+    if (hasFormErrors) return;
+
     const input = buildInput();
-
-    if (
-      input.accountType === 'yield_account' &&
-      input.yieldType === 'cdi_percent' &&
-      (input.percentageOfCDI == null || isNaN(input.percentageOfCDI))
-    ) {
-      return;
-    }
-    if (
-      input.accountType === 'yield_account' &&
-      input.yieldType === 'fixed_annual' &&
-      (input.fixedAnnualRate == null || isNaN(input.fixedAnnualRate))
-    ) {
-      return;
-    }
-
     setLoading(true);
     if (editingAccount) {
       updateAccount(editingAccount.id, input);
@@ -159,43 +191,27 @@ export default function AccountsScreen() {
     if (!editingAccount) return;
     const account = editingAccount;
 
-    Alert.alert(
-      'Excluir conta',
-      `Deseja excluir "${account.name}"? Todas as transações relacionadas também serão removidas.`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Excluir',
-          style: 'destructive',
-          onPress: () => {
-            try {
-              deleteAccount(account.id);
-              Keyboard.dismiss();
-              setSheetVisible(false);
-              load();
-            } catch (e) {
-              Alert.alert(
-                'Erro',
-                e instanceof Error ? e.message : 'Não foi possível excluir.'
-              );
-            }
-          },
-        },
-      ]
-    );
+    confirm({
+      title: 'Excluir conta',
+      message: `Deseja excluir "${account.name}"? Todas as transações relacionadas também serão removidas.`,
+      confirmLabel: 'Excluir',
+      destructive: true,
+      onConfirm: () => {
+        try {
+          deleteAccount(account.id);
+          Keyboard.dismiss();
+          setSheetVisible(false);
+          load();
+        } catch (e) {
+          alert({
+            title: 'Erro',
+            message: e instanceof Error ? e.message : 'Não foi possível excluir.',
+            variant: 'error',
+          });
+        }
+      },
+    });
   }
-
-  const isEditing = editingAccount !== null;
-  const isYield = accountType === 'yield_account';
-  const cdiPercent = getCdiAnnualRatePercent();
-  const canSave =
-    name.trim().length > 0 &&
-    (initialBalance === '' || !isNaN(parseFloat(initialBalance.replace(',', '.')))) &&
-    (!isYield ||
-      (yieldType === 'cdi_percent' &&
-        !isNaN(parseFloat(percentageOfCDI.replace(',', '.')))) ||
-      (yieldType === 'fixed_annual' &&
-        !isNaN(parseFloat(fixedAnnual.replace(',', '.')))));
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -251,20 +267,18 @@ export default function AccountsScreen() {
             {isEditing ? 'Editar conta' : 'Nova conta'}
           </Text>
 
-          <View style={styles.fieldGroup}>
-            <Text style={styles.inputLabel}>Nome da conta</Text>
-            <TextInput
-              style={styles.input}
+          <FormField label="Nome da conta" error={fieldError(formErrors.name)}>
+            <FormInput
               value={name}
               onChangeText={setName}
               placeholder="Ex: Nubank, Mercado Pago..."
-              placeholderTextColor={colors.textSubtle}
               returnKeyType="next"
+              error={fieldError(formErrors.name)}
             />
-          </View>
+          </FormField>
 
           <View style={styles.fieldGroup}>
-            <Text style={styles.inputLabel}>Tipo</Text>
+            <Text style={formStyles.label}>Tipo</Text>
             <View style={styles.typeToggle}>
               <Pressable
                 onPress={() => setAccountType('transactional')}
@@ -304,7 +318,7 @@ export default function AccountsScreen() {
           {isYield && (
             <>
               <View style={styles.fieldGroup}>
-                <Text style={styles.inputLabel}>Rentabilidade</Text>
+                <Text style={formStyles.label}>Rentabilidade</Text>
                 <View style={styles.typeToggle}>
                   <Pressable
                     onPress={() => setYieldType('cdi_percent')}
@@ -339,55 +353,48 @@ export default function AccountsScreen() {
                     </Text>
                   </Pressable>
                 </View>
-                <Text style={styles.inputHint}>
+                <Text style={formStyles.hintText}>
                   CDI global: {cdiPercent.toFixed(2)}% a.a. (ajuste na aba Invest.)
                 </Text>
               </View>
 
               {yieldType === 'cdi_percent' ? (
-                <View style={styles.fieldGroup}>
-                  <Text style={styles.inputLabel}>% do CDI</Text>
-                  <TextInput
-                    style={styles.input}
+                <FormField label="% do CDI" error={fieldError(formErrors.percentageOfCDI)}>
+                  <FormInput
                     value={percentageOfCDI}
                     onChangeText={setPercentageOfCDI}
                     keyboardType="decimal-pad"
                     placeholder="105"
-                    placeholderTextColor={colors.textSubtle}
+                    error={fieldError(formErrors.percentageOfCDI)}
                   />
-                </View>
+                </FormField>
               ) : (
-                <View style={styles.fieldGroup}>
-                  <Text style={styles.inputLabel}>Taxa fixa (% a.a.)</Text>
-                  <TextInput
-                    style={styles.input}
+                <FormField label="Taxa fixa (% a.a.)" error={fieldError(formErrors.fixedAnnual)}>
+                  <FormInput
                     value={fixedAnnual}
                     onChangeText={setFixedAnnual}
                     keyboardType="decimal-pad"
                     placeholder="12"
-                    placeholderTextColor={colors.textSubtle}
+                    error={fieldError(formErrors.fixedAnnual)}
                   />
-                </View>
+                </FormField>
               )}
             </>
           )}
 
-          <View style={styles.fieldGroup}>
-            <Text style={styles.inputLabel}>Saldo inicial</Text>
-            <TextInput
-              style={styles.input}
-              value={initialBalance}
-              onChangeText={setInitialBalance}
-              placeholder="0,00"
-              placeholderTextColor={colors.textSubtle}
-              keyboardType="decimal-pad"
+          <FormField
+            label="Saldo inicial"
+            error={fieldError(formErrors.initialBalance)}
+            hint="Saldo atual = inicial + transações. Rendimento é apenas projeção."
+          >
+            <CurrencyInput
+              valueCents={initialBalanceCents}
+              onChangeCents={setInitialBalanceCents}
               returnKeyType="done"
               onSubmitEditing={handleSave}
+              error={fieldError(formErrors.initialBalance)}
             />
-            <Text style={styles.inputHint}>
-              Saldo atual = inicial + transações. Rendimento é apenas projeção.
-            </Text>
-          </View>
+          </FormField>
 
           <View style={styles.actions}>
             <Button
@@ -400,7 +407,6 @@ export default function AccountsScreen() {
               label={isEditing ? 'Salvar' : 'Criar'}
               onPress={handleSave}
               loading={loading}
-              disabled={!canSave}
               style={styles.flex1}
             />
           </View>
@@ -551,8 +557,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   fieldGroup: { gap: spacing.xs },
-  inputLabel: { color: colors.textMuted, fontSize: font.sm, fontWeight: '500' },
-  inputHint: { color: colors.textSubtle, fontSize: font.sm, lineHeight: 18 },
   typeToggle: {
     flexDirection: 'row',
     backgroundColor: colors.card,
@@ -570,16 +574,6 @@ const styles = StyleSheet.create({
   typeBtnActive: { backgroundColor: colors.primaryMuted },
   typeBtnLabel: { color: colors.textMuted, fontSize: font.sm, fontWeight: '600' },
   typeBtnLabelActive: { color: colors.primary },
-  input: {
-    backgroundColor: colors.card,
-    color: colors.text,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 4,
-    fontSize: font.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   flex1: { flex: 1 },
   deleteBtn: {

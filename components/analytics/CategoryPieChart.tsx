@@ -2,18 +2,22 @@ import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { PieChart } from 'react-native-gifted-charts';
 
-import { colors, font, spacing } from '@/constants/theme';
+import { colors, font, radius, spacing } from '@/constants/theme';
 import type { CategoryExpense } from '@/types/analytics';
 import { formatCurrency } from '@/utils/format';
+
+import { computeDonutSliceLabels } from './pie-slice-labels';
 
 type Props = {
   categories: CategoryExpense[];
   total: number;
 };
 
-const CHART_SIZE = 200;
 const RADIUS = 88;
 const INNER_RADIUS = 52;
+const CHART_SIZE = RADIUS * 2;
+const LABEL_RADIUS = (RADIUS + INNER_RADIUS) / 2;
+const LABEL_BOX = 36;
 
 export function CategoryPieChart({ categories, total }: Props) {
   const pieData = useMemo(
@@ -21,11 +25,22 @@ export function CategoryPieChart({ categories, total }: Props) {
       categories.map((cat) => ({
         value: cat.amount,
         color: cat.color,
-        text:
-          cat.percent >= 0.08
-            ? `${Math.round(cat.percent * 100)}%`
-            : '',
       })),
+    [categories]
+  );
+
+  const sliceLabels = useMemo(
+    () =>
+      computeDonutSliceLabels(
+        categories.map((cat) => ({
+          key: `${cat.categoryId ?? 'null'}-${cat.name}`,
+          value: cat.amount,
+          percent: cat.percent,
+        })),
+        RADIUS,
+        RADIUS,
+        LABEL_RADIUS
+      ),
     [categories]
   );
 
@@ -39,27 +54,48 @@ export function CategoryPieChart({ categories, total }: Props) {
 
   return (
     <View style={styles.wrap}>
-      <PieChart
-        data={pieData}
-        donut
-        radius={RADIUS}
-        innerRadius={INNER_RADIUS}
-        innerCircleColor={colors.card}
-        centerLabelComponent={() => (
-          <View style={styles.center}>
-            <Text style={styles.centerLabel}>Total</Text>
-            <Text style={styles.centerValue} numberOfLines={1}>
-              {formatCurrency(total)}
-            </Text>
-          </View>
-        )}
-        showText
-        textColor={colors.textMuted}
-        textSize={11}
-        fontWeight="500"
-        strokeColor={colors.card}
-        strokeWidth={2}
-      />
+      <View style={styles.chartFrame}>
+        <PieChart
+          data={pieData}
+          donut
+          radius={RADIUS}
+          innerRadius={INNER_RADIUS}
+          innerCircleColor={colors.card}
+          centerLabelComponent={() => (
+            <View style={styles.center}>
+              <Text style={styles.centerLabel}>Total</Text>
+              <Text style={styles.centerValue} numberOfLines={1}>
+                {formatCurrency(total)}
+              </Text>
+            </View>
+          )}
+          showText={false}
+          focusOnPress={false}
+          strokeColor={colors.card}
+          strokeWidth={2}
+        />
+        <View style={styles.labelsLayer} pointerEvents="none">
+          {sliceLabels.map((label) => (
+            <View
+              key={label.key}
+              style={[
+                styles.labelAnchor,
+                {
+                  left: label.x - LABEL_BOX / 2,
+                  top: label.y - LABEL_BOX / 2,
+                  width: LABEL_BOX,
+                  height: LABEL_BOX,
+                },
+              ]}
+            >
+              <View style={styles.labelPill}>
+                <Text style={styles.labelText}>{label.text}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      </View>
+
       <View style={styles.legend}>
         {categories.map((cat) => (
           <View key={`${cat.categoryId ?? 'null'}-${cat.name}`} style={styles.legendRow}>
@@ -79,7 +115,34 @@ const styles = StyleSheet.create({
   wrap: {
     alignItems: 'center',
     gap: spacing.lg,
-    minHeight: CHART_SIZE,
+  },
+  chartFrame: {
+    width: CHART_SIZE,
+    height: CHART_SIZE,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  labelsLayer: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  labelAnchor: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  labelPill: {
+    backgroundColor: 'rgba(15, 17, 21, 0.88)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 247, 250, 0.12)',
+  },
+  labelText: {
+    color: colors.text,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
   center: {
     alignItems: 'center',

@@ -2,14 +2,26 @@ export {
   filterForAnalytics,
   filterForCategories,
   filterForGoals,
+  filterForIncomeAnalytics,
   isOutflowType,
 } from '@/services/financial/filters';
+
+export {
+  createIncomeTransaction,
+  createInvestmentYield,
+  getIncomeAnalyticsTransactions,
+  getIncomeByType,
+  getTotalIncomeForPeriod,
+  type CreateIncomeTransactionInput,
+  type IncomeByTypeRow,
+} from '@/services/income-services';
 
 export {
   getAnalyticsTransactions,
   getCurrentMonthPeriod,
   getCurrentMonthSpending,
   getEconomicTransactions,
+  getEconomicTransactionCount,
   getGoalTransactions,
   getRecentEconomicActivity,
   getSpendingSummary,
@@ -18,6 +30,30 @@ export {
 } from '@/services/financial/analytics';
 
 export { settleInvoicePayment } from '@/services/financial/invoice-payment';
+
+export {
+  calculateCashImpact,
+  createCreditCardPaymentFromBill,
+  settleBillWithAccount,
+  settleBillWithCreditCard,
+  settleRecurringBillInstance,
+  revertCreditCardBillSettlement,
+  type BillSettlementResult,
+  type SettleRecurringBillInput,
+} from '@/services/financial/bill-settlement';
+
+export {
+  createFinancialEntry,
+  validateCreateFinancialEntry,
+  type CreateFinancialEntryInput,
+  type CreateFinancialEntryResult,
+  type FinancialEntryMode,
+} from '@/services/financial/create-entry';
+
+export {
+  getInstallmentPreview,
+  type InstallmentPreview,
+} from '@/services/financial/installment-preview';
 
 export {
   deleteAccountTransaction,

@@ -38,8 +38,9 @@ export function Button({
   }
 
   const flatStyle = StyleSheet.flatten(style);
-  const fillsWidth =
-    flatStyle?.flex === 1 ||
+  const fillsRow = flatStyle?.flex === 1;
+  const stretchesWidth =
+    fillsRow ||
     flatStyle?.alignSelf === 'stretch' ||
     flatStyle?.width === '100%';
 
@@ -49,13 +50,17 @@ export function Button({
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       disabled={disabled || loading}
-      style={[fillsWidth && styles.fill, style]}
+      style={[
+        fillsRow && styles.fill,
+        stretchesWidth && !fillsRow && styles.stretch,
+        style,
+      ]}
     >
       <Animated.View
         style={[
           styles.base,
           styles[variant],
-          fillsWidth && styles.fillInner,
+          stretchesWidth && styles.fillInner,
           (disabled || loading) && styles.disabled,
           animatedStyle,
         ]}
@@ -88,6 +93,9 @@ const styles = StyleSheet.create({
   fill: {
     flex: 1,
     minWidth: 0,
+  },
+  stretch: {
+    alignSelf: 'stretch',
   },
   fillInner: {
     width: '100%',

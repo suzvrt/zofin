@@ -5,9 +5,13 @@ import {
   getDueDateForCompetence,
   resolveInvoiceStatus,
 } from '@/utils/billing';
-import { scheduleInvoiceDueReminder } from '@/notification-services/notification-service';
+import {
+  cancelInvoiceDueReminder,
+  scheduleInvoiceDueReminder,
+} from '@/notification-services/notification-service';
 import { getCreditCard } from '@/services/creditCards';
 import { settleInvoicePayment } from '@/services/financial/invoice-payment';
+import { createStatement } from '@/services/statements/create-statement';
 
 const INVOICE_REMINDER_DAYS = 3;
 
@@ -42,6 +46,32 @@ export function getInvoicesByCard(creditCardId: number): Invoice[] {
     [creditCardId]
   );
   return rows.map(enrichInvoice);
+}
+
+/** @deprecated Prefer `createStatement` — mantido para compatibilidade interna. */
+export function getOrCreateInvoiceByCompetence(
+  creditCardId: number,
+  competence: string
+): Invoice {
+  return createStatement(creditCardId, competence);
+}
+
+/**
+ * Marca fatura como paga sem movimentar conta (histórico importado).
+ * Não cria invoice_payment nem pendência em contas a pagar.
+ */
+export function markInvoicePaidHistorically(invoiceId: number): void {
+  const invoice = getInvoice(invoiceId);
+  if (!invoice) throw new Error('Fatura não encontrada.');
+  if (invoice.status === 'paid') return;
+
+  const paidAt = new Date().toISOString();
+  db.runSync(
+    `UPDATE invoices SET status = 'paid', paidAt = ?, paymentTransactionId = NULL
+     WHERE id = ?`,
+    [paidAt, invoiceId]
+  );
+  void cancelInvoiceDueReminder(invoiceId);
 }
 
 export function getOrCreateInvoice(

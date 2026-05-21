@@ -86,12 +86,4 @@ export function resolveCurrentValue(
   );
 }
 
-export function subtypeLabel(subtype: string | null): string {
-  if (subtype === 'cdb') return 'CDB';
-  if (subtype === 'savings') return 'Caixinha';
-  return 'Renda fixa';
-}
-
-export function typeLabel(type: Investment['type']): string {
-  return type === 'fii' ? 'FII' : 'Renda fixa';
-}
+export { subtypeLabel, typeLabel } from '@/utils/investment-helpers/labels';

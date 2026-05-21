@@ -1,5 +1,6 @@
 import type { AnalyticsPeriod } from '@/services/financial/analytics';
 import { getGoalTransactions } from '@/services/financial/analytics';
+import { resolveAnalyticsCategoryId } from '@/services/analytics-helpers/category-others';
 import { filterForGoals } from '@/services/financial/filters';
 import type { EconomicTransaction } from '@/types';
 
@@ -19,7 +20,7 @@ export function getMonthlySpendingByCategory(
 ): Map<number | null, number> {
   const totals = new Map<number | null, number>();
   for (const txn of getGoalEligibleTransactions(period)) {
-    const key = txn.categoryId ?? null;
+    const key = resolveAnalyticsCategoryId(txn.categoryId);
     totals.set(key, (totals.get(key) ?? 0) + txn.amount);
   }
   return totals;

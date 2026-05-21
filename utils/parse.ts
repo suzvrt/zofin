@@ -1,7 +1,8 @@
+import { centsToReaisOrNull, textToCents } from '@/utils/currency';
+
+/** @deprecated Prefira estado em centavos + `centsToReais`. Mantido para strings legadas. */
 export function parseAmount(raw: string): number | null {
-  const parsed = parseFloat(raw.replace(',', '.'));
-  if (isNaN(parsed) || parsed <= 0) return null;
-  return parsed;
+  return centsToReaisOrNull(textToCents(raw));
 }
 
 export function parseDay(raw: string): number | null {

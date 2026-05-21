@@ -8,7 +8,20 @@ import { formatCurrency } from '@/utils/format';
 type Props = {
   snapshot: DynamicBudgetSnapshot;
   compact?: boolean;
+  /** Escopo do período exibido (padrão: mês civil). */
+  period?: 'month' | 'cycle';
 };
+
+const PERIOD_LABELS = {
+  month: {
+    spent: 'Gasto no mês',
+    variableBudget: 'Orçamento variável do mês',
+  },
+  cycle: {
+    spent: 'Gasto no ciclo',
+    variableBudget: 'Orçamento variável do ciclo',
+  },
+} as const;
 
 const PACE_COLORS: Record<SpendingPaceStatus, string> = {
   comfortable: colors.income,
@@ -47,7 +60,12 @@ function PaceIndicator({ status }: { status: SpendingPaceStatus }) {
   );
 }
 
-export function FinancialThermometer({ snapshot, compact }: Props) {
+export function FinancialThermometer({
+  snapshot,
+  compact,
+  period = 'month',
+}: Props) {
+  const labels = PERIOD_LABELS[period];
   const {
     dynamicDailyBudget,
     spentThisMonth,
@@ -97,7 +115,7 @@ export function FinancialThermometer({ snapshot, compact }: Props) {
 
       <View style={styles.statsRow}>
         <View style={styles.stat}>
-          <Text style={styles.statLabel}>Gasto no mês</Text>
+          <Text style={styles.statLabel}>{labels.spent}</Text>
           <Text style={styles.statValue}>{formatCurrency(spentThisMonth)}</Text>
         </View>
         <View style={styles.statDivider} />
@@ -120,7 +138,7 @@ export function FinancialThermometer({ snapshot, compact }: Props) {
         <>
           <Text style={[styles.message, { color: barColor }]}>{paceMessage}</Text>
           <Text style={styles.footerNote}>
-            Orçamento variável do mês: {formatCurrency(variableBudgetTotal)}
+            {labels.variableBudget}: {formatCurrency(variableBudgetTotal)}
           </Text>
         </>
       )}

@@ -1,11 +1,10 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import Animated from 'react-native-reanimated';
 
 import { Card } from '@/components/Card';
+import { PressableCard } from '@/components/PressableCard';
 import { colors, font, spacing } from '@/constants/theme';
-import { usePressAnimation } from '@/hooks/usePressAnimation';
 import type { PayableItem } from '@/types/payables';
 import { getPayableStatusLabel } from '@/utils/payable-status';
 import { formatCurrency, formatFullDate } from '@/utils/format';
@@ -16,7 +15,6 @@ type PayableRowProps = {
 };
 
 export function PayableRow({ item, onPress }: PayableRowProps) {
-  const { animatedStyle, onPressIn, onPressOut } = usePressAnimation();
   const statusColor =
     item.status === 'paid'
       ? colors.income
@@ -28,8 +26,7 @@ export function PayableRow({ item, onPress }: PayableRowProps) {
     item.sourceType === 'credit_card_invoice' ? 'credit-card' : 'event-repeat';
 
   return (
-    <Pressable onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut}>
-      <Animated.View style={animatedStyle}>
+    <PressableCard onPress={onPress}>
         <Card style={styles.row}>
           <View style={[styles.iconWrap, { backgroundColor: `${statusColor}18` }]}>
             <MaterialIcons name={iconName} size={16} color={statusColor} />
@@ -43,6 +40,7 @@ export function PayableRow({ item, onPress }: PayableRowProps) {
               {item.subtitle ? ` · ${item.subtitle}` : ''}
               {' · '}
               {getPayableStatusLabel(item.status)}
+              {item.paymentDetail ? ` · ${item.paymentDetail}` : ''}
             </Text>
           </View>
           <Text
@@ -54,8 +52,7 @@ export function PayableRow({ item, onPress }: PayableRowProps) {
             {formatCurrency(item.amount)}
           </Text>
         </Card>
-      </Animated.View>
-    </Pressable>
+    </PressableCard>
   );
 }
 

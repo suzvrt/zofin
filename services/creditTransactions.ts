@@ -2,10 +2,23 @@ import db from '@/database';
 import { CreditTransaction } from '@/types';
 import { addMonths, splitInstallmentAmounts } from '@/utils/billing';
 import { getOrCreateInvoice } from '@/services/invoices';
+import { createStatementImportPurchase } from '@/services/statements/create-statement-import-purchase';
 import { getCreditCard } from '@/services/creditCards';
 
 function newGroupId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+export function getCreditTransactionsByInvoice(invoiceId: number): CreditTransaction[] {
+  return db.getAllSync<CreditTransaction>(
+    `SELECT ct.*, i.competence, c.name AS categoryName
+     FROM credit_transactions ct
+     JOIN invoices i ON i.id = ct.invoiceId
+     LEFT JOIN categories c ON c.id = ct.categoryId
+     WHERE ct.invoiceId = ?
+     ORDER BY ct.purchaseDate DESC, ct.installmentNumber DESC`,
+    [invoiceId]
+  );
 }
 
 export function getCreditTransactionsByCard(
@@ -183,6 +196,9 @@ export function createExistingInstallmentPlan(
 
   return groupId;
 }
+
+export type { StatementImportPurchaseInput } from '@/services/statements/create-statement-import-purchase';
+export { createStatementImportPurchase };
 
 export function deleteInstallmentGroup(installmentGroupId: string): void {
   const rows = getInstallmentGroup(installmentGroupId);

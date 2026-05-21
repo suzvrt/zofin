@@ -11,6 +11,19 @@ export function formatCompetence(year: number, month: number): string {
   return `${year}-${String(month).padStart(2, '0')}`;
 }
 
+/** Desloca competência (YYYY-MM) em N meses. */
+export function addMonthsToCompetence(competence: string, months: number): string {
+  const { year, month } = parseCompetence(competence);
+  const d = new Date(year, month - 1 + months, 1);
+  return formatCompetence(d.getFullYear(), d.getMonth() + 1);
+}
+
+/** ISO de referência (meio-dia local) para analytics da parcela na competência. */
+export function competenceToPurchaseDate(competence: string): string {
+  const { year, month } = parseCompetence(competence);
+  return new Date(year, month - 1, 1, 12, 0, 0).toISOString();
+}
+
 /** Day of month capped to month's length. */
 export function clampDay(year: number, month: number, day: number): number {
   const last = new Date(year, month, 0).getDate();
@@ -37,7 +50,20 @@ export function getCompetenceForPurchase(purchaseDate: Date, closingDay: number)
   return formatCompetence(year, month);
 }
 
-/** Due date ISO for an invoice competence. */
+/**
+ * Vencimento da fatura importada: mesmo mês/ano da competência informada,
+ * no dia de vencimento configurado no cartão (sem deslocar +1 mês).
+ */
+export function getStatementDueDateForCompetence(
+  competence: string,
+  dueDay: number
+): string {
+  const { year, month } = parseCompetence(competence);
+  const actualDay = clampDay(year, month, dueDay);
+  return new Date(year, month - 1, actualDay, 12, 0, 0).toISOString();
+}
+
+/** Due date ISO for an invoice competence (ciclo de compras manuais). */
 export function getDueDateForCompetence(
   competence: string,
   closingDay: number,

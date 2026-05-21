@@ -2,6 +2,8 @@ export type RecurringBillType = 'fixed' | 'variable';
 
 export type RecurrenceType = 'monthly' | 'yearly' | 'none';
 
+import type { PaymentSettlementType } from '@/constants/payment-settlement';
+
 export type RecurringBillInstanceStatus = 'pending' | 'paid' | 'overdue';
 
 export type RecurringBillTemplate = {
@@ -48,9 +50,21 @@ export type RecurringBillInstance = {
   paidAt: string | null;
   notes: string | null;
   transactionId: number | null;
+  paymentSettlementType?: PaymentSettlementType | null;
+  creditCardId?: number | null;
+  creditCardName?: string | null;
+  installmentGroupId?: string | null;
   accountId?: number | null;
   createdAt: string;
   displayStatus?: RecurringBillInstanceStatus;
+};
+
+export type PayRecurringBillOptions = {
+  settlementType?: PaymentSettlementType;
+  accountId?: number;
+  creditCardId?: number;
+  purchaseDate?: string;
+  installments?: number;
 };
 
 export type RecurringBillsDashboard = {

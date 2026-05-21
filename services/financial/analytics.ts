@@ -1,4 +1,5 @@
 import db from '@/database';
+import type { IncomeType } from '@/constants/income-type';
 import type { EconomicTransaction } from '@/types';
 import {
   defaultAffectsAnalytics,
@@ -17,6 +18,8 @@ type AccountTxnRow = {
   description: string;
   createdAt: string;
   categoryId: number | null;
+  incomeType: IncomeType | null;
+  investmentId: number | null;
 };
 
 type CreditTxnRow = {
@@ -35,6 +38,7 @@ function mapAccountRow(row: AccountTxnRow): EconomicTransaction {
     source: 'account',
     sourceId: row.id,
     transactionType,
+    balanceDirection: row.type,
     affectsAnalytics: Boolean(row.affectsAnalytics),
     amount: row.amount,
     description: row.description,
@@ -42,6 +46,8 @@ function mapAccountRow(row: AccountTxnRow): EconomicTransaction {
     accountId: row.accountId,
     accountName: row.accountName ?? undefined,
     categoryId: row.categoryId,
+    incomeType: row.incomeType ?? null,
+    investmentId: row.investmentId ?? null,
   };
 }
 
@@ -51,6 +57,7 @@ function mapCreditRow(row: CreditTxnRow): EconomicTransaction {
     source: 'credit_card',
     sourceId: row.id,
     transactionType: 'credit_card_purchase',
+    balanceDirection: 'expense',
     affectsAnalytics: defaultAffectsAnalytics('credit_card_purchase'),
     amount: row.amount,
     description: row.description,
@@ -75,7 +82,8 @@ function inPeriod(date: string, period?: AnalyticsPeriod): boolean {
 export function getEconomicTransactions(period?: AnalyticsPeriod): EconomicTransaction[] {
   const accountRows = db.getAllSync<AccountTxnRow>(
     `SELECT t.id, t.accountId, a.name AS accountName, t.type, t.transactionType,
-            t.affectsAnalytics, t.amount, t.description, t.createdAt, t.categoryId
+            t.affectsAnalytics, t.amount, t.description, t.createdAt, t.categoryId,
+            t.incomeType, t.investmentId
      FROM transactions t
      LEFT JOIN accounts a ON a.id = t.accountId
      ORDER BY t.createdAt DESC`
@@ -156,6 +164,10 @@ export function getCurrentMonthSpending(): SpendingSummary {
   return getSpendingSummary(getCurrentMonthPeriod());
 }
 
-export function getRecentEconomicActivity(limit = 10): EconomicTransaction[] {
+export function getEconomicTransactionCount(): number {
+  return getEconomicTransactions().length;
+}
+
+export function getRecentEconomicActivity(limit: number): EconomicTransaction[] {
   return getEconomicTransactions().slice(0, limit);
 }

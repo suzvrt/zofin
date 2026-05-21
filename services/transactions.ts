@@ -4,6 +4,7 @@ import {
   toBalanceDirection,
   type FinancialTransactionType,
 } from '@/constants/financial-transaction';
+import type { IncomeType } from '@/constants/income-type';
 import { BalanceDirection, Transaction, TransactionType } from '@/types';
 
 type TransactionRow = {
@@ -19,6 +20,9 @@ type TransactionRow = {
   categoryId?: number | null;
   categoryName?: string;
   transferGroupId?: string | null;
+  incomeType?: IncomeType | null;
+  investmentId?: number | null;
+  investmentName?: string;
 };
 
 function mapTransaction(row: TransactionRow): Transaction {
@@ -39,6 +43,9 @@ function mapTransaction(row: TransactionRow): Transaction {
     categoryId: row.categoryId ?? null,
     categoryName: row.categoryName,
     transferGroupId: row.transferGroupId ?? null,
+    incomeType: row.incomeType ?? null,
+    investmentId: row.investmentId ?? null,
+    investmentName: row.investmentName,
   };
 }
 
@@ -48,10 +55,11 @@ function newTransferGroupId(): string {
 
 export function getTransaction(id: number): Transaction | null {
   const row = db.getFirstSync<TransactionRow>(
-    `SELECT t.*, a.name AS accountName, c.name AS categoryName
+    `SELECT t.*, a.name AS accountName, c.name AS categoryName, i.name AS investmentName
      FROM transactions t
      LEFT JOIN accounts a ON t.accountId = a.id
      LEFT JOIN categories c ON c.id = t.categoryId
+     LEFT JOIN investments i ON i.id = t.investmentId
      WHERE t.id = ?`,
     [id]
   );
@@ -84,10 +92,11 @@ export function updateTransactionCategory(
 
 export function getTransactions(limit = 50): Transaction[] {
   const rows = db.getAllSync<TransactionRow>(
-    `SELECT t.*, a.name AS accountName, c.name AS categoryName
+    `SELECT t.*, a.name AS accountName, c.name AS categoryName, i.name AS investmentName
      FROM transactions t
      LEFT JOIN accounts a ON t.accountId = a.id
      LEFT JOIN categories c ON c.id = t.categoryId
+     LEFT JOIN investments i ON i.id = t.investmentId
      ORDER BY t.createdAt DESC
      LIMIT ?`,
     [limit]
@@ -107,6 +116,8 @@ export type CreateAccountTransactionInput = {
   transferGroupId?: string | null;
   /** Sobrescreve regra padrão (ex.: migrações). */
   affectsAnalytics?: boolean;
+  investmentId?: number | null;
+  incomeType?: IncomeType | null;
 };
 
 export function createAccountTransaction(
@@ -122,10 +133,13 @@ export function createAccountTransaction(
   const categoryId =
     transactionType === 'expense' ? (input.categoryId ?? null) : null;
 
+  const incomeType =
+    transactionType === 'income' ? (input.incomeType ?? 'other') : null;
+
   const result = db.runSync(
     `INSERT INTO transactions
-      (accountId, type, transactionType, affectsAnalytics, amount, description, createdAt, categoryId, transferGroupId)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (accountId, type, transactionType, affectsAnalytics, amount, description, createdAt, categoryId, transferGroupId, investmentId, incomeType)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       accountId,
       type,
@@ -136,6 +150,8 @@ export function createAccountTransaction(
       createdAt,
       categoryId,
       input.transferGroupId ?? null,
+      input.investmentId ?? null,
+      incomeType,
     ]
   );
   return result.lastInsertRowId;
@@ -202,7 +218,8 @@ export function createTransaction(
   type: TransactionType,
   amount: number,
   description: string,
-  categoryId?: number | null
+  categoryId?: number | null,
+  incomeType?: IncomeType | null
 ): number {
   const transactionType = type === 'income' ? 'income' : 'expense';
   return createAccountTransaction({
@@ -211,5 +228,6 @@ export function createTransaction(
     amount,
     description,
     categoryId: type === 'expense' ? categoryId : null,
+    incomeType: type === 'income' ? (incomeType ?? 'other') : null,
   });
 }

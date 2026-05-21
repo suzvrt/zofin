@@ -6,10 +6,11 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect, useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { Stack } from 'expo-router';
 
+import { ScreenContainer } from '@/components/navigation/ScreenContainer';
 import { CategoryPieChart } from '@/components/analytics/CategoryPieChart';
 import { PeriodFilter } from '@/components/analytics/PeriodFilter';
 import { TopCategoriesList } from '@/components/analytics/TopCategoriesList';
@@ -52,15 +53,9 @@ export default function AnalyticsScreen() {
   const hasGoals = dashboard.goals.length > 0;
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
-          <MaterialIcons name="arrow-back" size={24} color={colors.text} />
-        </Pressable>
-        <Text style={styles.title}>Gastos</Text>
-        <View style={styles.headerSpacer} />
-      </View>
-
+    <>
+      <Stack.Screen options={{ title: 'Gastos' }} />
+      <ScreenContainer>
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -137,27 +132,12 @@ export default function AnalyticsScreen() {
           Pagamentos de fatura e transferências não entram.
         </Text>
       </ScrollView>
-    </SafeAreaView>
+      </ScreenContainer>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    gap: spacing.md,
-  },
-  title: {
-    flex: 1,
-    color: colors.text,
-    fontSize: font.lg,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  headerSpacer: { width: 24 },
   content: {
     padding: spacing.md,
     paddingBottom: spacing.xl,

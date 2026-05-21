@@ -23,7 +23,7 @@ type ConfirmRequest = {
 type AlertRequest = {
   title: string;
   message: string;
-  variant: 'success' | 'error';
+  variant: 'success' | 'error' | 'info';
   confirmLabel?: string;
   onDismiss?: () => void;
 };
@@ -68,7 +68,12 @@ export function ConfirmDialogProvider({ children }: { children: React.ReactNode 
   const alert = useCallback((request: AlertRequest) => {
     setDialog({
       kind: 'alert',
-      icon: request.variant === 'success' ? 'success' : 'error',
+      icon:
+        request.variant === 'success'
+          ? 'success'
+          : request.variant === 'info'
+            ? 'info'
+            : 'error',
       alertMode: true,
       title: request.title,
       message: request.message,

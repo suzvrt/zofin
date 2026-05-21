@@ -26,7 +26,8 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "softwareKeyboardLayoutMode": "resize"
+      "softwareKeyboardLayoutMode": "resize",
+      "package": "com.suzvrt.financeapp"
     },
     "web": {
       "output": "static",
@@ -52,11 +53,18 @@
         {
           "color": "#8B93FF"
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "62f537fc-a140-4db2-9c60-b53bf8fb40f9"
+      }
     }
   }
 }

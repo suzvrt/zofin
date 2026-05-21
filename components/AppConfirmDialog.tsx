@@ -18,7 +18,7 @@ import { Button } from '@/components/Button';
 import { SPRING, TIMING } from '@/constants/animation';
 import { colors, font, radius, spacing } from '@/constants/theme';
 
-export type ConfirmDialogIcon = 'danger' | 'success' | 'error';
+export type ConfirmDialogIcon = 'danger' | 'success' | 'error' | 'info';
 
 export type AppConfirmDialogProps = {
   visible: boolean;
@@ -53,6 +53,11 @@ const ICON_CONFIG: Record<
     name: 'error-outline',
     color: colors.expense,
     bg: `${colors.expense}22`,
+  },
+  info: {
+    name: 'info-outline',
+    color: colors.primary,
+    bg: `${colors.primary}22`,
   },
 };
 
@@ -124,12 +129,14 @@ export function AppConfirmDialog({
           <Text style={styles.message}>{message}</Text>
 
           {alertMode ? (
-            <Button
-              label={confirmLabel}
-              onPress={onCancel}
-              variant={icon === 'error' ? 'danger' : 'primary'}
-              style={styles.fullBtn}
-            />
+            <View style={styles.alertActions}>
+              <Button
+                label={confirmLabel}
+                onPress={onCancel}
+                variant={icon === 'error' ? 'danger' : 'primary'}
+                style={styles.alertBtn}
+              />
+            </View>
           ) : (
             <View style={styles.actions}>
               <Button
@@ -172,6 +179,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: spacing.lg,
     gap: spacing.md,
+    alignItems: 'stretch',
+    overflow: 'hidden',
     zIndex: 1,
   },
   iconWrap: {
@@ -205,9 +214,11 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
-  fullBtn: {
+  alertActions: {
     marginTop: spacing.xs,
-    width: '100%',
+    alignSelf: 'stretch',
+  },
+  alertBtn: {
     alignSelf: 'stretch',
   },
 });

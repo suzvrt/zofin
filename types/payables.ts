@@ -15,6 +15,8 @@ export type PayableItem = {
   dueDate: string;
   status: PayableStatus;
   accountId?: number | null;
+  /** Ex.: "Pago via Cartão XP" */
+  paymentDetail?: string | null;
 };
 
 export type PayablesDashboard = {

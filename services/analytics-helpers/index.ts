@@ -17,6 +17,13 @@ export {
 } from '@/services/analytics-helpers/period';
 
 export {
+  OTHERS_LABEL,
+  getOthersCategoryId,
+  isOthersCategory,
+  resolveAnalyticsCategoryId,
+} from '@/services/analytics-helpers/category-others';
+
+export {
   CATEGORY_CHART_COLORS,
   MAX_CHART_CATEGORIES,
   MAX_TOP_CATEGORIES,

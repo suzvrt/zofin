@@ -1,17 +1,28 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   FlatList,
+  LayoutAnimation,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
+  UIManager,
   View,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 
 import { Card } from '@/components/Card';
 import { EmptyState } from '@/components/EmptyState';
+import { QuickEntryShortcut } from '@/components/QuickEntryShortcut';
+import {
+  QuickTransactionSheet,
+  type QuickEntryMode,
+} from '@/components/QuickTransactionSheet';
 import {
   CategorizeTransactionSheet,
   type CategorizeTarget,
@@ -19,26 +30,107 @@ import {
 import { FinancialActivityRow } from '@/components/FinancialActivityRow';
 import { FinancialThermometer } from '@/components/FinancialThermometer';
 import { GoalProgressBar } from '@/components/GoalProgressBar';
-import { PayableRow } from '@/components/PayableRow';
-import { colors, font, spacing } from '@/constants/theme';
+import { SalaryCycleHomeSection } from '@/components/salary-cycle/SalaryCycleHomeSection';
+import { colors, font, radius, spacing } from '@/constants/theme';
 import { getTotalBalance, getTotalEstimatedMonthlyYield } from '@/services/accounts';
+import { getCycleBudgetSnapshot, getSalaryCycleDashboard } from '@/services/salary-cycle';
 import { getDashboard } from '@/services/investments';
-import { getPayablesDashboard } from '@/services/payables';
 import { syncPayables } from '@/services/payable-sync';
 import {
   getCurrentMonthSpending,
-  getDynamicBudgetSnapshot,
+  getEconomicTransactionCount,
   getGoalProgressList,
   getRecentEconomicActivity,
 } from '@/services/financial';
-import type { DynamicBudgetSnapshot, GoalProgress } from '@/types';
+import type { DynamicBudgetSnapshot, GoalProgress, SalaryCycleDashboard } from '@/types';
 import { canCategorizeTransactionType } from '@/constants/financial-transaction';
-import { PayableItem, EconomicTransaction } from '@/types';
+import { EconomicTransaction } from '@/types';
 import { economicTransactionToCategorizeTarget } from '@/utils/categorization';
-import { formatCurrency, formatDate } from '@/utils/format';
+import { formatCurrency } from '@/utils/format';
+import { usePressAnimation } from '@/hooks/usePressAnimation';
 import { useTransactionDelete } from '@/hooks/useTransactionDelete';
+import { haptic } from '@/utils/haptics';
 
-const PAYABLES_PREVIEW = 3;
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
+function animateListLayout() {
+  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+}
+
+const ACTIVITY_INITIAL_COUNT = 5;
+const ACTIVITY_LOAD_MORE_COUNT = 5;
+/** Máximo de itens na home; lista completa fica na aba Transações. */
+const HOME_ACTIVITY_MAX = 15;
+const ACTIVITY_ENTER_STAGGER_MS = 40;
+const ACTIVITY_ENTER_DURATION_MS = 220;
+
+type ActivityListItem =
+  | {
+      kind: 'activity';
+      item: EconomicTransaction;
+      animateEnter?: boolean;
+      enterIndex?: number;
+    }
+  | { kind: 'load-more'; batchSize: number }
+  | { kind: 'see-transactions' };
+
+type BalanceNavCellProps = {
+  label: string;
+  value?: string;
+  valueColor?: string;
+  hint?: string;
+  onPress: () => void;
+  style?: StyleProp<ViewStyle>;
+  fullWidth?: boolean;
+  variant?: 'default' | 'advanced';
+};
+
+function BalanceNavCell({
+  label,
+  value,
+  valueColor,
+  hint,
+  onPress,
+  style,
+  fullWidth,
+  variant = 'default',
+}: BalanceNavCellProps) {
+  const isAdvanced = variant === 'advanced';
+
+  return (
+    <Pressable
+      style={({ pressed }) => [
+        styles.navCell,
+        fullWidth && styles.navCellFull,
+        isAdvanced && styles.navCellAdvanced,
+        pressed && styles.navCellPressed,
+        style,
+      ]}
+      onPress={onPress}
+    >
+      <View style={styles.navCellBody}>
+        <Text style={[styles.navCellLabel, isAdvanced && styles.navCellLabelAdvanced]}>
+          {label}
+        </Text>
+        {value ? (
+          <Text style={[styles.metricsValue, valueColor ? { color: valueColor } : null]}>
+            {value}
+          </Text>
+        ) : null}
+        {hint ? (
+          <Text style={[styles.metricsHint, isAdvanced && styles.navCellHintAdvanced]}>
+            {hint}
+          </Text>
+        ) : null}
+      </View>
+      <View style={styles.navChevronSlot}>
+        <MaterialIcons name="chevron-right" size={22} color={colors.textSubtle} />
+      </View>
+    </Pressable>
+  );
+}
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -47,14 +139,19 @@ export default function HomeScreen() {
   const [invested, setInvested] = useState(0);
   const [monthExpenses, setMonthExpenses] = useState(0);
   const [activity, setActivity] = useState<EconomicTransaction[]>([]);
-  const [payablesPreview, setPayablesPreview] = useState<PayableItem[]>([]);
-  const [pendingCount, setPendingCount] = useState(0);
-  const [overdueCount, setOverdueCount] = useState(0);
   const [goalProgress, setGoalProgress] = useState<GoalProgress[]>([]);
   const [budgetSnapshot, setBudgetSnapshot] = useState<DynamicBudgetSnapshot | null>(
     null
   );
+  const [salaryCycle, setSalaryCycle] = useState<SalaryCycleDashboard>(() =>
+    getSalaryCycleDashboard()
+  );
   const [categorizeTarget, setCategorizeTarget] = useState<CategorizeTarget | null>(null);
+  const [quickSheetVisible, setQuickSheetVisible] = useState(false);
+  const [quickInitialMode, setQuickInitialMode] = useState<QuickEntryMode>('expense');
+  const [activityLimit, setActivityLimit] = useState(ACTIVITY_INITIAL_COUNT);
+  const [activityTotal, setActivityTotal] = useState(0);
+  const [loadMoreBaseline, setLoadMoreBaseline] = useState(0);
 
   const load = useCallback(() => {
     void syncPayables().then(() => {
@@ -63,102 +160,98 @@ export default function HomeScreen() {
       setInvested(getDashboard().totalInvested);
       const spending = getCurrentMonthSpending();
       setMonthExpenses(spending.totalExpenses);
-      setActivity(getRecentEconomicActivity(10));
+      setActivityLimit(ACTIVITY_INITIAL_COUNT);
+      setLoadMoreBaseline(0);
+      setActivityTotal(getEconomicTransactionCount());
+      setActivity(getRecentEconomicActivity(ACTIVITY_INITIAL_COUNT));
       setGoalProgress(getGoalProgressList());
-      setBudgetSnapshot(getDynamicBudgetSnapshot());
-
-      const dash = getPayablesDashboard();
-      setPendingCount(dash.pendingCount);
-      setOverdueCount(dash.overdue.length);
-      const next = [...dash.overdue, ...dash.upcoming].slice(0, PAYABLES_PREVIEW);
-      setPayablesPreview(next);
+      setBudgetSnapshot(getCycleBudgetSnapshot());
+      setSalaryCycle(getSalaryCycleDashboard());
     });
   }, []);
 
   useFocusEffect(load);
 
+  const handleLoadMoreActivity = useCallback(() => {
+    const cap = Math.min(activityTotal, HOME_ACTIVITY_MAX);
+    const nextLimit = Math.min(activityLimit + ACTIVITY_LOAD_MORE_COUNT, cap);
+    if (nextLimit <= activityLimit) return;
+
+    haptic.light();
+    animateListLayout();
+    setLoadMoreBaseline(activity.length);
+    setActivityLimit(nextLimit);
+    setActivity(getRecentEconomicActivity(nextLimit));
+  }, [activity.length, activityLimit, activityTotal]);
+
+  const activityListData = useMemo((): ActivityListItem[] => {
+    const cap = Math.min(activityTotal, HOME_ACTIVITY_MAX);
+    const canLoadMore = activityLimit < cap;
+
+    const items: ActivityListItem[] = activity.map((item, index) => ({
+      kind: 'activity',
+      item,
+      animateEnter: loadMoreBaseline > 0 && index >= loadMoreBaseline,
+      enterIndex: loadMoreBaseline > 0 ? index - loadMoreBaseline : undefined,
+    }));
+
+    if (canLoadMore) {
+      items.push({ kind: 'load-more', batchSize: Math.min(ACTIVITY_LOAD_MORE_COUNT, cap - activityLimit) });
+    } else if (activityTotal > activity.length) {
+      items.push({ kind: 'see-transactions' });
+    }
+
+    return items;
+  }, [activity, activityTotal, activityLimit, loadMoreBaseline]);
+
   const { promptDeleteEconomic } = useTransactionDelete(load);
 
-  const showPayables = pendingCount > 0;
+  const openSalarySettings = () => router.push('/salary-cycle-settings');
 
   return (
     <SafeAreaView style={styles.safe}>
       <FlatList
-        data={activity}
-        keyExtractor={(item) => item.id}
+        data={activityListData}
+        keyExtractor={(item) => {
+          if (item.kind === 'activity') return item.item.id;
+          if (item.kind === 'load-more') return 'activity-load-more';
+          return 'activity-see-transactions';
+        }}
         contentContainerStyle={styles.content}
         ListHeaderComponent={
           <>
             <Text style={styles.greeting}>Visão geral</Text>
 
-            <Card style={styles.balanceCard}>
-              <Text style={styles.balanceLabel}>Saldo disponível</Text>
-              <Text
-                style={[
-                  styles.balanceValue,
-                  { color: balance >= 0 ? colors.income : colors.expense },
-                ]}
-              >
-                {formatCurrency(balance)}
-              </Text>
-              {monthlyYield > 0 && (
-                <View style={styles.yieldRow}>
-                  <Text style={styles.yieldLabel}>Rendimento estimado mensal</Text>
-                  <Text style={styles.yieldValue}>{formatCurrency(monthlyYield)}</Text>
-                </View>
-              )}
-              {invested > 0 && (
-                <Text style={styles.investedHint}>
-                  Patrimônio investido: {formatCurrency(invested)} · aba Invest.
-                </Text>
-              )}
-              {(monthlyYield > 0 || invested > 0) && (
-                <Text style={styles.projectionNote}>
-                  Projeções locais · não alteram saldo real
-                </Text>
-              )}
-              <Pressable
-                style={styles.analyticsRow}
-                onPress={() => router.push('/analytics')}
-              >
-                <View style={styles.analyticsRowHeader}>
-                  <Text style={styles.analyticsLabel}>Gastos reais no mês</Text>
-                  <MaterialIcons
-                    name="chevron-right"
-                    size={20}
-                    color={colors.textSubtle}
-                  />
-                </View>
-                <Text style={styles.analyticsValue}>
-                  {formatCurrency(monthExpenses)}
-                </Text>
-                <Text style={styles.analyticsHint}>
-                  Ver consumo por categoria e metas
-                </Text>
-              </Pressable>
-            </Card>
+            <SalaryCycleHomeSection
+              dashboard={salaryCycle}
+              onConfigure={openSalarySettings}
+            />
 
             {budgetSnapshot && (
-              <Pressable onPress={() => router.push('/budget')}>
+              <Pressable onPress={() => router.push('/spending-pace')}>
                 <Card style={styles.thermometerCard}>
                   <View style={styles.goalsHeader}>
-                    <Text style={styles.goalsTitle}>Ritmo do mês</Text>
+                    <Text style={styles.goalsTitle}>Ritmo de gastos</Text>
                     <MaterialIcons
                       name="chevron-right"
                       size={20}
                       color={colors.textSubtle}
                     />
                   </View>
-                  <FinancialThermometer snapshot={budgetSnapshot} compact />
+                  <FinancialThermometer
+                    snapshot={budgetSnapshot}
+                    compact
+                    period="cycle"
+                  />
                 </Card>
               </Pressable>
             )}
 
             {!budgetSnapshot && (
-              <Pressable onPress={() => router.push('/budget')}>
+              <Pressable onPress={openSalarySettings}>
                 <Card style={styles.goalsEmpty}>
                   <Text style={styles.goalsEmptyText}>
-                    Configurar ritmo de gastos
+                    Configurar ciclo salarial para ver ritmo de gastos
                   </Text>
                   <MaterialIcons
                     name="chevron-right"
@@ -168,6 +261,78 @@ export default function HomeScreen() {
                 </Card>
               </Pressable>
             )}
+
+            <QuickEntryShortcut
+              onSelect={(mode) => {
+                setQuickInitialMode(mode);
+                setQuickSheetVisible(true);
+              }}
+            />
+
+            <Card style={styles.balanceCard}>
+              <View style={styles.balanceHero}>
+                <Text style={styles.balanceLabel}>Saldo total consolidado</Text>
+                <Text
+                  style={[
+                    styles.balanceValue,
+                    { color: balance >= 0 ? colors.income : colors.expense },
+                  ]}
+                >
+                  {formatCurrency(balance)}
+                </Text>
+              </View>
+
+              <View style={styles.balanceDivider} />
+
+              <View style={styles.metricsRow}>
+                <BalanceNavCell
+                  label="Gastos reais no mês"
+                  value={formatCurrency(monthExpenses)}
+                  valueColor={colors.expense}
+                  hint="Por categoria e metas"
+                  onPress={() => router.push('/analytics')}
+                  style={styles.metricsCellLeft}
+                />
+                <View style={[styles.metricsCell, styles.metricsCellRight]}>
+                  <Text style={styles.metricsLabel}>Rendimento est. mensal</Text>
+                  <Text
+                    style={[
+                      styles.metricsValue,
+                      monthlyYield > 0 ? { color: colors.income } : { color: colors.textSubtle },
+                    ]}
+                  >
+                    {monthlyYield > 0 ? formatCurrency(monthlyYield) : '—'}
+                  </Text>
+                  <Text style={styles.metricsHint}>Projeção local</Text>
+                </View>
+              </View>
+
+              {invested > 0 && (
+                <>
+                  <View style={styles.balanceDivider} />
+                  <BalanceNavCell
+                    label="Patrimônio investido"
+                    value={formatCurrency(invested)}
+                    onPress={() => router.push('/(tabs)/investments')}
+                    fullWidth
+                  />
+                </>
+              )}
+
+              {(monthlyYield > 0 || invested > 0) && (
+                <Text style={styles.projectionNote}>
+                  Projeções locais · não alteram saldo real
+                </Text>
+              )}
+
+              <BalanceNavCell
+                label="Análise avançada"
+                hint="Fluxo projetado, saldo comprometido e horizonte longo"
+                onPress={() => router.push('/cashflow')}
+                fullWidth
+                variant="advanced"
+              />
+            </Card>
 
             {goalProgress.length > 0 && (
               <Pressable onPress={() => router.push('/budget')}>
@@ -201,55 +366,58 @@ export default function HomeScreen() {
               </Pressable>
             )}
 
-            {showPayables && (
-              <View style={styles.payablesBlock}>
-                <Pressable onPress={() => router.push('/(tabs)/bills')}>
-                  <View style={styles.payablesHeader}>
-                    <MaterialIcons name="payments" size={18} color={colors.primary} />
-                    <Text style={styles.payablesTitle}>Próximos pagamentos</Text>
-                    <View style={styles.payablesBadge}>
-                      <Text style={styles.payablesBadgeText}>{pendingCount}</Text>
-                    </View>
-                    <MaterialIcons
-                      name="chevron-right"
-                      size={20}
-                      color={colors.textSubtle}
-                    />
-                  </View>
-                  {overdueCount > 0 && (
-                    <Text style={styles.overdueHint}>
-                      {overdueCount} vencido{overdueCount > 1 ? 's' : ''}
-                    </Text>
-                  )}
-                </Pressable>
-
-                {payablesPreview.map((item) => (
-                  <PayableRow
-                    key={item.id}
-                    item={item}
-                    onPress={() => router.push('/(tabs)/bills')}
-                  />
-                ))}
-              </View>
-            )}
-
-            <Text style={styles.sectionTitle}>Atividade recente</Text>
+            <View style={styles.activitySectionHeader}>
+              <Text style={styles.sectionTitle}>Atividade recente</Text>
+              {activityTotal > 0 ? (
+                <Text style={styles.sectionCount}>{activityTotal}</Text>
+              ) : null}
+            </View>
           </>
         }
         renderItem={({ item }) => {
-          const target = economicTransactionToCategorizeTarget(item);
-          return (
+          if (item.kind === 'load-more') {
+            return (
+              <ActivityLoadMoreButton
+                batchSize={item.batchSize}
+                onPress={handleLoadMoreActivity}
+              />
+            );
+          }
+
+          if (item.kind === 'see-transactions') {
+            return (
+              <ActivitySeeTransactionsButton
+                onPress={() => router.push('/(tabs)/transactions')}
+              />
+            );
+          }
+
+          const target = economicTransactionToCategorizeTarget(item.item);
+          const row = (
             <FinancialActivityRow
               variant="economic"
-              item={item}
+              item={item.item}
               onPress={
-                target && canCategorizeTransactionType(item.transactionType)
+                target && canCategorizeTransactionType(item.item.transactionType)
                   ? () => setCategorizeTarget(target)
                   : undefined
               }
-              onLongPress={() => promptDeleteEconomic(item)}
+              onLongPress={() => promptDeleteEconomic(item.item)}
             />
           );
+
+          if (item.animateEnter) {
+            const delay = (item.enterIndex ?? 0) * ACTIVITY_ENTER_STAGGER_MS;
+            return (
+              <Animated.View
+                entering={FadeIn.duration(ACTIVITY_ENTER_DURATION_MS).delay(delay)}
+              >
+                {row}
+              </Animated.View>
+            );
+          }
+
+          return row;
         }}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListEmptyComponent={
@@ -267,7 +435,61 @@ export default function HomeScreen() {
         onClose={() => setCategorizeTarget(null)}
         onSaved={load}
       />
+
+      <QuickTransactionSheet
+        visible={quickSheetVisible}
+        initialMode={quickInitialMode}
+        onClose={() => setQuickSheetVisible(false)}
+        onCreated={load}
+      />
     </SafeAreaView>
+  );
+}
+
+function ActivityLoadMoreButton({
+  batchSize,
+  onPress,
+}: {
+  batchSize: number;
+  onPress: () => void;
+}) {
+  const { animatedStyle, onPressIn, onPressOut } = usePressAnimation();
+
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      accessibilityRole="button"
+      accessibilityLabel={`Mostrar mais, ${batchSize} transações`}
+    >
+      <Animated.View
+        entering={FadeIn.duration(ACTIVITY_ENTER_DURATION_MS)}
+        style={[styles.activityToggle, animatedStyle]}
+      >
+        <Text style={styles.activityToggleText}>Mostrar mais</Text>
+        <MaterialIcons name="expand-more" size={20} color={colors.primary} />
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+function ActivitySeeTransactionsButton({ onPress }: { onPress: () => void }) {
+  const { animatedStyle, onPressIn, onPressOut } = usePressAnimation();
+
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      accessibilityRole="button"
+      accessibilityLabel="Ver todas as transações na aba Transações"
+    >
+      <Animated.View style={[styles.activityToggle, animatedStyle]}>
+        <Text style={styles.activityToggleText}>Ver todas em Transações</Text>
+        <MaterialIcons name="chevron-right" size={20} color={colors.primary} />
+      </Animated.View>
+    </Pressable>
   );
 }
 
@@ -293,67 +515,105 @@ const styles = StyleSheet.create({
   balanceCard: {
     padding: spacing.lg,
     marginBottom: spacing.md,
+    gap: spacing.md,
+  },
+  balanceHero: {
     gap: spacing.xs,
   },
   balanceLabel: {
     color: colors.textMuted,
-    fontSize: font.md,
+    fontSize: font.sm,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   balanceValue: {
-    fontSize: font.xxxl,
+    fontSize: font.xxl,
     fontWeight: '700',
-    letterSpacing: -1,
+    letterSpacing: -0.5,
   },
-  yieldRow: {
-    marginTop: spacing.md,
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
+  balanceDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+  },
+  metricsRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+  },
+  metricsCell: {
+    flex: 1,
     gap: spacing.xs,
   },
-  yieldLabel: {
+  metricsCellLeft: {
+    paddingRight: spacing.md,
+    borderRightWidth: 1,
+    borderRightColor: colors.border,
+  },
+  metricsCellRight: {
+    paddingLeft: spacing.md,
+  },
+  metricsLabel: {
     color: colors.textMuted,
     fontSize: font.sm,
-  },
-  yieldValue: {
-    color: colors.income,
-    fontSize: font.lg,
     fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
   },
-  investedHint: {
+  metricsValue: {
+    fontSize: font.xl,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  metricsHint: {
+    color: colors.textSubtle,
+    fontSize: font.sm,
+    lineHeight: 18,
+  },
+  navCell: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: spacing.xs,
+  },
+  navCellFull: {
+    flex: undefined,
+    width: '100%',
+  },
+  navCellAdvanced: {
+    backgroundColor: colors.primaryMuted,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    marginTop: spacing.xs,
+  },
+  navCellPressed: {
+    opacity: 0.88,
+  },
+  navCellBody: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  navCellLabel: {
     color: colors.textMuted,
     fontSize: font.sm,
-    marginTop: spacing.sm,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  navCellLabelAdvanced: {
+    color: colors.primary,
+  },
+  navCellHintAdvanced: {
+    color: colors.textMuted,
+  },
+  navChevronSlot: {
+    width: 28,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   projectionNote: {
     color: colors.textSubtle,
     fontSize: font.sm,
-    marginTop: spacing.xs,
-  },
-  analyticsRow: {
-    marginTop: spacing.md,
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    gap: spacing.xs,
-  },
-  analyticsRowHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  analyticsLabel: {
-    color: colors.textMuted,
-    fontSize: font.sm,
-  },
-  analyticsValue: {
-    color: colors.expense,
-    fontSize: font.xl,
-    fontWeight: '700',
-  },
-  analyticsHint: {
-    color: colors.textSubtle,
-    fontSize: font.sm,
+    marginTop: -spacing.xs,
   },
   thermometerCard: {
     padding: spacing.md,
@@ -393,36 +653,11 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: font.md,
   },
-  payablesBlock: {
-    marginBottom: spacing.md,
-    gap: spacing.sm,
-  },
-  payablesHeader: {
+  activitySectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.xs,
-  },
-  payablesTitle: {
-    color: colors.text,
-    fontSize: font.md,
-    fontWeight: '600',
-    flex: 1,
-  },
-  payablesBadge: {
-    backgroundColor: colors.primaryMuted,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: 10,
-  },
-  payablesBadgeText: {
-    color: colors.primary,
-    fontSize: font.sm,
-    fontWeight: '700',
-  },
-  overdueHint: {
-    color: colors.expense,
-    fontSize: font.sm,
+    justifyContent: 'space-between',
+    marginTop: spacing.sm,
     marginBottom: spacing.xs,
   },
   sectionTitle: {
@@ -431,8 +666,23 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     letterSpacing: 0.8,
     textTransform: 'uppercase',
-    marginTop: spacing.sm,
-    marginBottom: spacing.xs,
+  },
+  sectionCount: {
+    color: colors.textSubtle,
+    fontSize: font.sm,
+  },
+  activityToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  activityToggleText: {
+    color: colors.primary,
+    fontSize: font.sm,
+    fontWeight: '600',
   },
   separator: {
     height: spacing.sm,

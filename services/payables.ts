@@ -1,4 +1,5 @@
 import db from '@/database';
+import { formatBillPaymentLabel } from '@/constants/payment-settlement';
 import { payInvoice } from '@/services/invoices';
 import { getCreditCard } from '@/services/creditCards';
 import { revertInvoicePaymentByInvoiceId } from '@/services/financial/invoice-payment-reversal';
@@ -16,7 +17,10 @@ import { formatCurrency } from '@/utils/format';
 import { formatBillCompetenceLabel } from '@/utils/recurrence-helpers';
 import type { Invoice } from '@/types';
 import type { PayableItem, PayablesDashboard, PayableSourceType } from '@/types/payables';
-import type { RecurringBillInstance } from '@/types/recurring-bills';
+import type {
+  PayRecurringBillOptions,
+  RecurringBillInstance,
+} from '@/types/recurring-bills';
 import { formatCompetenceLabel } from '@/utils/billing';
 import {
   billInstanceToPayableStatus,
@@ -33,6 +37,11 @@ function billToPayableItem(bill: RecurringBillInstance): PayableItem {
     bill.displayStatus ?? bill.status,
     bill.dueDate
   );
+  const paymentDetail =
+    bill.status === 'paid'
+      ? formatBillPaymentLabel(bill.paymentSettlementType, bill.creditCardName)
+      : null;
+
   return {
     id: payableItemId('recurring_bill', bill.id),
     sourceId: bill.id,
@@ -42,6 +51,7 @@ function billToPayableItem(bill: RecurringBillInstance): PayableItem {
     dueDate: bill.dueDate,
     status,
     accountId: bill.accountId,
+    paymentDetail,
   };
 }
 
@@ -207,21 +217,28 @@ export function getPayableItemById(id: string): PayableItem | null {
   return getPayableItem(sourceType, sourceId);
 }
 
+export type PayPayableOptions = PayRecurringBillOptions & {
+  accountId?: number;
+};
+
 export function payPayableItem(
   sourceType: PayableSourceType,
   sourceId: number,
-  accountId?: number
+  options?: PayPayableOptions | number
 ): void {
+  const opts: PayPayableOptions =
+    typeof options === 'number' ? { accountId: options } : (options ?? {});
+
   if (sourceType === 'recurring_bill') {
-    payRecurringBillInstance(sourceId, accountId);
+    payRecurringBillInstance(sourceId, opts);
     return;
   }
-  payInvoice(sourceId, accountId);
+  payInvoice(sourceId, opts.accountId);
 }
 
-export function payPayableItemById(id: string, accountId?: number): void {
+export function payPayableItemById(id: string, options?: PayPayableOptions | number): void {
   const { sourceType, sourceId } = parsePayableItemId(id);
-  payPayableItem(sourceType, sourceId, accountId);
+  payPayableItem(sourceType, sourceId, options);
 }
 
 /**
@@ -293,9 +310,15 @@ export function getPayableUndoPaymentMessage(payable: PayableItem): string {
     const title = competenceLabel
       ? `${payable.title} · ${competenceLabel}`
       : payable.title;
+    const billInstance = getRecurringBillInstance(payable.sourceId);
+    const viaCard = billInstance?.paymentSettlementType === 'credit_card';
+
     return (
       `Desfazer o pagamento de "${title}" (${amount})?\n\n` +
-      'Apenas esta competência voltará para pendente. O template e os demais pagamentos do mesmo template não serão alterados. O saldo da conta será restaurado.'
+      'Apenas esta competência voltará para pendente. O template e os demais pagamentos do mesmo template não serão alterados.' +
+      (viaCard
+        ? ' A compra será removida da fatura do cartão (o saldo bancário não foi alterado no pagamento).'
+        : ' O saldo da conta será restaurado.')
     );
   }
 

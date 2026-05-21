@@ -1,11 +1,25 @@
 import type { EconomicTransaction } from '@/types';
-import type { FinancialTransactionType } from '@/constants/financial-transaction';
+import {
+  isInvestmentTransactionType,
+  type FinancialTransactionType,
+} from '@/constants/financial-transaction';
 
 /** Transações que entram em dashboards, gráficos e relatórios. */
-export function filterForAnalytics<T extends { affectsAnalytics: boolean }>(
-  items: T[]
-): T[] {
-  return items.filter((item) => item.affectsAnalytics);
+export function filterForAnalytics<
+  T extends { affectsAnalytics: boolean; transactionType?: FinancialTransactionType },
+>(items: T[]): T[] {
+  return items.filter(
+    (item) =>
+      item.affectsAnalytics &&
+      (!item.transactionType || !isInvestmentTransactionType(item.transactionType))
+  );
+}
+
+/** Receitas analíticas — entram em orçamento/receita, não em gastos. */
+export function filterForIncomeAnalytics(
+  items: EconomicTransaction[]
+): EconomicTransaction[] {
+  return items.filter((item) => item.transactionType === 'income');
 }
 
 /** Gastos reais para metas (exclui fatura, transferências, técnicas). */

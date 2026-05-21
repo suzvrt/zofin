@@ -1,6 +1,12 @@
-export type InvestmentType = 'fixed_income' | 'fii';
+import type {
+  FixedIncomeSubtype,
+  InvestmentStatus,
+  MaturityBehavior,
+} from '@/constants/investment';
 
-export type FixedIncomeSubtype = 'cdb' | 'savings';
+export type { FixedIncomeSubtype, InvestmentStatus, MaturityBehavior };
+
+export type InvestmentType = 'fixed_income' | 'fii';
 
 export type RateType = 'cdi_percent' | 'fixed_annual';
 
@@ -9,9 +15,21 @@ export type Investment = {
   name: string;
   type: InvestmentType;
   subtype: FixedIncomeSubtype | null;
+  /** Capital aplicado (principal). */
+  investedAmount: number;
+  /** @deprecated Alias — use investedAmount. */
   initialValue: number;
   currentValue: number;
+  /** Rendimento já creditado em conta (via eventos reais). */
+  realizedYield: number;
+  /** Valorização estimada ainda não realizada. */
+  unrealizedYield: number;
   startDate: string;
+  maturityDate: string | null;
+  maturityBehavior: MaturityBehavior;
+  defaultDestinationAccountId: number | null;
+  institution: string | null;
+  status: InvestmentStatus;
   notes: string | null;
   createdAt: string;
   rateType: RateType | null;
@@ -37,11 +55,14 @@ export type InvestmentSnapshot = {
 export type InvestmentDashboard = {
   totalInvested: number;
   totalInitial: number;
+  totalRealizedYield: number;
+  totalUnrealizedYield: number;
   returnPct: number;
   fixedIncomeTotal: number;
   fiiTotal: number;
   fiiPassiveIncomeMonthly: number;
   count: number;
+  activeCount: number;
 };
 
 export type CreateFixedIncomeInput = {
@@ -49,6 +70,10 @@ export type CreateFixedIncomeInput = {
   subtype: FixedIncomeSubtype;
   initialValue: number;
   startDate: string;
+  maturityDate?: string | null;
+  maturityBehavior?: MaturityBehavior;
+  defaultDestinationAccountId?: number | null;
+  institution?: string | null;
   rateType: RateType;
   cdiPercent?: number;
   fixedAnnualRate?: number;
@@ -65,4 +90,9 @@ export type CreateFiiInput = {
   startDate: string;
   monthlyDividend?: number | null;
   notes?: string | null;
+};
+
+export type RedeemInvestmentInput = {
+  investmentId: number;
+  destinationAccountId: number;
 };
