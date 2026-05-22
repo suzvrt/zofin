@@ -89,6 +89,7 @@ export default function InvoiceDetailScreen() {
       headerLeft: cardId
         ? () => (
             <StackHeaderButton
+              edge="leading"
               icon="arrow-back"
               iconColor={colors.text}
               onPress={goBack}
@@ -98,6 +99,7 @@ export default function InvoiceDetailScreen() {
       headerRight: invoice
         ? () => (
             <StackHeaderButton
+              edge="trailing"
               icon="delete-outline"
               iconColor={colors.expense}
               onPress={() => promptDeleteStatement(invoice.id)}

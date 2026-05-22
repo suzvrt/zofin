@@ -1,5 +1,6 @@
 import db from '@/database';
 import { DEFAULT_CATEGORIES } from '@/categories/default-categories';
+import { invalidateCategoryMapCache } from '@/services/category-services/categories';
 
 export function seedDefaultCategories(): void {
   const existing = db.getFirstSync<{ count: number }>(
@@ -17,4 +18,5 @@ export function seedDefaultCategories(): void {
       );
     }
   });
+  invalidateCategoryMapCache();
 }

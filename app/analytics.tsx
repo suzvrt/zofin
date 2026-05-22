@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -21,35 +21,36 @@ import { GoalProgressBar } from '@/components/GoalProgressBar';
 import { colors, font, spacing } from '@/constants/theme';
 import { formatPeriodRange } from '@/services/analytics-helpers/period';
 import { getSpendingDashboard } from '@/services/analytics-services';
-import type { PeriodPresetId } from '@/types/analytics';
+import type { PeriodPresetId, SpendingDashboard } from '@/types/analytics';
 import { formatCurrency } from '@/utils/format';
 
 export default function AnalyticsScreen() {
   const router = useRouter();
   const { scrollStyle, ScreenBackdrop } = useGlassScreen();
   const [preset, setPreset] = useState<PeriodPresetId>('current_month');
-  const [dashboard, setDashboard] = useState(() =>
-    getSpendingDashboard('current_month')
-  );
-
-  const load = useCallback(() => {
-    setDashboard(getSpendingDashboard(preset));
-  }, [preset]);
-
-  useEffect(() => {
-    setDashboard(getSpendingDashboard(preset));
-  }, [preset]);
+  const [dashboard, setDashboard] = useState<SpendingDashboard | null>(null);
 
   useFocusEffect(
     useCallback(() => {
-      load();
-    }, [load])
+      setDashboard(getSpendingDashboard(preset));
+    }, [preset])
   );
 
   const periodLabel = useMemo(
-    () => formatPeriodRange(dashboard.period),
-    [dashboard.period]
+    () => (dashboard ? formatPeriodRange(dashboard.period) : ''),
+    [dashboard]
   );
+
+  if (!dashboard) {
+    return (
+      <>
+        <Stack.Screen options={{ title: 'Gastos' }} />
+        <ScreenContainer>
+          {ScreenBackdrop ? <ScreenBackdrop /> : null}
+        </ScreenContainer>
+      </>
+    );
+  }
 
   const hasSpending = dashboard.totalSpent > 0;
   const hasGoals = dashboard.goals.length > 0;

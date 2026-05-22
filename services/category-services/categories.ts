@@ -40,12 +40,22 @@ export function getCategory(id: number): Category | null {
   return row ? mapRow(row) : null;
 }
 
+let categoryMapCache: Map<number, Category> | null = null;
+
+/** Limpa o cache após mutações em categorias ou restore de backup. */
+export function invalidateCategoryMapCache(): void {
+  categoryMapCache = null;
+}
+
 export function getCategoryMap(): Map<number, Category> {
-  const map = new Map<number, Category>();
-  for (const cat of getCategories({ activeOnly: false })) {
-    map.set(cat.id, cat);
+  if (!categoryMapCache) {
+    const map = new Map<number, Category>();
+    for (const cat of getCategories({ activeOnly: false })) {
+      map.set(cat.id, cat);
+    }
+    categoryMapCache = map;
   }
-  return map;
+  return categoryMapCache;
 }
 
 export function createCategory(input: CategoryInput): number {
@@ -64,6 +74,7 @@ export function createCategory(input: CategoryInput): number {
      VALUES (?, ?, 0, 1, ?)`,
     [name, input.icon ?? null, createdAt]
   );
+  invalidateCategoryMapCache();
   return result.lastInsertRowId;
 }
 
@@ -80,10 +91,12 @@ export function updateCategory(id: number, input: CategoryInput): void {
     input.icon ?? null,
     id,
   ]);
+  invalidateCategoryMapCache();
 }
 
 export function setCategoryActive(id: number, active: boolean): void {
   const existing = getCategory(id);
   if (!existing) throw new Error('Categoria não encontrada.');
   db.runSync('UPDATE categories SET active = ? WHERE id = ?', [active ? 1 : 0, id]);
+  invalidateCategoryMapCache();
 }

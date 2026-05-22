@@ -462,4 +462,37 @@ db.execSync(`
   );
 `);
 
+/** Índices de performance — idempotentes (Fase 1.1). */
+db.execSync(`
+  CREATE INDEX IF NOT EXISTS idx_transactions_account_created
+    ON transactions(accountId, createdAt DESC);
+
+  CREATE INDEX IF NOT EXISTS idx_transactions_created
+    ON transactions(createdAt DESC);
+
+  CREATE INDEX IF NOT EXISTS idx_transactions_analytics
+    ON transactions(createdAt, transactionType, affectsAnalytics);
+
+  CREATE INDEX IF NOT EXISTS idx_transactions_category
+    ON transactions(categoryId) WHERE categoryId IS NOT NULL;
+
+  CREATE INDEX IF NOT EXISTS idx_credit_tx_invoice
+    ON credit_transactions(invoiceId);
+
+  CREATE INDEX IF NOT EXISTS idx_credit_tx_card_date
+    ON credit_transactions(creditCardId, purchaseDate DESC);
+
+  CREATE INDEX IF NOT EXISTS idx_invoices_card_status
+    ON invoices(creditCardId, status);
+
+  CREATE INDEX IF NOT EXISTS idx_invoices_due
+    ON invoices(dueDate);
+
+  CREATE INDEX IF NOT EXISTS idx_bill_instances_status_due
+    ON recurring_bill_instances(status, dueDate);
+
+  CREATE INDEX IF NOT EXISTS idx_bill_instances_template
+    ON recurring_bill_instances(templateId, competence);
+`);
+
 export default db;

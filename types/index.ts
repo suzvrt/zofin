@@ -75,8 +75,12 @@ export type EconomicTransaction = {
   accountName?: string;
   creditCardId?: number;
   categoryId?: number | null;
+  categoryName?: string;
   incomeType?: IncomeType | null;
   investmentId?: number | null;
+  /** Parcela no cartão (quando source é credit_card). */
+  installmentNumber?: number;
+  totalInstallments?: number;
 };
 
 export type CreditCard = {

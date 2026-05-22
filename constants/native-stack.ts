@@ -28,7 +28,8 @@ export const nativeStackPushOptions: NativeStackNavigationOptions = {
   fullScreenGestureEnabled: false,
   fullScreenGestureShadowEnabled: true,
   animationTypeForReplace: 'push',
-  freezeOnBlur: true,
+  // Keep false so swipe-back / pop keeps the exiting screen painted (freezeOnBlur blanks it mid-transition).
+  freezeOnBlur: false,
   contentStyle: { backgroundColor: colors.background },
   ...(Platform.OS === 'android' && {
     animation: 'slide_from_right',

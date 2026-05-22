@@ -86,8 +86,15 @@ export default function CashFlowScreen() {
     [dashboard.horizonDays]
   );
 
-  const incomeOccurrences = dashboard.occurrences.filter((o) => o.direction === 'income');
-  const expenseOccurrences = dashboard.occurrences.filter((o) => o.direction === 'expense');
+  const { incomeOccurrences, expenseOccurrences } = useMemo(() => {
+    const income: FutureTransactionOccurrence[] = [];
+    const expense: FutureTransactionOccurrence[] = [];
+    for (const o of dashboard.occurrences) {
+      if (o.direction === 'income') income.push(o);
+      else expense.push(o);
+    }
+    return { incomeOccurrences: income, expenseOccurrences: expense };
+  }, [dashboard.occurrences]);
 
   function openSheet(direction: 'income' | 'expense') {
     setSheetDirection(direction);

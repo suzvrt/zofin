@@ -3,9 +3,12 @@ import { getCreditCards } from '@/services/creditCards';
 import {
   getCurrentMonthSpending,
   getEconomicTransactionCount,
-  getEconomicTransactions,
   getGoalProgressList,
+  getRealizedEconomicTransactions,
   getRecentEconomicActivity,
+  getUpcomingLedgerEntries,
+  hasUpcomingLedgerEntries,
+  type UpcomingLedgerEntry,
 } from '@/services/financial';
 import { getDashboard, getInvestments } from '@/services/investments';
 import { getCdiAnnualRatePercent } from '@/services/investment-settings';
@@ -26,8 +29,11 @@ import type {
 import type { Investment, InvestmentDashboard } from '@/types/investments';
 import type { RecurringBillTemplate } from '@/types/recurring-bills';
 
-const TRANSACTIONS_LIST_LIMIT = 80;
+export const TRANSACTIONS_PAGE_INITIAL = 25;
+export const TRANSACTIONS_PAGE_MORE = 25;
+const TRANSACTIONS_UPCOMING_LIMIT = 60;
 const HOME_ACTIVITY_INITIAL = 5;
+const UPCOMING_HORIZON_DAYS = 90;
 
 export type AccountsTabCache = {
   accounts: Account[];
@@ -42,6 +48,8 @@ export type CardsTabCache = {
 
 export type TransactionsTabCache = {
   transactions: EconomicTransaction[];
+  transactionsTotal: number;
+  hasUpcoming: boolean;
 };
 
 export type InvestmentsTabCache = {
@@ -84,10 +92,23 @@ export function loadCardsTabCache(): CardsTabCache {
   };
 }
 
-export function loadTransactionsTabCache(): TransactionsTabCache {
+export function loadTransactionsTabCache(
+  limit = TRANSACTIONS_PAGE_INITIAL
+): TransactionsTabCache {
   return {
-    transactions: getEconomicTransactions().slice(0, TRANSACTIONS_LIST_LIMIT),
+    transactions: getRealizedEconomicTransactions({ limit }),
+    transactionsTotal: getEconomicTransactionCount(),
+    hasUpcoming: hasUpcomingLedgerEntries(),
   };
+}
+
+export function loadUpcomingLedgerPreview(
+  limit = TRANSACTIONS_UPCOMING_LIMIT
+): UpcomingLedgerEntry[] {
+  return getUpcomingLedgerEntries({
+    limit,
+    horizonDays: UPCOMING_HORIZON_DAYS,
+  });
 }
 
 export function loadInvestmentsTabCache(): InvestmentsTabCache {

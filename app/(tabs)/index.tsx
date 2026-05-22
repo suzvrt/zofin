@@ -442,11 +442,13 @@ export default function HomeScreen() {
         }}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListEmptyComponent={
-          <EmptyState
-            icon="receipt-long"
-            message="Sem transações"
-            subtitle="Adicione contas e transações para começar."
-          />
+          activity.length === 0 ? (
+            <EmptyState
+              icon="receipt-long"
+              message="Sem transações"
+              subtitle="Adicione contas e transações para começar."
+            />
+          ) : null
         }
       />
 

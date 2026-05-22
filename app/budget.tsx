@@ -265,7 +265,12 @@ export default function BudgetScreen() {
         options={{
           title: 'Orçamento',
           headerRight: () => (
-            <StackHeaderButton icon="add" iconSize={26} onPress={openCreate} />
+            <StackHeaderButton
+              edge="trailing"
+              icon="add"
+              iconSize={26}
+              onPress={openCreate}
+            />
           ),
         }}
       />

@@ -1,4 +1,5 @@
 import db from '@/database';
+import { invalidateCategoryMapCache } from '@/services/category-services/categories';
 import {
   AUTOINCREMENT_TABLES,
   BACKUP_DELETE_ORDER,
@@ -68,4 +69,5 @@ export function restoreBackupPayload(payload: AppBackupPayload): void {
       syncSqliteSequence(table, payload.tables[table] ?? []);
     }
   });
+  invalidateCategoryMapCache();
 }

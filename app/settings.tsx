@@ -16,7 +16,6 @@ import { Button } from '@/components/Button';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { ScreenContainer } from '@/components/navigation/ScreenContainer';
-import { StackHeaderButton } from '@/components/navigation/StackHeaderButton';
 import { colors, font, spacing } from '@/constants/theme';
 import { AppLockDisableModal } from '@/components/app-lock/AppLockDisableModal';
 import { AppLockSetupModal } from '@/components/app-lock/AppLockSetupModal';
@@ -231,18 +230,7 @@ export default function SettingsScreen() {
 
   return (
     <>
-      <Stack.Screen
-        options={{
-          title: 'Configurações',
-          headerLeft: () => (
-            <StackHeaderButton
-              icon="arrow-back"
-              iconColor={colors.text}
-              onPress={() => router.back()}
-            />
-          ),
-        }}
-      />
+      <Stack.Screen options={{ title: 'Configurações' }} />
       <ScreenContainer>
         {ScreenBackdrop ? <ScreenBackdrop /> : null}
         <ScrollView style={scrollStyle} contentContainerStyle={styles.content}>

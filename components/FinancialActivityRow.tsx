@@ -10,8 +10,8 @@ import {
 } from '@/constants/financial-transaction';
 import { INCOME_TYPE_LABELS, type IncomeType } from '@/constants/income-type';
 import { colors, font, spacing } from '@/constants/theme';
-import { getCategoryMap } from '@/services/category-services';
 import type { EconomicTransaction, Transaction } from '@/types';
+import { isFutureEconomicTransaction } from '@/services/financial/ledger-timing';
 import { formatCurrency, formatDate } from '@/utils/format';
 
 function isIncomeLike(
@@ -28,13 +28,14 @@ function isIncomeLike(
 type RowProps = {
   onPress?: () => void;
   onLongPress?: () => void;
+  /** Quando false, omite a data da linha de meta (lista já tem separador por dia). */
+  showDateInMeta?: boolean;
 } & (
   | { variant: 'account'; item: Transaction }
   | { variant: 'economic'; item: EconomicTransaction }
 );
 
 export function FinancialActivityRow(props: RowProps) {
-  const categoryMap = getCategoryMap();
   const transactionType =
     props.variant === 'account' ? props.item.transactionType : props.item.transactionType;
   const balanceType =
@@ -53,17 +54,7 @@ export function FinancialActivityRow(props: RowProps) {
   const date =
     props.variant === 'account' ? props.item.createdAt : props.item.date;
 
-  const categoryId =
-    props.variant === 'account'
-      ? props.item.categoryId
-      : props.item.categoryId;
-  const categoryName =
-    props.variant === 'account'
-      ? props.item.categoryName ??
-        (categoryId != null ? categoryMap.get(categoryId)?.name : undefined)
-      : categoryId != null
-        ? categoryMap.get(categoryId)?.name
-        : undefined;
+  const categoryName = props.item.categoryName;
 
   const incomeType: IncomeType | null | undefined =
     props.variant === 'account'
@@ -87,10 +78,24 @@ export function FinancialActivityRow(props: RowProps) {
   }
   if (transactionType === 'credit_card_purchase') {
     metaParts.push('Cartão');
+    if (
+      props.variant === 'economic' &&
+      props.item.installmentNumber != null &&
+      props.item.totalInstallments != null &&
+      props.item.totalInstallments > 1
+    ) {
+      metaParts.push(
+        `${props.item.installmentNumber}/${props.item.totalInstallments}`
+      );
+    }
   }
-  metaParts.push(formatDate(date));
+  if (props.showDateInMeta !== false) {
+    metaParts.push(formatDate(date));
+  }
 
   const typeLabel = TRANSACTION_TYPE_LABELS[transactionType];
+  const isFutureLedger =
+    props.variant === 'economic' && isFutureEconomicTransaction(props.item);
   const showUncategorized =
     props.onPress != null &&
     (transactionType === 'expense' || transactionType === 'credit_card_purchase') &&
@@ -136,8 +141,12 @@ export function FinancialActivityRow(props: RowProps) {
             Sem categoria · toque para definir
           </Text>
         ) : null}
-        {(transactionType !== 'expense' && transactionType !== 'income') ||
-        isAnalyticsExcluded ? (
+        {isFutureLedger ? (
+          <Text style={styles.txTag} numberOfLines={1}>
+            Lançamento futuro · ainda não no extrato
+          </Text>
+        ) : (transactionType !== 'expense' && transactionType !== 'income') ||
+          isAnalyticsExcluded ? (
           <Text style={styles.txTag} numberOfLines={1}>
             {typeLabel}
             {isAnalyticsExcluded ? ' · não entra em gastos' : ''}
@@ -169,12 +178,18 @@ export function FinancialActivityRow(props: RowProps) {
           props.onLongPress ? 'Mantenha pressionado para excluir' : undefined
         }
       >
-        <SurfaceCard style={styles.txRow}>{content}</SurfaceCard>
+        <SurfaceCard style={[styles.txRow, isFutureLedger && styles.txRowFuture]}>
+          {content}
+        </SurfaceCard>
       </PressableCard>
     );
   }
 
-  return <SurfaceCard style={styles.txRow}>{content}</SurfaceCard>;
+  return (
+    <SurfaceCard style={[styles.txRow, isFutureLedger && styles.txRowFuture]}>
+      {content}
+    </SurfaceCard>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -183,6 +198,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     paddingVertical: spacing.sm + 2,
+  },
+  txRowFuture: {
+    opacity: 0.88,
   },
   txIcon: {
     width: 36,

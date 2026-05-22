@@ -249,6 +249,7 @@ export default function CardImportReviewScreen() {
           title: 'Revisar importação',
           headerLeft: () => (
             <StackHeaderButton
+              edge="leading"
               icon="arrow-back"
               iconColor={colors.text}
               onPress={handleCancel}

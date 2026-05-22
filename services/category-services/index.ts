@@ -4,6 +4,7 @@ export {
   getCategories,
   getCategory,
   getCategoryMap,
+  invalidateCategoryMapCache,
   setCategoryActive,
   updateCategory,
 } from '@/services/category-services/categories';

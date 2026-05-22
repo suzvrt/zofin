@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
+import { View } from 'react-native';
 import { ThemeProvider } from '@react-navigation/native';
-import { Stack } from 'expo-router';
 import * as SystemUI from 'expo-system-ui';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -14,8 +14,9 @@ import { seedDefaultCategories } from '@/services/category-services';
 
 seedDefaultCategories();
 import { AppNavigationTheme } from '@/constants/navigationTheme';
-import { nativeStackPushOptions, nativeStackTabsOptions } from '@/constants/native-stack';
+import { jsStackPushOptions, jsStackTabsOptions } from '@/constants/js-stack';
 import { colors } from '@/constants/theme';
+import { AppStack } from '@/components/navigation/AppStack';
 import { AppLockGate } from '@/components/app-lock/AppLockGate';
 import { AppLockProvider } from '@/providers/AppLockProvider';
 import { ConfirmDialogProvider } from '@/providers/ConfirmDialogProvider';
@@ -49,9 +50,14 @@ export default function RootLayout() {
           <AppLockProvider>
             <ConfirmDialogProvider>
               <InterfaceSettingsProvider>
-                <Stack screenOptions={nativeStackPushOptions}>
-                  <Stack.Screen name="(tabs)" options={nativeStackTabsOptions} />
-                </Stack>
+                <View style={{ flex: 1, backgroundColor: colors.background }}>
+                  <AppStack
+                    detachInactiveScreens={false}
+                    screenOptions={jsStackPushOptions}
+                  >
+                    <AppStack.Screen name="(tabs)" options={jsStackTabsOptions} />
+                  </AppStack>
+                </View>
                 <StatusBar style="light" />
               </InterfaceSettingsProvider>
             </ConfirmDialogProvider>

@@ -22,12 +22,30 @@ export {
   getCurrentMonthSpending,
   getEconomicTransactions,
   getEconomicTransactionCount,
+  getFutureCreditTransactionCount,
+  getFutureCreditTransactions,
+  getRealizedEconomicTransactions,
+  type EconomicTransactionsQuery,
   getGoalTransactions,
   getRecentEconomicActivity,
   getSpendingSummary,
   type AnalyticsPeriod,
   type SpendingSummary,
 } from '@/services/financial/analytics';
+
+export {
+  filterRealizedLedger,
+  isFutureEconomicTransaction,
+  isFutureLedgerDate,
+  todayDateSql,
+} from '@/services/financial/ledger-timing';
+
+export {
+  getUpcomingLedgerCount,
+  getUpcomingLedgerEntries,
+  hasUpcomingLedgerEntries,
+  type UpcomingLedgerEntry,
+} from '@/services/financial/upcoming-ledger';
 
 export { settleInvoicePayment } from '@/services/financial/invoice-payment';
 
