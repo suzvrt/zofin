@@ -14,6 +14,7 @@ import {
 type InterfaceSettingsContextValue = {
   glassEnabled: boolean;
   setGlassEnabled: (enabled: boolean) => void;
+  reloadFromDatabase: () => void;
 };
 
 const InterfaceSettingsContext =
@@ -27,9 +28,13 @@ export function InterfaceSettingsProvider({ children }: { children: React.ReactN
     setGlassEnabledState(enabled);
   }, []);
 
+  const reloadFromDatabase = useCallback(() => {
+    setGlassEnabledState(getGlassUiEnabled());
+  }, []);
+
   const value = useMemo(
-    () => ({ glassEnabled, setGlassEnabled }),
-    [glassEnabled, setGlassEnabled]
+    () => ({ glassEnabled, setGlassEnabled, reloadFromDatabase }),
+    [glassEnabled, setGlassEnabled, reloadFromDatabase]
   );
 
   return (

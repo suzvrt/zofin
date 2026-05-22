@@ -1,18 +1,169 @@
-import React from 'react';
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
 import { Stack, useRouter } from 'expo-router';
+import * as DocumentPicker from 'expo-document-picker';
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
 
+import { Button } from '@/components/Button';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { ScreenContainer } from '@/components/navigation/ScreenContainer';
 import { StackHeaderButton } from '@/components/navigation/StackHeaderButton';
 import { colors, font, spacing } from '@/constants/theme';
 import { useGlassUi } from '@/providers/InterfaceSettingsProvider';
+import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
+import {
+  backupFileName,
+  buildBackupPayload,
+  formatBackupSummaryMessage,
+  parseBackupJson,
+  restoreBackupPayload,
+  serializeBackup,
+  validateBackupPayload,
+} from '@/services/backup';
+import { clearTabCache } from '@/services/tab-data-cache';
+import { syncPayables } from '@/services/payable-sync';
+
+type BackupPhase = 'idle' | 'exporting' | 'importing';
 
 export default function SettingsScreen() {
   const router = useRouter();
-  const { glassEnabled, setGlassEnabled } = useGlassUi();
+  const { glassEnabled, setGlassEnabled, reloadFromDatabase } = useGlassUi();
+  const { confirm, alert } = useConfirmDialog();
   const { scrollStyle, ScreenBackdrop } = useGlassScreen();
+  const [backupPhase, setBackupPhase] = useState<BackupPhase>('idle');
+
+  const busy = backupPhase !== 'idle';
+
+  const finishBackupSuccess = useCallback(
+    (message: string) => {
+      clearTabCache();
+      void syncPayables();
+      reloadFromDatabase();
+      alert({
+        title: 'Restauração concluída',
+        message,
+        variant: 'success',
+        onDismiss: () => router.replace('/(tabs)'),
+      });
+    },
+    [alert, reloadFromDatabase, router]
+  );
+
+  const handleExport = useCallback(async () => {
+    if (busy) return;
+
+    setBackupPhase('exporting');
+    try {
+      const canShare = await Sharing.isAvailableAsync();
+      if (!canShare) {
+        throw new Error('Compartilhamento não disponível neste dispositivo.');
+      }
+
+      const payload = buildBackupPayload();
+      const json = serializeBackup(payload);
+      const name = backupFileName();
+
+      const file = new File(Paths.cache, name);
+      if (file.exists) {
+        file.delete();
+      }
+      file.create();
+      file.write(json);
+
+      await Sharing.shareAsync(file.uri, {
+        mimeType: 'application/json',
+        dialogTitle: 'Exportar backup',
+        UTI: 'public.json',
+      });
+    } catch (e) {
+      const message =
+        e instanceof Error ? e.message : 'Não foi possível exportar o backup.';
+      alert({ title: 'Exportação falhou', message, variant: 'error' });
+    } finally {
+      setBackupPhase('idle');
+    }
+  }, [alert, busy]);
+
+  const handleImport = useCallback(async () => {
+    if (busy) return;
+
+    setBackupPhase('importing');
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ['application/json', 'text/json', 'text/plain', '*/*'],
+        copyToCacheDirectory: true,
+      });
+
+      if (result.canceled) return;
+
+      const asset = result.assets[0];
+      if (!asset?.uri) {
+        throw new Error('Arquivo não selecionado.');
+      }
+
+      const file = new File(asset.uri);
+      const raw = await file.text();
+
+      let parsed: unknown;
+      try {
+        parsed = parseBackupJson(raw);
+      } catch {
+        throw new Error('O arquivo não contém JSON válido.');
+      }
+
+      const validation = validateBackupPayload(parsed);
+      if (!validation.ok) {
+        alert({
+          title: 'Backup inválido',
+          message: validation.error,
+          variant: 'error',
+        });
+        return;
+      }
+
+      const { payload, summary } = validation;
+      const summaryMessage = formatBackupSummaryMessage(
+        summary,
+        payload.exportedAt
+      );
+
+      confirm({
+        title: 'Restaurar backup?',
+        message: summaryMessage,
+        confirmLabel: 'Restaurar',
+        destructive: true,
+        onConfirm: () => {
+          try {
+            restoreBackupPayload(payload);
+            finishBackupSuccess(
+              'Seus dados foram substituídos pelo conteúdo do arquivo. As abas serão recarregadas.'
+            );
+          } catch (e) {
+            const message =
+              e instanceof Error
+                ? e.message
+                : 'Não foi possível restaurar o backup.';
+            alert({ title: 'Restauração falhou', message, variant: 'error' });
+          }
+        },
+      });
+    } catch (e) {
+      const message =
+        e instanceof Error ? e.message : 'Não foi possível abrir o arquivo.';
+      alert({ title: 'Importação falhou', message, variant: 'error' });
+    } finally {
+      setBackupPhase('idle');
+    }
+  }, [alert, busy, confirm, finishBackupSuccess]);
 
   return (
     <>
@@ -45,8 +196,50 @@ export default function SettingsScreen() {
                 onValueChange={setGlassEnabled}
                 trackColor={{ false: colors.border, true: colors.primaryMuted }}
                 thumbColor={glassEnabled ? colors.primary : colors.textSubtle}
+                disabled={busy}
               />
             </View>
+          </SurfaceCard>
+
+          <Text style={[styles.sectionLabel, styles.sectionSpacing]}>
+            Backup e restauração
+          </Text>
+          <SurfaceCard style={styles.optionCard}>
+            <Text style={styles.optionTitle}>Seus dados</Text>
+            <Text style={styles.backupHint}>
+              Exporte um arquivo JSON com todas as tabelas do app. Importar
+              substitui completamente os dados atuais — não há mesclagem na
+              versão atual.
+            </Text>
+
+            <View style={styles.backupActions}>
+              <Button
+                label="Exportar dados"
+                onPress={() => void handleExport()}
+                loading={backupPhase === 'exporting'}
+                disabled={busy}
+                style={styles.backupButton}
+              />
+              <Button
+                label="Importar backup"
+                variant="danger"
+                onPress={() => void handleImport()}
+                loading={backupPhase === 'importing'}
+                disabled={busy}
+                style={styles.backupButton}
+              />
+            </View>
+
+            {busy ? (
+              <View style={styles.busyRow}>
+                <ActivityIndicator color={colors.primary} size="small" />
+                <Text style={styles.busyText}>
+                  {backupPhase === 'exporting'
+                    ? 'Gerando arquivo…'
+                    : 'Processando backup…'}
+                </Text>
+              </View>
+            ) : null}
           </SurfaceCard>
         </ScrollView>
       </ScreenContainer>
@@ -68,8 +261,12 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
     marginBottom: spacing.xs,
   },
+  sectionSpacing: {
+    marginTop: spacing.md,
+  },
   optionCard: {
     padding: spacing.md,
+    gap: spacing.sm,
   },
   switchRow: {
     flexDirection: 'row',
@@ -90,5 +287,27 @@ const styles = StyleSheet.create({
     color: colors.textSubtle,
     fontSize: font.sm,
     lineHeight: 18,
+  },
+  backupHint: {
+    color: colors.textSubtle,
+    fontSize: font.sm,
+    lineHeight: 20,
+  },
+  backupActions: {
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  backupButton: {
+    alignSelf: 'stretch',
+  },
+  busyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  busyText: {
+    color: colors.textMuted,
+    fontSize: font.sm,
   },
 });
