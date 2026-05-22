@@ -3,13 +3,11 @@ import {
   FlatList,
   Keyboard,
   LayoutAnimation,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Switch,
   Text,
-  UIManager,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -73,10 +71,6 @@ import { formatBillCompetenceLabel } from '@/utils/recurrence-helpers';
 import { formatCurrency, formatFullDate } from '@/utils/format';
 import { centsToReais, centsToReaisOrNull, reaisToCents } from '@/utils/currency';
 import { parseDay } from '@/utils/parse';
-
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
 
 function animateListLayout() {
   LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -1039,18 +1033,17 @@ function UpcomingListToggle({
           : 'Mostrar menos pagamentos'
       }
     >
-      <Animated.View
-        entering={FadeIn.duration(UPCOMING_ENTER_DURATION_MS)}
-        style={[styles.upcomingToggle, animatedStyle]}
-      >
-        <Text style={styles.upcomingToggleText}>
-          {showAll ? 'Mostrar todos' : 'Mostrar menos'}
-        </Text>
-        <MaterialIcons
-          name={showAll ? 'expand-more' : 'expand-less'}
-          size={20}
-          color={colors.primary}
-        />
+      <Animated.View entering={FadeIn.duration(UPCOMING_ENTER_DURATION_MS)}>
+        <Animated.View style={[styles.upcomingToggle, animatedStyle]}>
+          <Text style={styles.upcomingToggleText}>
+            {showAll ? 'Mostrar todos' : 'Mostrar menos'}
+          </Text>
+          <MaterialIcons
+            name={showAll ? 'expand-more' : 'expand-less'}
+            size={20}
+            color={colors.primary}
+          />
+        </Animated.View>
       </Animated.View>
     </Pressable>
   );

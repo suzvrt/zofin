@@ -2,11 +2,9 @@ import React, { useCallback, useMemo, useState } from 'react';
 import {
   FlatList,
   LayoutAnimation,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
-  UIManager,
   View,
   type StyleProp,
   type ViewStyle,
@@ -47,10 +45,6 @@ import { getTabCache, setTabCache } from '@/services/tab-data-cache';
 import { loadHomeTabCache, type HomeTabCache } from '@/services/tab-prefetch';
 import { useTransactionDelete } from '@/hooks/useTransactionDelete';
 import { haptic } from '@/utils/haptics';
-
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
 
 function animateListLayout() {
   LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -486,12 +480,11 @@ function ActivityLoadMoreButton({
       accessibilityRole="button"
       accessibilityLabel={`Mostrar mais, ${batchSize} transações`}
     >
-      <Animated.View
-        entering={FadeIn.duration(ACTIVITY_ENTER_DURATION_MS)}
-        style={[styles.activityToggle, animatedStyle]}
-      >
-        <Text style={styles.activityToggleText}>Mostrar mais</Text>
-        <MaterialIcons name="expand-more" size={20} color={colors.primary} />
+      <Animated.View entering={FadeIn.duration(ACTIVITY_ENTER_DURATION_MS)}>
+        <Animated.View style={[styles.activityToggle, animatedStyle]}>
+          <Text style={styles.activityToggleText}>Mostrar mais</Text>
+          <MaterialIcons name="expand-more" size={20} color={colors.primary} />
+        </Animated.View>
       </Animated.View>
     </Pressable>
   );

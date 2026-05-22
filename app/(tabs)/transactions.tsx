@@ -1,5 +1,13 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  FlatList,
+  LayoutAnimation,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -17,6 +25,7 @@ import {
   skeletonListKeys,
 } from '@/components/Skeleton';
 import { useTabScreenFocus } from '@/hooks/useTabScreenFocus';
+import { usePressAnimation } from '@/hooks/usePressAnimation';
 import { getTabCache, setTabCache } from '@/services/tab-data-cache';
 import {
   loadTransactionsTabCache,
@@ -42,9 +51,16 @@ import { useTransactionDelete } from '@/hooks/useTransactionDelete';
 import { economicTransactionToCategorizeTarget } from '@/utils/categorization';
 import { haptic } from '@/utils/haptics';
 import {
-  buildTransactionListWithDateSections,
-  type TransactionListItem,
+  buildTransactionListRows,
+  type TransactionListRow,
 } from '@/utils/transaction-list-sections';
+
+const LIST_ENTER_STAGGER_MS = 40;
+const LIST_ENTER_DURATION_MS = 220;
+
+function animateListLayout() {
+  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+}
 
 type TransactionsNavCardProps = {
   icon: React.ComponentProps<typeof MaterialIcons>['name'];
@@ -79,16 +95,42 @@ function TransactionsNavCard({ icon, title, onPress }: TransactionsNavCardProps)
   );
 }
 
+function ListEnterFade({
+  animateEnter,
+  enterIndex,
+  children,
+}: {
+  animateEnter?: boolean;
+  enterIndex?: number;
+  children: React.ReactNode;
+}) {
+  if (!animateEnter) return <>{children}</>;
+
+  const delay = (enterIndex ?? 0) * LIST_ENTER_STAGGER_MS;
+  return (
+    <Animated.View entering={FadeIn.duration(LIST_ENTER_DURATION_MS).delay(delay)}>
+      {children}
+    </Animated.View>
+  );
+}
+
 function LoadMoreButton({ batchSize, onPress }: { batchSize: number; onPress: () => void }) {
+  const { animatedStyle, onPressIn, onPressOut } = usePressAnimation();
+
   return (
     <Pressable
       onPress={onPress}
-      style={styles.loadMore}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
       accessibilityRole="button"
       accessibilityLabel={`Mostrar mais, ${batchSize} transações`}
     >
-      <Text style={styles.loadMoreText}>Mostrar mais</Text>
-      <MaterialIcons name="expand-more" size={20} color={colors.primary} />
+      <Animated.View entering={FadeIn.duration(LIST_ENTER_DURATION_MS)}>
+        <Animated.View style={[styles.loadMore, animatedStyle]}>
+          <Text style={styles.loadMoreText}>Mostrar mais</Text>
+          <MaterialIcons name="expand-more" size={20} color={colors.primary} />
+        </Animated.View>
+      </Animated.View>
     </Pressable>
   );
 }
@@ -105,6 +147,7 @@ export default function TransactionsScreen() {
     initial?.transactionsTotal ?? 0
   );
   const [listLimit, setListLimit] = useState(TRANSACTIONS_PAGE_INITIAL);
+  const [loadMoreBaseline, setLoadMoreBaseline] = useState(0);
   const [hasUpcoming, setHasUpcoming] = useState(initial?.hasUpcoming ?? false);
   const [sheetVisible, setSheetVisible] = useState(false);
   const [categorizeTarget, setCategorizeTarget] = useState<CategorizeTarget | null>(null);
@@ -112,6 +155,7 @@ export default function TransactionsScreen() {
   const canLoadMore = transactions.length < transactionsTotal;
 
   const refresh = useCallback(() => {
+    setLoadMoreBaseline(0);
     setTransactions(getRealizedEconomicTransactions({ limit: listLimit }));
     setTransactionsTotal(getEconomicTransactionCount());
     setHasUpcoming(hasUpcomingLedgerEntries());
@@ -125,10 +169,14 @@ export default function TransactionsScreen() {
 
   const handleLoadMore = useCallback(() => {
     const nextLimit = listLimit + TRANSACTIONS_PAGE_MORE;
+    if (nextLimit <= listLimit || transactions.length >= transactionsTotal) return;
+
     haptic.light();
+    animateListLayout();
+    setLoadMoreBaseline(transactions.length);
     setListLimit(nextLimit);
     setTransactions(getRealizedEconomicTransactions({ limit: nextLimit }));
-  }, [listLimit]);
+  }, [listLimit, transactions.length, transactionsTotal]);
 
   const loadMoreBatch = useMemo(
     () => Math.min(TRANSACTIONS_PAGE_MORE, transactionsTotal - transactions.length),
@@ -138,8 +186,12 @@ export default function TransactionsScreen() {
   const skeletonKeys = skeletonListKeys(5);
 
   const transactionListItems = useMemo(
-    () => buildTransactionListWithDateSections(transactions),
-    [transactions]
+    () =>
+      buildTransactionListRows(transactions, {
+        loadMoreBaseline,
+        loadMoreBatch: canLoadMore ? loadMoreBatch : undefined,
+      }),
+    [transactions, loadMoreBaseline, canLoadMore, loadMoreBatch]
   );
 
   const listHeader = useMemo(() => {
@@ -181,24 +233,30 @@ export default function TransactionsScreen() {
         style={[tabLayout.listStyle, listStyle]}
         data={isSkeleton ? skeletonKeys : transactionListItems}
         keyExtractor={(item) =>
-          isSkeleton ? (item as string) : (item as TransactionListItem).id
+          isSkeleton ? (item as string) : (item as TransactionListRow).id
         }
         contentContainerStyle={tabLayout.contentContainerStyle}
         {...tabLayout.flatListProps}
         ListHeaderComponent={listHeader}
         renderItem={({ item }) => {
           if (isSkeleton) return <TabListSkeletonRow variant="list" />;
-          const row = item as TransactionListItem;
+          const row = item as TransactionListRow;
+
+          if (row.kind === 'load-more') {
+            return <LoadMoreButton batchSize={row.batchSize} onPress={handleLoadMore} />;
+          }
 
           if (row.kind === 'date') {
             return (
-              <TransactionDateSeparator label={row.label} lineColor={dividerColor} />
+              <ListEnterFade animateEnter={row.animateEnter} enterIndex={row.enterIndex}>
+                <TransactionDateSeparator label={row.label} lineColor={dividerColor} />
+              </ListEnterFade>
             );
           }
 
           const tx = row.item;
           const target = economicTransactionToCategorizeTarget(tx);
-          return (
+          const content = (
             <View style={styles.transactionRow}>
               <FinancialActivityRow
                 variant="economic"
@@ -213,6 +271,12 @@ export default function TransactionsScreen() {
               />
             </View>
           );
+
+          return (
+            <ListEnterFade animateEnter={row.animateEnter} enterIndex={row.enterIndex}>
+              {content}
+            </ListEnterFade>
+          );
         }}
         ListEmptyComponent={
           isSkeleton ? null : transactions.length === 0 ? (
@@ -223,11 +287,6 @@ export default function TransactionsScreen() {
             />
           ) : null
         }
-        ListFooterComponent={
-          !isSkeleton && canLoadMore ? (
-            <LoadMoreButton batchSize={loadMoreBatch} onPress={handleLoadMore} />
-          ) : null
-        }
       />
 
       <FAB onPress={() => setSheetVisible(true)} />
@@ -236,6 +295,7 @@ export default function TransactionsScreen() {
         visible={sheetVisible}
         onClose={() => setSheetVisible(false)}
         onCreated={() => {
+          setLoadMoreBaseline(0);
           setListLimit(TRANSACTIONS_PAGE_INITIAL);
           const next = loadTransactionsTabCache(TRANSACTIONS_PAGE_INITIAL);
           setTabCache('transactions', next);
