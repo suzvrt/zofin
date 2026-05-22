@@ -54,7 +54,14 @@
           "color": "#8B93FF"
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-secure-store",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "O Finance App usa Face ID para impedir acesso aos seus dados financeiros."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

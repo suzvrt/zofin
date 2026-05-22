@@ -16,6 +16,8 @@ seedDefaultCategories();
 import { AppNavigationTheme } from '@/constants/navigationTheme';
 import { nativeStackPushOptions, nativeStackTabsOptions } from '@/constants/native-stack';
 import { colors } from '@/constants/theme';
+import { AppLockGate } from '@/components/app-lock/AppLockGate';
+import { AppLockProvider } from '@/providers/AppLockProvider';
 import { ConfirmDialogProvider } from '@/providers/ConfirmDialogProvider';
 import { InterfaceSettingsProvider } from '@/providers/InterfaceSettingsProvider';
 import { isLocalNotificationsAvailable } from '@/notification-services/notification-capability';
@@ -44,14 +46,17 @@ export default function RootLayout() {
     >
       <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.background }}>
         <ThemeProvider value={AppNavigationTheme}>
-          <ConfirmDialogProvider>
-            <InterfaceSettingsProvider>
-              <Stack screenOptions={nativeStackPushOptions}>
-                <Stack.Screen name="(tabs)" options={nativeStackTabsOptions} />
-              </Stack>
-              <StatusBar style="light" />
-            </InterfaceSettingsProvider>
-          </ConfirmDialogProvider>
+          <AppLockProvider>
+            <ConfirmDialogProvider>
+              <InterfaceSettingsProvider>
+                <Stack screenOptions={nativeStackPushOptions}>
+                  <Stack.Screen name="(tabs)" options={nativeStackTabsOptions} />
+                </Stack>
+                <StatusBar style="light" />
+              </InterfaceSettingsProvider>
+            </ConfirmDialogProvider>
+            <AppLockGate />
+          </AppLockProvider>
         </ThemeProvider>
       </GestureHandlerRootView>
     </SafeAreaProvider>

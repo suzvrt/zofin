@@ -18,6 +18,9 @@ import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { ScreenContainer } from '@/components/navigation/ScreenContainer';
 import { StackHeaderButton } from '@/components/navigation/StackHeaderButton';
 import { colors, font, spacing } from '@/constants/theme';
+import { AppLockDisableModal } from '@/components/app-lock/AppLockDisableModal';
+import { AppLockSetupModal } from '@/components/app-lock/AppLockSetupModal';
+import { useAppLock } from '@/hooks/useAppLock';
 import { useGlassUi } from '@/providers/InterfaceSettingsProvider';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
 import {
@@ -37,9 +40,19 @@ type BackupPhase = 'idle' | 'exporting' | 'importing';
 export default function SettingsScreen() {
   const router = useRouter();
   const { glassEnabled, setGlassEnabled, reloadFromDatabase } = useGlassUi();
+  const {
+    lockEnabled,
+    isPlatformSupported,
+    enableLock,
+    disableLock,
+    runSuspended,
+    reconcileAfterBackup,
+  } = useAppLock();
   const { confirm, alert } = useConfirmDialog();
   const { scrollStyle, ScreenBackdrop } = useGlassScreen();
   const [backupPhase, setBackupPhase] = useState<BackupPhase>('idle');
+  const [setupVisible, setSetupVisible] = useState(false);
+  const [disableVisible, setDisableVisible] = useState(false);
 
   const busy = backupPhase !== 'idle';
 
@@ -48,14 +61,19 @@ export default function SettingsScreen() {
       clearTabCache();
       void syncPayables();
       reloadFromDatabase();
-      alert({
-        title: 'Restauração concluída',
-        message,
-        variant: 'success',
-        onDismiss: () => router.replace('/(tabs)'),
+      void reconcileAfterBackup().then((lockReset) => {
+        const extra = lockReset
+          ? ' O bloqueio por biometria foi desativado — configure-o de novo neste aparelho.'
+          : '';
+        alert({
+          title: 'Restauração concluída',
+          message: message + extra,
+          variant: 'success',
+          onDismiss: () => router.replace('/(tabs)'),
+        });
       });
     },
-    [alert, reloadFromDatabase, router]
+    [alert, reconcileAfterBackup, reloadFromDatabase, router]
   );
 
   const handleExport = useCallback(async () => {
@@ -79,11 +97,13 @@ export default function SettingsScreen() {
       file.create();
       file.write(json);
 
-      await Sharing.shareAsync(file.uri, {
-        mimeType: 'application/json',
-        dialogTitle: 'Exportar backup',
-        UTI: 'public.json',
-      });
+      await runSuspended(() =>
+        Sharing.shareAsync(file.uri, {
+          mimeType: 'application/json',
+          dialogTitle: 'Exportar backup',
+          UTI: 'public.json',
+        })
+      );
     } catch (e) {
       const message =
         e instanceof Error ? e.message : 'Não foi possível exportar o backup.';
@@ -91,17 +111,19 @@ export default function SettingsScreen() {
     } finally {
       setBackupPhase('idle');
     }
-  }, [alert, busy]);
+  }, [alert, busy, runSuspended]);
 
   const handleImport = useCallback(async () => {
     if (busy) return;
 
     setBackupPhase('importing');
     try {
-      const result = await DocumentPicker.getDocumentAsync({
-        type: ['application/json', 'text/json', 'text/plain', '*/*'],
-        copyToCacheDirectory: true,
-      });
+      const result = await runSuspended(() =>
+        DocumentPicker.getDocumentAsync({
+          type: ['application/json', 'text/json', 'text/plain', '*/*'],
+          copyToCacheDirectory: true,
+        })
+      );
 
       if (result.canceled) return;
 
@@ -163,7 +185,49 @@ export default function SettingsScreen() {
     } finally {
       setBackupPhase('idle');
     }
-  }, [alert, busy, confirm, finishBackupSuccess]);
+  }, [alert, busy, confirm, finishBackupSuccess, runSuspended]);
+
+  const handleLockSwitch = useCallback(
+    (next: boolean) => {
+      if (busy) return;
+      if (next) {
+        setSetupVisible(true);
+        return;
+      }
+      setDisableVisible(true);
+    },
+    [busy]
+  );
+
+  const handleEnableLock = useCallback(
+    async (pin: string) => {
+      const result = await enableLock(pin);
+      if (result.ok) {
+        alert({
+          title: 'Bloqueio ativado',
+          message: 'O app será protegido ao sair ou minimizar.',
+          variant: 'success',
+        });
+      }
+      return result;
+    },
+    [alert, enableLock]
+  );
+
+  const handleDisableLock = useCallback(
+    async (pin: string) => {
+      const ok = await disableLock(pin);
+      if (ok) {
+        alert({
+          title: 'Bloqueio desativado',
+          message: 'O app abrirá sem pedir biometria ou PIN.',
+          variant: 'info',
+        });
+      }
+      return ok;
+    },
+    [alert, disableLock]
+  );
 
   return (
     <>
@@ -200,6 +264,35 @@ export default function SettingsScreen() {
               />
             </View>
           </SurfaceCard>
+
+          {isPlatformSupported ? (
+            <>
+              <Text style={[styles.sectionLabel, styles.sectionSpacing]}>
+                Segurança
+              </Text>
+              <SurfaceCard style={styles.optionCard}>
+                <View style={styles.switchRow}>
+                  <View style={styles.switchCopy}>
+                    <Text style={styles.optionTitle}>Bloquear app</Text>
+                    <Text style={styles.optionHint}>
+                      Exige biometria ou PIN ao abrir ou voltar ao app. O arquivo de
+                      backup exportado não é protegido.
+                    </Text>
+                  </View>
+                  <Switch
+                    value={lockEnabled}
+                    onValueChange={handleLockSwitch}
+                    trackColor={{
+                      false: colors.border,
+                      true: colors.primaryMuted,
+                    }}
+                    thumbColor={lockEnabled ? colors.primary : colors.textSubtle}
+                    disabled={busy}
+                  />
+                </View>
+              </SurfaceCard>
+            </>
+          ) : null}
 
           <Text style={[styles.sectionLabel, styles.sectionSpacing]}>
             Backup e restauração
@@ -243,6 +336,17 @@ export default function SettingsScreen() {
           </SurfaceCard>
         </ScrollView>
       </ScreenContainer>
+
+      <AppLockSetupModal
+        visible={setupVisible}
+        onClose={() => setSetupVisible(false)}
+        onComplete={handleEnableLock}
+      />
+      <AppLockDisableModal
+        visible={disableVisible}
+        onClose={() => setDisableVisible(false)}
+        onConfirm={handleDisableLock}
+      />
     </>
   );
 }
