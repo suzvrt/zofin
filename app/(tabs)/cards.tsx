@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { AppBottomSheet } from '@/components/AppBottomSheet';
 import { Button } from '@/components/Button';
@@ -18,11 +18,23 @@ import { CurrencyInput } from '@/components/CurrencyInput';
 import { FormField } from '@/components/form/FormField';
 import { FormInput } from '@/components/form/FormInput';
 import { formStyles } from '@/components/form/form-styles';
-import { Card } from '@/components/Card';
+import { useGlassScreen } from '@/hooks/useGlassScreen';
+import { useGlassUi } from '@/providers/InterfaceSettingsProvider';
+import { glassVariants } from '@/constants/glass';
 import { EmptyState } from '@/components/EmptyState';
+import {
+  TabListSkeletonHeader,
+  TabListSkeletonRow,
+  skeletonListKeys,
+} from '@/components/Skeleton';
+import { useTabScreenFocus } from '@/hooks/useTabScreenFocus';
+import { getTabCache, setTabCache } from '@/services/tab-data-cache';
+import { loadCardsTabCache, type CardsTabCache } from '@/services/tab-prefetch';
 import { FAB } from '@/components/FAB';
 import { CARD_COLORS } from '@/constants/cardColors';
+import { tabScreenTitleBlock } from '@/constants/tab-screen-layout';
 import { colors, font, radius, spacing } from '@/constants/theme';
+import { useTabScreenLayout } from '@/hooks/useTabScreenLayout';
 import { useFormValidation } from '@/hooks/useFormValidation';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
 import { PressableCard } from '@/components/PressableCard';
@@ -40,10 +52,13 @@ import { centsToReais, reaisToCents } from '@/utils/currency';
 import { parseDay } from '@/utils/parse';
 
 export default function CardsScreen() {
+  const { listStyle, ScreenBackdrop } = useGlassScreen();
+  const tabLayout = useTabScreenLayout();
   const router = useRouter();
   const { confirm, alert } = useConfirmDialog();
-  const [cards, setCards] = useState<CreditCard[]>([]);
-  const [accounts, setAccounts] = useState<Account[]>([]);
+  const initial = getTabCache<CardsTabCache>('cards');
+  const [cards, setCards] = useState<CreditCard[]>(initial?.cards ?? []);
+  const [accounts, setAccounts] = useState<Account[]>(initial?.accounts ?? []);
   const [sheetVisible, setSheetVisible] = useState(false);
   const [editing, setEditing] = useState<CreditCard | null>(null);
   const [loading, setLoading] = useState(false);
@@ -58,14 +73,18 @@ export default function CardsScreen() {
   const [active, setActive] = useState(true);
   const { markAttempted, resetAttempted, fieldError } = useFormValidation();
 
-  const load = useCallback(() => {
-    setCards(getCreditCards());
-    const accs = getAccounts();
+  const refresh = useCallback(() => {
+    const next = loadCardsTabCache();
+    setTabCache('cards', next);
+    setCards(next.cards);
+    const accs = next.accounts;
     setAccounts(accs);
     if (accs.length > 0 && accountId === null) setAccountId(accs[0].id);
   }, [accountId]);
 
-  useFocusEffect(load);
+  const { showPlaceholder } = useTabScreenFocus('cards', refresh);
+  const isSkeleton = showPlaceholder && cards.length === 0;
+  const listData = isSkeleton ? skeletonListKeys(3) : cards;
 
   function resetForm() {
     setName('');
@@ -162,7 +181,7 @@ export default function CardsScreen() {
       }
       Keyboard.dismiss();
       setSheetVisible(false);
-      load();
+      refresh();
     } catch (e) {
       alert({
         title: 'Erro',
@@ -186,7 +205,7 @@ export default function CardsScreen() {
           deleteCreditCard(editing.id);
           Keyboard.dismiss();
           setSheetVisible(false);
-          load();
+          refresh();
         } catch (e) {
           alert({
             title: 'Erro',
@@ -199,34 +218,47 @@ export default function CardsScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={tabLayout.safeEdges}>
+      {ScreenBackdrop ? <ScreenBackdrop /> : null}
       <FlatList
-        data={cards}
-        keyExtractor={(item) => String(item.id)}
-        contentContainerStyle={styles.content}
+        style={[tabLayout.listStyle, listStyle]}
+        data={listData}
+        keyExtractor={(item) => (isSkeleton ? item : String((item as CreditCard).id))}
+        contentContainerStyle={tabLayout.contentContainerStyle}
+        {...tabLayout.flatListProps}
         ListHeaderComponent={
-          <Text style={styles.screenTitle}>Cartões</Text>
+          isSkeleton ? (
+            <TabListSkeletonHeader variant="cards" />
+          ) : (
+            <Text style={styles.screenTitle}>Cartões</Text>
+          )
         }
-        renderItem={({ item }) => (
-          <CreditCardRow
-            card={item}
-            onPress={() => {
-              haptic.select();
-              router.push({
-                pathname: '/card/[id]',
-                params: { id: String(item.id) },
-              });
-            }}
-            onLongPress={() => openEdit(item)}
-          />
-        )}
+        renderItem={({ item }) =>
+          isSkeleton ? (
+            <TabListSkeletonRow variant="card" />
+          ) : (
+            <CreditCardRow
+              card={item as CreditCard}
+              onPress={() => {
+                haptic.select();
+                router.push({
+                  pathname: '/card/[id]',
+                  params: { id: String((item as CreditCard).id) },
+                });
+              }}
+              onLongPress={() => openEdit(item as CreditCard)}
+            />
+          )
+        }
         ItemSeparatorComponent={() => <View style={{ height: spacing.md }} />}
         ListEmptyComponent={
-          <EmptyState
-            icon="credit-card"
-            message="Nenhum cartão cadastrado"
-            subtitle='Toque em "+" para adicionar um cartão de crédito.'
-          />
+          isSkeleton ? null : (
+            <EmptyState
+              icon="credit-card"
+              message="Nenhum cartão cadastrado"
+              subtitle='Toque em "+" para adicionar um cartão de crédito.'
+            />
+          )
         }
       />
 
@@ -377,6 +409,7 @@ function CreditCardRow({
   onPress: () => void;
   onLongPress: () => void;
 }) {
+  const { glassEnabled } = useGlassUi();
   const accent = card.color ?? colors.primary;
   const used = card.usedLimit ?? 0;
   const available = card.creditLimit - used;
@@ -384,7 +417,14 @@ function CreditCardRow({
 
   return (
     <PressableCard onPress={onPress} onLongPress={onLongPress}>
-        <View style={[styles.cardVisual, { borderColor: `${accent}44` }]}>
+        <View
+          style={[
+            styles.cardVisual,
+            glassEnabled
+              ? styles.cardVisualGlass
+              : { borderColor: `${accent}44` },
+          ]}
+        >
           <View style={[styles.cardAccent, { backgroundColor: accent }]} />
           <View style={styles.cardBody}>
             <View style={styles.cardTop}>
@@ -426,12 +466,11 @@ function CreditCardRow({
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.md, paddingBottom: 100 },
   screenTitle: {
+    ...tabScreenTitleBlock,
     color: colors.text,
     fontSize: font.xxl,
     fontWeight: '700',
-    marginTop: spacing.md,
     marginBottom: spacing.lg,
   },
   cardVisual: {
@@ -439,6 +478,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderWidth: 1,
     overflow: 'hidden',
+  },
+  cardVisualGlass: {
+    backgroundColor: glassVariants.base.androidBackground,
+    borderColor: glassVariants.base.border,
   },
   cardAccent: { height: 4 },
   cardBody: { padding: spacing.lg, gap: spacing.sm },

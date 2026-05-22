@@ -8,7 +8,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import Animated from 'react-native-reanimated';
 
@@ -19,10 +18,24 @@ import { CurrencyInput } from '@/components/CurrencyInput';
 import { FormField } from '@/components/form/FormField';
 import { FormInput } from '@/components/form/FormInput';
 import { formStyles } from '@/components/form/form-styles';
-import { Card } from '@/components/Card';
+import { SurfaceCard } from '@/components/SurfaceCard';
+import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { EmptyState } from '@/components/EmptyState';
+import {
+  TabListSkeletonHeader,
+  TabListSkeletonRow,
+  skeletonListKeys,
+} from '@/components/Skeleton';
+import { useTabScreenFocus } from '@/hooks/useTabScreenFocus';
+import { getTabCache, setTabCache } from '@/services/tab-data-cache';
+import {
+  loadInvestmentsTabCache,
+  type InvestmentsTabCache,
+} from '@/services/tab-prefetch';
 import { FAB } from '@/components/FAB';
+import { tabScreenTitleBlock } from '@/constants/tab-screen-layout';
 import { colors, font, radius, spacing } from '@/constants/theme';
+import { useTabScreenLayout } from '@/hooks/useTabScreenLayout';
 import { useFormValidation } from '@/hooks/useFormValidation';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
 import { usePressAnimation } from '@/hooks/usePressAnimation';
@@ -34,13 +47,10 @@ import {
 } from '@/services/investment-settings';
 import { RedeemInvestmentSheet } from '@/components/investments/RedeemInvestmentSheet';
 import { getAccounts } from '@/services/accounts';
-import { processDueMaturities } from '@/services/investment-services';
 import {
   createFii,
   createFixedIncome,
   deleteInvestment,
-  getDashboard,
-  getInvestments,
   updateFii,
   updateFixedIncome,
 } from '@/services/investments';
@@ -66,15 +76,20 @@ type FixedIncomeSubtypeKey = FixedIncomeSubtype;
 type InvestKind = 'fixed_income' | 'fii';
 
 export default function InvestmentsScreen() {
+  const { listStyle, ScreenBackdrop } = useGlassScreen();
+  const tabLayout = useTabScreenLayout();
   const { confirm, alert } = useConfirmDialog();
-  const [items, setItems] = useState<Investment[]>([]);
-  const [dashboard, setDashboard] = useState<InvestmentDashboard | null>(null);
+  const initial = getTabCache<InvestmentsTabCache>('investments');
+  const [items, setItems] = useState<Investment[]>(initial?.items ?? []);
+  const [dashboard, setDashboard] = useState<InvestmentDashboard | null>(
+    initial?.dashboard ?? null
+  );
   const [sheetMode, setSheetMode] = useState<SheetMode>(null);
   const [editing, setEditing] = useState<Investment | null>(null);
   const [kind, setKind] = useState<InvestKind>('fixed_income');
   const [loading, setLoading] = useState(false);
 
-  const [cdiInput, setCdiInput] = useState('');
+  const [cdiInput, setCdiInput] = useState(initial?.cdiInput ?? '');
   const [name, setName] = useState('');
   const [subtype, setSubtype] = useState<FixedIncomeSubtype>('cdb');
   const [initialValueCents, setInitialValueCents] = useState(0);
@@ -100,14 +115,17 @@ export default function InvestmentsScreen() {
 
   const accounts = useMemo(() => getAccounts(), [sheetMode]);
 
-  const load = useCallback(() => {
-    processDueMaturities();
-    setItems(getInvestments());
-    setDashboard(getDashboard());
-    setCdiInput(String(getCdiAnnualRatePercent().toFixed(2)));
+  const refresh = useCallback(() => {
+    const next = loadInvestmentsTabCache();
+    setTabCache('investments', next);
+    setItems(next.items);
+    setDashboard(next.dashboard);
+    setCdiInput(next.cdiInput);
   }, []);
 
-  useFocusEffect(load);
+  const { showPlaceholder } = useTabScreenFocus('investments', refresh);
+  const isSkeleton = showPlaceholder && items.length === 0 && dashboard == null;
+  const listData = isSkeleton ? skeletonListKeys(4) : items;
 
   function resetForm() {
     setName('');
@@ -262,7 +280,7 @@ export default function InvestmentsScreen() {
     const parsed = parseFloat(cdiInput.replace(',', '.'));
     setCdiAnnualRate(parsed);
     setSheetMode(null);
-    load();
+    refresh();
   }
 
   function handleSave() {
@@ -314,7 +332,7 @@ export default function InvestmentsScreen() {
       }
       Keyboard.dismiss();
       setSheetMode(null);
-      load();
+      refresh();
     } catch (e) {
       alert({
         title: 'Erro',
@@ -337,7 +355,7 @@ export default function InvestmentsScreen() {
         deleteInvestment(editing.id);
         Keyboard.dismiss();
         setSheetMode(null);
-        load();
+        refresh();
       },
     });
   }
@@ -345,36 +363,49 @@ export default function InvestmentsScreen() {
   const sheetVisible = sheetMode !== null;
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={tabLayout.safeEdges}>
+      {ScreenBackdrop ? <ScreenBackdrop /> : null}
       <FlatList
-        data={items}
-        keyExtractor={(item) => String(item.id)}
-        contentContainerStyle={styles.content}
+        style={[tabLayout.listStyle, listStyle]}
+        data={listData}
+        keyExtractor={(item) => (isSkeleton ? item : String((item as Investment).id))}
+        contentContainerStyle={tabLayout.contentContainerStyle}
+        {...tabLayout.flatListProps}
         ListHeaderComponent={
-          <>
-            <View style={styles.titleRow}>
-              <Text style={styles.screenTitle}>Investimentos</Text>
-              <Pressable onPress={openCdiSettings} hitSlop={8} style={styles.cdiBtn}>
-                <MaterialIcons name="tune" size={20} color={colors.textMuted} />
-                <Text style={styles.cdiBtnLabel}>CDI {getCdiAnnualRatePercent().toFixed(2)}%</Text>
-              </Pressable>
-            </View>
+          isSkeleton ? (
+            <TabListSkeletonHeader variant="investments" />
+          ) : (
+            <>
+              <View style={styles.titleRow}>
+                <Text style={styles.screenTitle}>Investimentos</Text>
+                <Pressable onPress={openCdiSettings} hitSlop={8} style={styles.cdiBtn}>
+                  <MaterialIcons name="tune" size={20} color={colors.textMuted} />
+                  <Text style={styles.cdiBtnLabel}>CDI {getCdiAnnualRatePercent().toFixed(2)}%</Text>
+                </Pressable>
+              </View>
 
-            {dashboard && <DashboardSummary data={dashboard} />}
+              {dashboard && <DashboardSummary data={dashboard} />}
 
-            <Text style={styles.sectionTitle}>Posições</Text>
-          </>
+              <Text style={styles.sectionTitle}>Posições</Text>
+            </>
+          )
         }
-        renderItem={({ item }) => (
-          <InvestmentRow item={item} onPress={() => openEdit(item)} />
-        )}
+        renderItem={({ item }) =>
+          isSkeleton ? (
+            <TabListSkeletonRow variant="list" />
+          ) : (
+            <InvestmentRow item={item as Investment} onPress={() => openEdit(item as Investment)} />
+          )
+        }
         ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
         ListEmptyComponent={
-          <EmptyState
-            icon="trending-up"
-            message="Nenhum investimento"
-            subtitle='Patrimônio investido fica separado do saldo em contas. Toque em "+" para começar.'
-          />
+          isSkeleton ? null : (
+            <EmptyState
+              icon="trending-up"
+              message="Nenhum investimento"
+              subtitle='Patrimônio investido fica separado do saldo em contas. Toque em "+" para começar.'
+            />
+          )
         }
       />
 
@@ -384,7 +415,7 @@ export default function InvestmentsScreen() {
         investment={redeemTarget}
         visible={redeemTarget != null}
         onClose={() => setRedeemTarget(null)}
-        onSuccess={load}
+        onSuccess={refresh}
       />
 
       <AppBottomSheet visible={sheetVisible} onClose={handleClose}>
@@ -735,7 +766,7 @@ function DashboardSummary({ data }: { data: InvestmentDashboard }) {
   const fiiPct = (data.fiiTotal / total) * 100;
 
   return (
-    <Card style={styles.dashboard}>
+    <SurfaceCard variant="elevated" style={styles.dashboard}>
       <Text style={styles.dashboardLabel}>Patrimônio investido</Text>
       <Text style={styles.dashboardValue}>{formatCurrency(data.totalInvested)}</Text>
       <Text
@@ -792,7 +823,7 @@ function DashboardSummary({ data }: { data: InvestmentDashboard }) {
       <Text style={styles.dashboardNote}>
         Separado do saldo disponível em contas · estimativas locais
       </Text>
-    </Card>
+    </SurfaceCard>
   );
 }
 
@@ -825,7 +856,7 @@ function InvestmentRow({
       onPressOut={onPressOut}
     >
       <Animated.View style={animatedStyle}>
-        <Card style={styles.invRow}>
+        <SurfaceCard style={styles.invRow}>
           <View style={styles.invIcon}>
             <MaterialIcons
               name={item.type === 'fii' ? 'apartment' : 'savings'}
@@ -875,7 +906,7 @@ function InvestmentRow({
               {ret.toFixed(1)}%
             </Text>
           </View>
-        </Card>
+        </SurfaceCard>
       </Animated.View>
     </Pressable>
   );
@@ -883,7 +914,6 @@ function InvestmentRow({
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.md, paddingBottom: 100 },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -891,7 +921,12 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     marginBottom: spacing.md,
   },
-  screenTitle: { color: colors.text, fontSize: font.xxl, fontWeight: '700' },
+  screenTitle: {
+    color: colors.text,
+    fontSize: font.xxl,
+    fontWeight: '700',
+    flex: 1,
+  },
   cdiBtn: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -8,7 +8,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 
 import Animated from 'react-native-reanimated';
@@ -18,10 +17,24 @@ import { CurrencyInput } from '@/components/CurrencyInput';
 import { FormField } from '@/components/form/FormField';
 import { FormInput } from '@/components/form/FormInput';
 import { formStyles } from '@/components/form/form-styles';
-import { Card } from '@/components/Card';
+import { SurfaceCard } from '@/components/SurfaceCard';
+import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { EmptyState } from '@/components/EmptyState';
+import {
+  TabListSkeletonHeader,
+  TabListSkeletonRow,
+  skeletonListKeys,
+} from '@/components/Skeleton';
+import { useTabScreenFocus } from '@/hooks/useTabScreenFocus';
+import { getTabCache, setTabCache } from '@/services/tab-data-cache';
+import {
+  loadAccountsTabCache,
+  type AccountsTabCache,
+} from '@/services/tab-prefetch';
 import { FAB } from '@/components/FAB';
+import { tabScreenTitleBlock } from '@/constants/tab-screen-layout';
 import { colors, font, radius, spacing } from '@/constants/theme';
+import { useTabScreenLayout } from '@/hooks/useTabScreenLayout';
 import { useFormValidation } from '@/hooks/useFormValidation';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
 import { usePressAnimation } from '@/hooks/usePressAnimation';
@@ -40,11 +53,27 @@ import { yieldRateLabel } from '@/utils/account-yield-calculations';
 import { centsToReais, reaisToCents } from '@/utils/currency';
 import { formatCurrency } from '@/utils/format';
 
+function applyAccountsCache(
+  data: AccountsTabCache,
+  setters: {
+    setAccounts: (v: Account[]) => void;
+    setTotalBalance: (v: number) => void;
+    setMonthlyYield: (v: number) => void;
+  }
+) {
+  setters.setAccounts(data.accounts);
+  setters.setTotalBalance(data.totalBalance);
+  setters.setMonthlyYield(data.monthlyYield);
+}
+
 export default function AccountsScreen() {
+  const { listStyle, ScreenBackdrop } = useGlassScreen();
+  const tabLayout = useTabScreenLayout({ listGap: true });
   const { confirm, alert } = useConfirmDialog();
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [totalBalance, setTotalBalance] = useState(0);
-  const [monthlyYield, setMonthlyYield] = useState(0);
+  const initial = getTabCache<AccountsTabCache>('accounts');
+  const [accounts, setAccounts] = useState<Account[]>(initial?.accounts ?? []);
+  const [totalBalance, setTotalBalance] = useState(initial?.totalBalance ?? 0);
+  const [monthlyYield, setMonthlyYield] = useState(initial?.monthlyYield ?? 0);
   const [sheetVisible, setSheetVisible] = useState(false);
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
   const [name, setName] = useState('');
@@ -56,13 +85,15 @@ export default function AccountsScreen() {
   const [loading, setLoading] = useState(false);
   const { markAttempted, resetAttempted, fieldError } = useFormValidation();
 
-  const load = useCallback(() => {
-    setAccounts(getAccounts());
-    setTotalBalance(getTotalBalance());
-    setMonthlyYield(getTotalEstimatedMonthlyYield());
+  const refresh = useCallback(() => {
+    const next = loadAccountsTabCache();
+    setTabCache('accounts', next);
+    applyAccountsCache(next, { setAccounts, setTotalBalance, setMonthlyYield });
   }, []);
 
-  useFocusEffect(load);
+  const { showPlaceholder } = useTabScreenFocus('accounts', refresh);
+  const isSkeleton = showPlaceholder && accounts.length === 0;
+  const listData = isSkeleton ? skeletonListKeys(4) : accounts;
 
   function resetForm() {
     setName('');
@@ -184,7 +215,7 @@ export default function AccountsScreen() {
     setLoading(false);
     Keyboard.dismiss();
     setSheetVisible(false);
-    load();
+    refresh();
   }
 
   function handleDelete() {
@@ -201,7 +232,7 @@ export default function AccountsScreen() {
           deleteAccount(account.id);
           Keyboard.dismiss();
           setSheetVisible(false);
-          load();
+          refresh();
         } catch (e) {
           alert({
             title: 'Erro',
@@ -214,48 +245,65 @@ export default function AccountsScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={tabLayout.safeEdges}>
+      {ScreenBackdrop ? <ScreenBackdrop /> : null}
       <FlatList
-        data={accounts}
-        keyExtractor={(item) => String(item.id)}
-        contentContainerStyle={styles.content}
+        style={[tabLayout.listStyle, listStyle]}
+        data={listData}
+        keyExtractor={(item) => (isSkeleton ? item : String((item as Account).id))}
+        contentContainerStyle={tabLayout.contentContainerStyle}
+        {...tabLayout.flatListProps}
         ListHeaderComponent={
-          <>
-            <Text style={styles.screenTitle}>Contas</Text>
-            <Card style={styles.summaryCard}>
-              <Text style={styles.summaryLabel}>Saldo disponível</Text>
-              <Text
-                style={[
-                  styles.summaryValue,
-                  { color: totalBalance >= 0 ? colors.income : colors.expense },
-                ]}
-              >
-                {formatCurrency(totalBalance)}
-              </Text>
-              {monthlyYield > 0 && (
-                <View style={styles.yieldSummary}>
-                  <MaterialIcons name="trending-up" size={14} color={colors.textMuted} />
-                  <Text style={styles.yieldSummaryText}>
-                    Rendimento estimado mensal: {formatCurrency(monthlyYield)}
-                  </Text>
-                </View>
-              )}
-              <Text style={styles.summaryHint}>
-                Projeção local · não altera saldo real · CDI {cdiPercent.toFixed(2)}% a.a.
-              </Text>
-            </Card>
-          </>
+          isSkeleton ? (
+            <TabListSkeletonHeader variant="accounts" />
+          ) : (
+            <>
+              <Text style={styles.screenTitle}>Contas</Text>
+              <SurfaceCard variant="elevated" style={styles.summaryCard}>
+                <Text style={styles.summaryLabel}>Saldo disponível</Text>
+                <Text
+                  style={[
+                    styles.summaryValue,
+                    { color: totalBalance >= 0 ? colors.income : colors.expense },
+                  ]}
+                >
+                  {formatCurrency(totalBalance)}
+                </Text>
+                {monthlyYield > 0 && (
+                  <View style={styles.yieldSummary}>
+                    <MaterialIcons name="trending-up" size={14} color={colors.textMuted} />
+                    <Text style={styles.yieldSummaryText}>
+                      Rendimento estimado mensal: {formatCurrency(monthlyYield)}
+                    </Text>
+                  </View>
+                )}
+                <Text style={styles.summaryHint}>
+                  Projeção local · não altera saldo real · CDI {cdiPercent.toFixed(2)}% a.a.
+                </Text>
+              </SurfaceCard>
+            </>
+          )
         }
-        renderItem={({ item }) => (
-          <AccountRow item={item} cdiPercent={cdiPercent} onPress={() => openEdit(item)} />
-        )}
+        renderItem={({ item }) =>
+          isSkeleton ? (
+            <TabListSkeletonRow variant="list" />
+          ) : (
+            <AccountRow
+              item={item as Account}
+              cdiPercent={cdiPercent}
+              onPress={() => openEdit(item as Account)}
+            />
+          )
+        }
         ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
         ListEmptyComponent={
-          <EmptyState
-            icon="account-balance-wallet"
-            message="Nenhuma conta ainda"
-            subtitle='Toque em "+" para adicionar uma conta.'
-          />
+          isSkeleton ? null : (
+            <EmptyState
+              icon="account-balance-wallet"
+              message="Nenhuma conta ainda"
+              subtitle='Toque em "+" para adicionar uma conta.'
+            />
+          )
         }
       />
 
@@ -447,7 +495,7 @@ function AccountRow({
       onPressOut={onPressOut}
     >
       <Animated.View style={animatedStyle}>
-        <Card style={styles.accountRow}>
+        <SurfaceCard style={styles.accountRow}>
           <View
             style={[
               styles.accountIcon,
@@ -493,7 +541,7 @@ function AccountRow({
             </Text>
             <MaterialIcons name="chevron-right" size={18} color={colors.textSubtle} />
           </View>
-        </Card>
+        </SurfaceCard>
       </Animated.View>
     </Pressable>
   );
@@ -501,13 +549,11 @@ function AccountRow({
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.md, paddingBottom: 100, gap: spacing.sm },
   screenTitle: {
+    ...tabScreenTitleBlock,
     color: colors.text,
     fontSize: font.xxl,
     fontWeight: '700',
-    marginTop: spacing.md,
-    marginBottom: spacing.md,
   },
   summaryCard: { padding: spacing.lg, gap: spacing.xs, marginBottom: spacing.md },
   summaryLabel: { color: colors.textMuted, fontSize: font.sm },

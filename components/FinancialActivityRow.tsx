@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 
-import { Card } from '@/components/Card';
+import { SurfaceCard } from '@/components/SurfaceCard';
 import { PressableCard } from '@/components/PressableCard';
 import {
   TRANSACTION_TYPE_LABELS,
@@ -169,12 +169,12 @@ export function FinancialActivityRow(props: RowProps) {
           props.onLongPress ? 'Mantenha pressionado para excluir' : undefined
         }
       >
-        <Card style={styles.txRow}>{content}</Card>
+        <SurfaceCard style={styles.txRow}>{content}</SurfaceCard>
       </PressableCard>
     );
   }
 
-  return <Card style={styles.txRow}>{content}</Card>;
+  return <SurfaceCard style={styles.txRow}>{content}</SurfaceCard>;
 }
 
 const styles = StyleSheet.create({

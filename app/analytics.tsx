@@ -14,7 +14,8 @@ import { ScreenContainer } from '@/components/navigation/ScreenContainer';
 import { CategoryPieChart } from '@/components/analytics/CategoryPieChart';
 import { PeriodFilter } from '@/components/analytics/PeriodFilter';
 import { TopCategoriesList } from '@/components/analytics/TopCategoriesList';
-import { Card } from '@/components/Card';
+import { SurfaceCard } from '@/components/SurfaceCard';
+import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { EmptyState } from '@/components/EmptyState';
 import { GoalProgressBar } from '@/components/GoalProgressBar';
 import { colors, font, spacing } from '@/constants/theme';
@@ -25,6 +26,7 @@ import { formatCurrency } from '@/utils/format';
 
 export default function AnalyticsScreen() {
   const router = useRouter();
+  const { scrollStyle, ScreenBackdrop } = useGlassScreen();
   const [preset, setPreset] = useState<PeriodPresetId>('current_month');
   const [dashboard, setDashboard] = useState(() =>
     getSpendingDashboard('current_month')
@@ -56,10 +58,12 @@ export default function AnalyticsScreen() {
     <>
       <Stack.Screen options={{ title: 'Gastos' }} />
       <ScreenContainer>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
+        {ScreenBackdrop ? <ScreenBackdrop /> : null}
+        <ScrollView
+          style={scrollStyle}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+        >
         <View style={styles.hero}>
           <Text style={styles.heroLabel}>Total no período</Text>
           <Text style={styles.heroValue}>
@@ -70,13 +74,13 @@ export default function AnalyticsScreen() {
 
         <PeriodFilter value={preset} onChange={setPreset} />
 
-        <Card style={styles.section}>
+        <SurfaceCard style={styles.section}>
           <Text style={styles.sectionLabel}>Por categoria</Text>
           <CategoryPieChart
             categories={dashboard.chartCategories}
             total={dashboard.totalSpent}
           />
-        </Card>
+        </SurfaceCard>
 
         {hasSpending && dashboard.topCategories.length > 0 && (
           <View style={styles.block}>
@@ -104,11 +108,11 @@ export default function AnalyticsScreen() {
                 <Text style={styles.goalsNote}>mês atual</Text>
               )}
             </View>
-            <Card style={styles.goalsCard}>
+            <SurfaceCard style={styles.goalsCard}>
               {dashboard.goals.map((p) => (
                 <GoalProgressBar key={p.goal.id} progress={p} />
               ))}
-            </Card>
+            </SurfaceCard>
             <Pressable
               style={styles.manageGoals}
               onPress={() => router.push('/budget')}

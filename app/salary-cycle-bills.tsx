@@ -4,7 +4,8 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Stack } from 'expo-router';
 
 import { ScreenContainer } from '@/components/navigation/ScreenContainer';
-import { Card } from '@/components/Card';
+import { SurfaceCard } from '@/components/SurfaceCard';
+import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { EmptyState } from '@/components/EmptyState';
 import { CycleBillRow } from '@/components/salary-cycle/CycleBillRow';
 import { colors, font, spacing } from '@/constants/theme';
@@ -21,6 +22,7 @@ function pendingSummaryLabel(count: number): string {
 
 export default function SalaryCycleBillsScreen() {
   const router = useRouter();
+  const { listStyle, ScreenBackdrop } = useGlassScreen();
   const [dashboard, setDashboard] = useState<SalaryCycleDashboard>(() =>
     getSalaryCycleDashboard()
   );
@@ -69,8 +71,10 @@ export default function SalaryCycleBillsScreen() {
     <>
       <Stack.Screen options={{ title: 'Contas do ciclo' }} />
       <ScreenContainer>
-      <FlatList
-        data={sections}
+        {ScreenBackdrop ? <ScreenBackdrop /> : null}
+        <FlatList
+          style={listStyle}
+          data={sections}
         keyExtractor={(item) => item.key}
         contentContainerStyle={styles.content}
         ListHeaderComponent={
@@ -81,7 +85,7 @@ export default function SalaryCycleBillsScreen() {
                   Vencimento antes de {nextPayLabel}
                 </Text>
               )}
-              <Card style={styles.summaryCard}>
+              <SurfaceCard variant="elevated" style={styles.summaryCard}>
                 <Text style={styles.summaryValue}>
                   {pendingSummaryLabel(dashboard.pendingObligationsCount)}
                   <Text style={styles.summaryDot}> • </Text>
@@ -91,7 +95,7 @@ export default function SalaryCycleBillsScreen() {
                   {dashboard.obligationsUntilNextPay.length} conta
                   {dashboard.obligationsUntilNextPay.length !== 1 ? 's' : ''} no período
                 </Text>
-              </Card>
+              </SurfaceCard>
             </>
           ) : (
             <EmptyState
@@ -107,12 +111,12 @@ export default function SalaryCycleBillsScreen() {
           }
           if (!item.bill) return null;
           return (
-            <Card style={styles.rowCard}>
+            <SurfaceCard style={styles.rowCard}>
               <CycleBillRow
                 item={item.bill}
                 onPress={() => router.push('/(tabs)/bills')}
               />
-            </Card>
+            </SurfaceCard>
           );
         }}
         ItemSeparatorComponent={() => <View style={styles.separator} />}

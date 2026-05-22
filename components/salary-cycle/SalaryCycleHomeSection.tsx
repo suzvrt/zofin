@@ -1,9 +1,11 @@
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 
-import { Card } from '@/components/Card';
+import { RollingCurrencyCounter } from '@/components/RollingCurrencyCounter';
+import { SurfaceCard } from '@/components/SurfaceCard';
+import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { colors, font, spacing } from '@/constants/theme';
 import type { SalaryCycleDashboard } from '@/types/salary-cycle';
 import { formatCurrency, formatFullDate } from '@/utils/format';
@@ -54,11 +56,28 @@ const metricStyles = StyleSheet.create({
 
 export function SalaryCycleHomeSection({ dashboard, onConfigure }: Props) {
   const router = useRouter();
+  const { glassEnabled, dividerColor } = useGlassScreen();
+  const appStateRef = useRef(AppState.currentState);
+  const [counterAnimKey, setCounterAnimKey] = useState(1);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      const prevState = appStateRef.current;
+      appStateRef.current = nextState;
+      if (
+        /inactive|background/.test(prevState) &&
+        nextState === 'active'
+      ) {
+        setCounterAnimKey((key) => key + 1);
+      }
+    });
+    return () => subscription.remove();
+  }, []);
 
   if (!dashboard.configured || !dashboard.cycle) {
     return (
       <Pressable onPress={onConfigure}>
-        <Card style={styles.setupCard}>
+        <SurfaceCard style={styles.setupCard}>
           <MaterialIcons name="calendar-today" size={28} color={colors.primary} />
           <View style={styles.setupText}>
             <Text style={styles.setupTitle}>Configure seu ciclo salarial</Text>
@@ -68,7 +87,7 @@ export function SalaryCycleHomeSection({ dashboard, onConfigure }: Props) {
             </Text>
           </View>
           <MaterialIcons name="chevron-right" size={22} color={colors.textSubtle} />
-        </Card>
+        </SurfaceCard>
       </Pressable>
     );
   }
@@ -90,24 +109,29 @@ export function SalaryCycleHomeSection({ dashboard, onConfigure }: Props) {
 
   return (
     <View style={styles.block}>
-      <Card style={styles.heroCard}>
-        <Pressable
-          style={styles.heroHeader}
-          onPress={onConfigure}
-          hitSlop={8}
+      <Pressable onPress={onConfigure}>
+        <SurfaceCard
+          variant="elevated"
+          style={[
+            styles.heroCard,
+            !glassEnabled && styles.heroCardSolid,
+          ]}
         >
-          <View style={styles.heroHeaderText}>
-            <Text style={styles.heroLabel}>Disponível até o próximo salário</Text>
-            <Text style={styles.cycleMeta}>
-              Ciclo {cycleRange} · próximo {formatFullDate(cycle.nextPayDate)}
-            </Text>
+          <View style={styles.heroHeader}>
+            <View style={styles.heroHeaderText}>
+              <Text style={styles.heroLabel}>Disponível até o próximo salário</Text>
+              <Text style={styles.cycleMeta}>
+                Ciclo {cycleRange} · próximo {formatFullDate(cycle.nextPayDate)}
+              </Text>
+            </View>
+            <MaterialIcons name="chevron-right" size={20} color={colors.textSubtle} />
           </View>
-          <MaterialIcons name="settings" size={20} color={colors.textSubtle} />
-        </Pressable>
 
-        <Text style={[styles.heroValue, { color: availableColor }]}>
-          {formatCurrency(available)}
-        </Text>
+        <RollingCurrencyCounter
+          value={available}
+          color={availableColor}
+          animationKey={counterAnimKey}
+        />
 
         <View style={styles.breakdown}>
           <MetricLine
@@ -115,7 +139,7 @@ export function SalaryCycleHomeSection({ dashboard, onConfigure }: Props) {
             value={formatCurrency(dashboard.salaryRemaining)}
             hint={`${formatCurrency(dashboard.lastSalaryAmount)} ${salaryHint.toLowerCase()} − ${formatCurrency(dashboard.cycleExpenses)} gastos`}
           />
-          <View style={styles.divider} />
+          <View style={[styles.divider, { backgroundColor: dividerColor }]} />
           <Pressable
             style={({ pressed }) => [
               styles.accountsPressable,
@@ -135,7 +159,8 @@ export function SalaryCycleHomeSection({ dashboard, onConfigure }: Props) {
             </View>
           </Pressable>
         </View>
-      </Card>
+        </SurfaceCard>
+      </Pressable>
     </View>
   );
 }
@@ -155,12 +180,14 @@ const styles = StyleSheet.create({
   heroCard: {
     padding: spacing.lg,
     gap: spacing.md,
+  },
+  heroCardSolid: {
     borderColor: colors.primaryMuted,
     backgroundColor: colors.surface,
   },
   heroHeader: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
@@ -173,15 +200,9 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   cycleMeta: { color: colors.textSubtle, fontSize: font.sm, lineHeight: 18 },
-  heroValue: {
-    fontSize: font.xxxl,
-    fontWeight: '700',
-    letterSpacing: -1,
-  },
   breakdown: { gap: spacing.md },
   divider: {
     height: 1,
-    backgroundColor: colors.border,
   },
   sectionTag: {
     color: colors.textMuted,

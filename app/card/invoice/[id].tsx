@@ -15,7 +15,8 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { ScreenContainer } from '@/components/navigation/ScreenContainer';
 import { StackHeaderButton } from '@/components/navigation/StackHeaderButton';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { SurfaceCard } from '@/components/SurfaceCard';
+import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { PressableCard } from '@/components/PressableCard';
 import { EmptyState } from '@/components/EmptyState';
 import { colors, font, radius, spacing } from '@/constants/theme';
@@ -42,6 +43,7 @@ export const options = {
 };
 
 export default function InvoiceDetailScreen() {
+  const { listStyle, ScreenBackdrop } = useGlassScreen();
   const { id, cardId } = useLocalSearchParams<{ id: string; cardId?: string }>();
   const router = useRouter();
   const navigation = useNavigation();
@@ -148,13 +150,15 @@ export default function InvoiceDetailScreen() {
   return (
     <>
       <ScreenContainer>
-      <FlatList
-        data={purchases}
+        {ScreenBackdrop ? <ScreenBackdrop /> : null}
+        <FlatList
+          style={listStyle}
+          data={purchases}
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={styles.content}
         ListHeaderComponent={
           <>
-            <Card style={styles.summary}>
+            <SurfaceCard variant="elevated" style={styles.summary}>
               {cardName ? (
                 <Text style={styles.cardName}>{cardName}</Text>
               ) : null}
@@ -166,7 +170,7 @@ export default function InvoiceDetailScreen() {
                 value={formatCurrency(invoice.totalAmount ?? 0)}
                 highlight
               />
-            </Card>
+            </SurfaceCard>
 
             {status !== 'paid' && (invoice.totalAmount ?? 0) > 0 && (
               <Button label="Pagar fatura" onPress={handlePay} style={styles.payBtn} />
@@ -242,7 +246,7 @@ function PurchaseRow({
       accessibilityRole="button"
       accessibilityHint="Mantenha pressionado para excluir"
     >
-      <Card style={styles.purchaseRow}>
+      <SurfaceCard style={styles.purchaseRow}>
         <View style={styles.purchaseInfo}>
           <Text style={styles.purchaseDesc} numberOfLines={1}>
             {item.description}
@@ -252,7 +256,7 @@ function PurchaseRow({
           </Text>
         </View>
         <Text style={styles.purchaseAmount}>{formatCurrency(item.amount)}</Text>
-      </Card>
+      </SurfaceCard>
     </PressableCard>
   );
 }

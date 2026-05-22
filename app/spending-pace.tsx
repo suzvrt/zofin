@@ -13,7 +13,8 @@ import { Stack } from 'expo-router';
 
 import { ScreenContainer } from '@/components/navigation/ScreenContainer';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { SurfaceCard } from '@/components/SurfaceCard';
+import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { CurrencyInput } from '@/components/CurrencyInput';
 import { EmptyState } from '@/components/EmptyState';
 import { FinancialThermometer } from '@/components/FinancialThermometer';
@@ -63,6 +64,7 @@ const flowStyles = StyleSheet.create({
 export default function SpendingPaceScreen() {
   const router = useRouter();
   const { alert } = useConfirmDialog();
+  const { scrollStyle, dividerColor, ScreenBackdrop } = useGlassScreen();
   const [dash, setDash] = useState<SalaryCycleDashboard>(() =>
     getSalaryCycleDashboard()
   );
@@ -127,34 +129,36 @@ export default function SpendingPaceScreen() {
     <>
       <Stack.Screen options={{ title: 'Ritmo de gastos' }} />
       <ScreenContainer>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-      >
+        {ScreenBackdrop ? <ScreenBackdrop /> : null}
+        <ScrollView
+          style={scrollStyle}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
         <Text style={styles.subtitle}>
           Ciclo {cycleRange} · próximo salário {formatFullDate(dash.cycle.nextPayDate)}
         </Text>
 
-        <Card style={styles.section}>
+        <SurfaceCard style={styles.section}>
           <Text style={styles.sectionTag}>Entradas e saídas do ciclo</Text>
           <FlowLine
             label="Salário no ciclo"
             value={formatCurrency(dash.lastSalaryAmount)}
             valueColor={colors.income}
           />
-          <View style={styles.divider} />
+          <View style={[styles.divider, { backgroundColor: dividerColor }]} />
           <FlowLine
             label="Gastos realizados"
             value={`− ${formatCurrency(dash.cycleExpenses)}`}
             valueColor={colors.expense}
           />
-          <View style={styles.divider} />
+          <View style={[styles.divider, { backgroundColor: dividerColor }]} />
           <FlowLine
             label="Contas até o próximo salário"
             value={`− ${formatCurrency(dash.pendingObligationsTotal)}`}
             valueColor={colors.expense}
           />
-          <View style={styles.divider} />
+          <View style={[styles.divider, { backgroundColor: dividerColor }]} />
           <FlowLine
             label="Disponível até o próximo salário"
             value={formatCurrency(dash.availableUntilNextSalary)}
@@ -162,16 +166,16 @@ export default function SpendingPaceScreen() {
               dash.availableUntilNextSalary >= 0 ? colors.income : colors.expense
             }
           />
-        </Card>
+        </SurfaceCard>
 
         {snapshot && (
-          <Card style={styles.section}>
+          <SurfaceCard style={styles.section}>
             <Text style={styles.sectionTag}>Ritmo do ciclo</Text>
             <FinancialThermometer snapshot={snapshot} period="cycle" />
-          </Card>
+          </SurfaceCard>
         )}
 
-        <Card style={styles.section}>
+        <SurfaceCard style={styles.section}>
           <FormField
             label="Economia desejada neste ciclo"
             hint="Padrão: R$ 0. Reduz o orçamento variável disponível para gastos."
@@ -179,7 +183,7 @@ export default function SpendingPaceScreen() {
             <CurrencyInput valueCents={savingsCents} onChangeCents={setSavingsCents} />
           </FormField>
           <Button label="Salvar meta" onPress={handleSaveSavings} />
-        </Card>
+        </SurfaceCard>
 
         <Pressable
           style={styles.linkRow}

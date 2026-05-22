@@ -16,7 +16,8 @@ import {
   CategorizeTransactionSheet,
   type CategorizeTarget,
 } from '@/components/CategorizeTransactionSheet';
-import { Card } from '@/components/Card';
+import { SurfaceCard } from '@/components/SurfaceCard';
+import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { PressableCard } from '@/components/PressableCard';
 import { EmptyState } from '@/components/EmptyState';
 import { ScreenContainer } from '@/components/navigation/ScreenContainer';
@@ -41,6 +42,7 @@ import { creditTransactionToCategorizeTarget } from '@/utils/categorization';
 import { formatCurrency, formatDate, formatFullDate } from '@/utils/format';
 
 export default function CardDetailScreen() {
+  const { listStyle, ScreenBackdrop } = useGlassScreen();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const navigation = useNavigation();
@@ -113,8 +115,10 @@ export default function CardDetailScreen() {
     <>
       <Stack.Screen options={{ title: card.name }} />
       <ScreenContainer>
-      <FlatList
-        data={invoices}
+        {ScreenBackdrop ? <ScreenBackdrop /> : null}
+        <FlatList
+          style={listStyle}
+          data={invoices}
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={styles.content}
         ListHeaderComponent={
@@ -232,7 +236,7 @@ function InvoiceRow({
       onLongPress={onDelete}
       accessibilityHint="Mantenha pressionado para excluir a fatura"
     >
-      <Card style={styles.invoiceRow}>
+      <SurfaceCard style={styles.invoiceRow}>
         <View style={styles.invoiceInfo}>
           <Text style={styles.invoiceTitle}>
             {formatCompetenceLabel(invoice.competence)}
@@ -273,7 +277,7 @@ function InvoiceRow({
             )}
           </View>
         </View>
-      </Card>
+      </SurfaceCard>
     </PressableCard>
   );
 }
@@ -302,7 +306,7 @@ function PurchaseRow({
       accessibilityRole="button"
       accessibilityHint="Mantenha pressionado para excluir"
     >
-      <Card style={styles.purchaseRow}>
+      <SurfaceCard style={styles.purchaseRow}>
         <View style={styles.purchaseInfo}>
           <Text style={styles.purchaseDesc} numberOfLines={1}>
             {item.description}
@@ -315,7 +319,7 @@ function PurchaseRow({
           )}
         </View>
         <Text style={styles.purchaseAmount}>{formatCurrency(item.amount)}</Text>
-      </Card>
+      </SurfaceCard>
     </PressableCard>
   );
 }

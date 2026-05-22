@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 
-import { Card } from '@/components/Card';
+import { SurfaceCard } from '@/components/SurfaceCard';
 import { PROJECTION_TYPE_LABELS } from '@/constants/projection-type';
 import { colors, font, spacing } from '@/constants/theme';
 import type { FutureTransactionOccurrence } from '@/types/forecasting';
@@ -20,7 +20,7 @@ export function ForecastRow({ item, showRunningBalance }: Props) {
   const sourceLabel = item.source === 'payable' ? 'Conta agendada' : 'Projeção manual';
 
   return (
-    <Card style={[styles.row, styles.projected]}>
+    <SurfaceCard style={[styles.row, styles.projected]}>
       <View style={[styles.iconWrap, { backgroundColor: `${amountColor}14` }]}>
         <MaterialIcons name={iconName} size={16} color={amountColor} />
       </View>
@@ -48,7 +48,7 @@ export function ForecastRow({ item, showRunningBalance }: Props) {
           <Text style={styles.running}>{formatCurrency(showRunningBalance)}</Text>
         )}
       </View>
-    </Card>
+    </SurfaceCard>
   );
 }
 

@@ -12,6 +12,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { tabScreenTransitionOptions } from '@/constants/tab-transition';
 import { colors, font, spacing } from '@/constants/theme';
 import { SPRING, TIMING } from '@/constants/animation';
 import { usePressAnimation } from '@/hooks/usePressAnimation';
@@ -136,7 +137,10 @@ export default function TabLayout() {
   return (
     <Tabs
       tabBar={(props) => <AnimatedTabBar {...props} />}
-      screenOptions={{ headerShown: false }}
+      screenOptions={{
+        headerShown: false,
+        ...tabScreenTransitionOptions,
+      }}
     />
   );
 }

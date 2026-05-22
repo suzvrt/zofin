@@ -12,7 +12,8 @@ import { Stack } from 'expo-router';
 
 import { ScreenContainer } from '@/components/navigation/ScreenContainer';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { SurfaceCard } from '@/components/SurfaceCard';
+import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { CurrencyInput } from '@/components/CurrencyInput';
 import { FormField } from '@/components/form/FormField';
 import { FormInput } from '@/components/form/FormInput';
@@ -30,6 +31,7 @@ import { formatCurrency, formatFullDate } from '@/utils/format';
 
 export default function SalaryCycleSettingsScreen() {
   const router = useRouter();
+  const { scrollStyle, ScreenBackdrop } = useGlassScreen();
   const { confirm, alert } = useConfirmDialog();
   const { markAttempted, fieldError } = useFormValidation();
 
@@ -123,17 +125,19 @@ export default function SalaryCycleSettingsScreen() {
     <>
       <Stack.Screen options={{ title: 'Ciclo salarial' }} />
       <ScreenContainer>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-      >
+        {ScreenBackdrop ? <ScreenBackdrop /> : null}
+        <ScrollView
+          style={scrollStyle}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
         <Text style={styles.intro}>
           O app calcula quanto você ainda pode gastar com base no salário recebido no
           ciclo, menos gastos já feitos e contas que vencem antes do próximo pagamento.
           Receitas futuras não entram no cálculo.
         </Text>
 
-        <Card style={styles.formCard}>
+        <SurfaceCard style={styles.formCard}>
           <FormField label="Dia do recebimento" error={fieldError(formErrors.payDay)}>
             <FormInput
               value={payDay}
@@ -159,10 +163,10 @@ export default function SalaryCycleSettingsScreen() {
           >
             <CurrencyInput valueCents={averageCents} onChangeCents={setAverageCents} />
           </FormField>
-        </Card>
+        </SurfaceCard>
 
         {previewRange && (
-          <Card style={styles.previewCard}>
+          <SurfaceCard style={styles.previewCard}>
             <Text style={styles.previewLabel}>Ciclo atual detectado</Text>
             <Text style={styles.previewValue}>{previewRange}</Text>
             {averageCents > 0 && (
@@ -170,7 +174,7 @@ export default function SalaryCycleSettingsScreen() {
                 Referência: {formatCurrency(centsToReais(averageCents))}
               </Text>
             )}
-          </Card>
+          </SurfaceCard>
         )}
 
         <Button label="Salvar" onPress={handleSave} />

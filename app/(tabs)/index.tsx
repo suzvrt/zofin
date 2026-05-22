@@ -13,10 +13,11 @@ import {
 } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 
-import { Card } from '@/components/Card';
+import { SurfaceCard } from '@/components/SurfaceCard';
+import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { EmptyState } from '@/components/EmptyState';
 import { QuickEntryShortcut } from '@/components/QuickEntryShortcut';
 import {
@@ -32,22 +33,18 @@ import { FinancialThermometer } from '@/components/FinancialThermometer';
 import { GoalProgressBar } from '@/components/GoalProgressBar';
 import { SalaryCycleHomeSection } from '@/components/salary-cycle/SalaryCycleHomeSection';
 import { colors, font, radius, spacing } from '@/constants/theme';
-import { getTotalBalance, getTotalEstimatedMonthlyYield } from '@/services/accounts';
-import { getCycleBudgetSnapshot, getSalaryCycleDashboard } from '@/services/salary-cycle';
-import { getDashboard } from '@/services/investments';
+import { getSalaryCycleDashboard } from '@/services/salary-cycle';
 import { syncPayables } from '@/services/payable-sync';
-import {
-  getCurrentMonthSpending,
-  getEconomicTransactionCount,
-  getGoalProgressList,
-  getRecentEconomicActivity,
-} from '@/services/financial';
+import { getRecentEconomicActivity } from '@/services/financial';
 import type { DynamicBudgetSnapshot, GoalProgress, SalaryCycleDashboard } from '@/types';
 import { canCategorizeTransactionType } from '@/constants/financial-transaction';
 import { EconomicTransaction } from '@/types';
 import { economicTransactionToCategorizeTarget } from '@/utils/categorization';
 import { formatCurrency } from '@/utils/format';
 import { usePressAnimation } from '@/hooks/usePressAnimation';
+import { useTabScreenFocus } from '@/hooks/useTabScreenFocus';
+import { getTabCache, setTabCache } from '@/services/tab-data-cache';
+import { loadHomeTabCache, type HomeTabCache } from '@/services/tab-prefetch';
 import { useTransactionDelete } from '@/hooks/useTransactionDelete';
 import { haptic } from '@/utils/haptics';
 
@@ -134,43 +131,51 @@ function BalanceNavCell({
 
 export default function HomeScreen() {
   const router = useRouter();
-  const [balance, setBalance] = useState(0);
-  const [monthlyYield, setMonthlyYield] = useState(0);
-  const [invested, setInvested] = useState(0);
-  const [monthExpenses, setMonthExpenses] = useState(0);
-  const [activity, setActivity] = useState<EconomicTransaction[]>([]);
-  const [goalProgress, setGoalProgress] = useState<GoalProgress[]>([]);
-  const [budgetSnapshot, setBudgetSnapshot] = useState<DynamicBudgetSnapshot | null>(
-    null
+  const { listStyle, dividerColor, ScreenBackdrop } = useGlassScreen();
+  const initial = getTabCache<HomeTabCache>('index');
+  const [balance, setBalance] = useState(initial?.balance ?? 0);
+  const [monthlyYield, setMonthlyYield] = useState(initial?.monthlyYield ?? 0);
+  const [invested, setInvested] = useState(initial?.invested ?? 0);
+  const [monthExpenses, setMonthExpenses] = useState(initial?.monthExpenses ?? 0);
+  const [activity, setActivity] = useState<EconomicTransaction[]>(initial?.activity ?? []);
+  const [goalProgress, setGoalProgress] = useState<GoalProgress[]>(
+    initial?.goalProgress ?? []
   );
-  const [salaryCycle, setSalaryCycle] = useState<SalaryCycleDashboard>(() =>
-    getSalaryCycleDashboard()
+  const [budgetSnapshot, setBudgetSnapshot] = useState<DynamicBudgetSnapshot | null>(
+    initial?.budgetSnapshot ?? null
+  );
+  const [salaryCycle, setSalaryCycle] = useState<SalaryCycleDashboard>(
+    initial?.salaryCycle ?? getSalaryCycleDashboard()
   );
   const [categorizeTarget, setCategorizeTarget] = useState<CategorizeTarget | null>(null);
   const [quickSheetVisible, setQuickSheetVisible] = useState(false);
   const [quickInitialMode, setQuickInitialMode] = useState<QuickEntryMode>('expense');
   const [activityLimit, setActivityLimit] = useState(ACTIVITY_INITIAL_COUNT);
-  const [activityTotal, setActivityTotal] = useState(0);
+  const [activityTotal, setActivityTotal] = useState(initial?.activityTotal ?? 0);
   const [loadMoreBaseline, setLoadMoreBaseline] = useState(0);
 
-  const load = useCallback(() => {
-    void syncPayables().then(() => {
-      setBalance(getTotalBalance());
-      setMonthlyYield(getTotalEstimatedMonthlyYield());
-      setInvested(getDashboard().totalInvested);
-      const spending = getCurrentMonthSpending();
-      setMonthExpenses(spending.totalExpenses);
-      setActivityLimit(ACTIVITY_INITIAL_COUNT);
-      setLoadMoreBaseline(0);
-      setActivityTotal(getEconomicTransactionCount());
-      setActivity(getRecentEconomicActivity(ACTIVITY_INITIAL_COUNT));
-      setGoalProgress(getGoalProgressList());
-      setBudgetSnapshot(getCycleBudgetSnapshot());
-      setSalaryCycle(getSalaryCycleDashboard());
-    });
+  const applyHomeCache = useCallback((data: HomeTabCache) => {
+    setBalance(data.balance);
+    setMonthlyYield(data.monthlyYield);
+    setInvested(data.invested);
+    setMonthExpenses(data.monthExpenses);
+    setActivityLimit(ACTIVITY_INITIAL_COUNT);
+    setLoadMoreBaseline(0);
+    setActivityTotal(data.activityTotal);
+    setActivity(data.activity);
+    setGoalProgress(data.goalProgress);
+    setBudgetSnapshot(data.budgetSnapshot);
+    setSalaryCycle(data.salaryCycle);
   }, []);
 
-  useFocusEffect(load);
+  const refresh = useCallback(async () => {
+    await syncPayables();
+    const next = loadHomeTabCache();
+    setTabCache('index', next);
+    applyHomeCache(next);
+  }, [applyHomeCache]);
+
+  useTabScreenFocus('index', refresh, { prefetchSiblings: true });
 
   const handleLoadMoreActivity = useCallback(() => {
     const cap = Math.min(activityTotal, HOME_ACTIVITY_MAX);
@@ -204,13 +209,16 @@ export default function HomeScreen() {
     return items;
   }, [activity, activityTotal, activityLimit, loadMoreBaseline]);
 
-  const { promptDeleteEconomic } = useTransactionDelete(load);
+  const { promptDeleteEconomic } = useTransactionDelete(refresh);
 
   const openSalarySettings = () => router.push('/salary-cycle-settings');
+  const openSettings = () => router.push('/settings');
 
   return (
     <SafeAreaView style={styles.safe}>
+      {ScreenBackdrop ? <ScreenBackdrop /> : null}
       <FlatList
+        style={listStyle}
         data={activityListData}
         keyExtractor={(item) => {
           if (item.kind === 'activity') return item.item.id;
@@ -220,7 +228,17 @@ export default function HomeScreen() {
         contentContainerStyle={styles.content}
         ListHeaderComponent={
           <>
-            <Text style={styles.greeting}>Visão geral</Text>
+            <View style={styles.homeTopBar}>
+              <Text style={styles.greeting}>Visão geral</Text>
+              <Pressable
+                onPress={openSettings}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Configurações"
+              >
+                <MaterialIcons name="settings" size={22} color={colors.textMuted} />
+              </Pressable>
+            </View>
 
             <SalaryCycleHomeSection
               dashboard={salaryCycle}
@@ -229,7 +247,7 @@ export default function HomeScreen() {
 
             {budgetSnapshot && (
               <Pressable onPress={() => router.push('/spending-pace')}>
-                <Card style={styles.thermometerCard}>
+                <SurfaceCard style={styles.thermometerCard}>
                   <View style={styles.goalsHeader}>
                     <Text style={styles.goalsTitle}>Ritmo de gastos</Text>
                     <MaterialIcons
@@ -243,13 +261,13 @@ export default function HomeScreen() {
                     compact
                     period="cycle"
                   />
-                </Card>
+                </SurfaceCard>
               </Pressable>
             )}
 
             {!budgetSnapshot && (
               <Pressable onPress={openSalarySettings}>
-                <Card style={styles.goalsEmpty}>
+                <SurfaceCard style={styles.goalsEmpty}>
                   <Text style={styles.goalsEmptyText}>
                     Configurar ciclo salarial para ver ritmo de gastos
                   </Text>
@@ -258,7 +276,7 @@ export default function HomeScreen() {
                     size={18}
                     color={colors.textSubtle}
                   />
-                </Card>
+                </SurfaceCard>
               </Pressable>
             )}
 
@@ -269,7 +287,7 @@ export default function HomeScreen() {
               }}
             />
 
-            <Card style={styles.balanceCard}>
+            <SurfaceCard variant="elevated" style={styles.balanceCard}>
               <View style={styles.balanceHero}>
                 <Text style={styles.balanceLabel}>Saldo total consolidado</Text>
                 <Text
@@ -282,7 +300,7 @@ export default function HomeScreen() {
                 </Text>
               </View>
 
-              <View style={styles.balanceDivider} />
+              <View style={[styles.balanceDivider, { backgroundColor: dividerColor }]} />
 
               <View style={styles.metricsRow}>
                 <BalanceNavCell
@@ -291,7 +309,10 @@ export default function HomeScreen() {
                   valueColor={colors.expense}
                   hint="Por categoria e metas"
                   onPress={() => router.push('/analytics')}
-                  style={styles.metricsCellLeft}
+                  style={[
+                    styles.metricsCellLeft,
+                    { borderRightColor: dividerColor },
+                  ]}
                 />
                 <View style={[styles.metricsCell, styles.metricsCellRight]}>
                   <Text style={styles.metricsLabel}>Rendimento est. mensal</Text>
@@ -309,7 +330,7 @@ export default function HomeScreen() {
 
               {invested > 0 && (
                 <>
-                  <View style={styles.balanceDivider} />
+                  <View style={[styles.balanceDivider, { backgroundColor: dividerColor }]} />
                   <BalanceNavCell
                     label="Patrimônio investido"
                     value={formatCurrency(invested)}
@@ -332,11 +353,11 @@ export default function HomeScreen() {
                 fullWidth
                 variant="advanced"
               />
-            </Card>
+            </SurfaceCard>
 
             {goalProgress.length > 0 && (
               <Pressable onPress={() => router.push('/budget')}>
-                <Card style={styles.goalsCard}>
+                <SurfaceCard style={styles.goalsCard}>
                   <View style={styles.goalsHeader}>
                     <Text style={styles.goalsTitle}>Metas do mês</Text>
                     <MaterialIcons
@@ -353,16 +374,16 @@ export default function HomeScreen() {
                       +{goalProgress.length - 3} meta{goalProgress.length - 3 > 1 ? 's' : ''}
                     </Text>
                   )}
-                </Card>
+                </SurfaceCard>
               </Pressable>
             )}
 
             {goalProgress.length === 0 && budgetSnapshot && (
               <Pressable onPress={() => router.push('/budget')}>
-                <Card style={styles.goalsEmpty}>
+                <SurfaceCard style={styles.goalsEmpty}>
                   <Text style={styles.goalsEmptyText}>Definir metas por categoria</Text>
                   <MaterialIcons name="chevron-right" size={18} color={colors.textSubtle} />
-                </Card>
+                </SurfaceCard>
               </Pressable>
             )}
 
@@ -433,14 +454,14 @@ export default function HomeScreen() {
         visible={categorizeTarget != null}
         target={categorizeTarget}
         onClose={() => setCategorizeTarget(null)}
-        onSaved={load}
+        onSaved={refresh}
       />
 
       <QuickTransactionSheet
         visible={quickSheetVisible}
         initialMode={quickInitialMode}
         onClose={() => setQuickSheetVisible(false)}
-        onCreated={load}
+        onCreated={refresh}
       />
     </SafeAreaView>
   );
@@ -503,14 +524,19 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xl,
     gap: spacing.sm,
   },
+  homeTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+  },
   greeting: {
     color: colors.textMuted,
     fontSize: font.sm,
     fontWeight: '500',
     letterSpacing: 1,
     textTransform: 'uppercase',
-    marginBottom: spacing.sm,
-    marginTop: spacing.md,
   },
   balanceCard: {
     padding: spacing.lg,

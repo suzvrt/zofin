@@ -13,7 +13,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import Swipeable from 'react-native-gesture-handler/Swipeable';
@@ -25,19 +24,28 @@ import { DateField } from '@/components/form/DateField';
 import { CurrencyInput } from '@/components/CurrencyInput';
 import { FormField } from '@/components/form/FormField';
 import { FormInput } from '@/components/form/FormInput';
-import { Card } from '@/components/Card';
+import { SurfaceCard } from '@/components/SurfaceCard';
+import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { EmptyState } from '@/components/EmptyState';
+import {
+  TabListSkeletonHeader,
+  TabListSkeletonRow,
+  skeletonListKeys,
+} from '@/components/Skeleton';
+import { useTabScreenFocus } from '@/hooks/useTabScreenFocus';
+import { getTabCache, setTabCache } from '@/services/tab-data-cache';
+import { loadBillsTabCache, type BillsTabCache } from '@/services/tab-prefetch';
 import { FAB } from '@/components/FAB';
 import { PayableRow } from '@/components/PayableRow';
+import { tabScreenTitleBlock } from '@/constants/tab-screen-layout';
 import { colors, font, radius, spacing } from '@/constants/theme';
+import { useTabScreenLayout } from '@/hooks/useTabScreenLayout';
 import { useFormValidation } from '@/hooks/useFormValidation';
 import { usePressAnimation } from '@/hooks/usePressAnimation';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
 import { useDeletePayableInstance } from '@/hooks/useDeletePayableInstance';
 import { useUndoPayablePayment } from '@/hooks/useUndoPayablePayment';
 import { haptic } from '@/utils/haptics';
-import { getAccounts } from '@/services/accounts';
-import { getCreditCards } from '@/services/creditCards';
 import {
   getRecurringBillInstance,
   updateInstanceAmount,
@@ -47,10 +55,9 @@ import {
 import {
   createRecurringBillTemplate,
   deleteRecurringBillTemplate,
-  getRecurringBillTemplates,
   updateRecurringBillTemplate,
 } from '@/services/recurring-bill-templates';
-import { getPayablesDashboard, payPayableItem } from '@/services/payables';
+import { payPayableItem } from '@/services/payables';
 import type { PaymentSettlementType } from '@/constants/payment-settlement';
 import { formatBillPaymentLabel } from '@/constants/payment-settlement';
 import { syncPayables } from '@/services/payable-sync';
@@ -89,17 +96,26 @@ type ListItem =
   | { kind: 'templates-header' }
   | { kind: 'template'; template: RecurringBillTemplate };
 
+const EMPTY_DASHBOARD: PayablesDashboard = {
+  upcoming: [],
+  overdue: [],
+  recentlyPaid: [],
+  pendingCount: 0,
+};
+
 export default function BillsScreen() {
+  const { listStyle, ScreenBackdrop } = useGlassScreen();
+  const tabLayout = useTabScreenLayout();
   const { confirm, alert } = useConfirmDialog();
-  const [dashboard, setDashboard] = useState<PayablesDashboard>({
-    upcoming: [],
-    overdue: [],
-    recentlyPaid: [],
-    pendingCount: 0,
-  });
-  const [templates, setTemplates] = useState<RecurringBillTemplate[]>([]);
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [creditCards, setCreditCards] = useState<CreditCard[]>([]);
+  const initial = getTabCache<BillsTabCache>('bills');
+  const [dashboard, setDashboard] = useState<PayablesDashboard>(
+    initial?.dashboard ?? EMPTY_DASHBOARD
+  );
+  const [templates, setTemplates] = useState<RecurringBillTemplate[]>(
+    initial?.templates ?? []
+  );
+  const [accounts, setAccounts] = useState<Account[]>(initial?.accounts ?? []);
+  const [creditCards, setCreditCards] = useState<CreditCard[]>(initial?.creditCards ?? []);
 
   const [templateSheet, setTemplateSheet] = useState(false);
   const [paySheet, setPaySheet] = useState(false);
@@ -130,25 +146,37 @@ export default function BillsScreen() {
   const templateValidation = useFormValidation();
   const payValidation = useFormValidation();
 
-  const applyDashboard = useCallback(() => {
-    setDashboard(getPayablesDashboard());
-    setTemplates(getRecurringBillTemplates());
+  const applyBillsCache = useCallback((next: BillsTabCache) => {
+    setDashboard(next.dashboard);
+    setTemplates(next.templates);
+    setAccounts(next.accounts);
+    setCreditCards(next.creditCards);
   }, []);
 
-  const load = useCallback(() => {
-    applyDashboard();
-    void syncPayables().then(applyDashboard);
-    const accs = getAccounts();
-    const cards = getCreditCards(true);
-    setAccounts(accs);
-    setCreditCards(cards);
-    if (accs.length > 0 && payAccountId === null) setPayAccountId(accs[0].id);
-    if (cards.length > 0 && payCreditCardId === null) {
-      setPayCreditCardId(cards[0].id);
-    }
-  }, [applyDashboard, payAccountId, payCreditCardId]);
+  const refresh = useCallback(async () => {
+    const syncThenApply = () => {
+      const next = loadBillsTabCache();
+      setTabCache('bills', next);
+      applyBillsCache(next);
+      const accs = next.accounts;
+      const cards = next.creditCards;
+      if (accs.length > 0 && payAccountId === null) setPayAccountId(accs[0].id);
+      if (cards.length > 0 && payCreditCardId === null) {
+        setPayCreditCardId(cards[0].id);
+      }
+    };
+    syncThenApply();
+    await syncPayables();
+    syncThenApply();
+  }, [applyBillsCache, payAccountId, payCreditCardId]);
 
-  useFocusEffect(load);
+  const { showPlaceholder } = useTabScreenFocus('bills', refresh);
+
+  const applyDashboard = useCallback(() => {
+    const next = loadBillsTabCache();
+    setTabCache('bills', next);
+    applyBillsCache(next);
+  }, [applyBillsCache]);
 
   const refreshPayables = useCallback(() => {
     setPaySheet(false);
@@ -167,10 +195,10 @@ export default function BillsScreen() {
     }
   }, [dashboard.upcoming.length]);
 
-  const listData: ListItem[] = [];
+  const billsItems: ListItem[] = [];
   if (dashboard.overdue.length > 0) {
-    listData.push({ kind: 'section', title: 'Vencidas', count: dashboard.overdue.length });
-    dashboard.overdue.forEach((p) => listData.push({ kind: 'payable', payable: p }));
+    billsItems.push({ kind: 'section', title: 'Vencidas', count: dashboard.overdue.length });
+    dashboard.overdue.forEach((p) => billsItems.push({ kind: 'payable', payable: p }));
   }
   if (dashboard.upcoming.length > 0) {
     const upcomingTotal = dashboard.upcoming.length;
@@ -179,7 +207,7 @@ export default function BillsScreen() {
       ? dashboard.upcoming
       : dashboard.upcoming.slice(0, UPCOMING_PREVIEW_COUNT);
 
-    listData.push({
+    billsItems.push({
       kind: 'section',
       title: 'Próximos pagamentos',
       count: upcomingTotal,
@@ -187,7 +215,7 @@ export default function BillsScreen() {
 
     visibleUpcoming.forEach((p, index) => {
       const isBeyondPreview = upcomingShowAll && index >= UPCOMING_PREVIEW_COUNT;
-      listData.push({
+      billsItems.push({
         kind: 'payable',
         payable: p,
         animateEnter: isBeyondPreview,
@@ -196,19 +224,19 @@ export default function BillsScreen() {
     });
 
     if (hasMoreUpcoming) {
-      listData.push({ kind: upcomingShowAll ? 'upcoming-less' : 'upcoming-more' });
+      billsItems.push({ kind: upcomingShowAll ? 'upcoming-less' : 'upcoming-more' });
     }
   }
   if (dashboard.recentlyPaid.length > 0) {
-    listData.push({
+    billsItems.push({
       kind: 'section',
       title: 'Pagas recentemente',
       count: dashboard.recentlyPaid.length,
     });
-    dashboard.recentlyPaid.forEach((p) => listData.push({ kind: 'payable', payable: p }));
+    dashboard.recentlyPaid.forEach((p) => billsItems.push({ kind: 'payable', payable: p }));
   }
-  listData.push({ kind: 'templates-header' });
-  templates.forEach((t) => listData.push({ kind: 'template', template: t }));
+  billsItems.push({ kind: 'templates-header' });
+  templates.forEach((t) => billsItems.push({ kind: 'template', template: t }));
 
   function resetTemplateForm() {
     setName('');
@@ -369,7 +397,7 @@ export default function BillsScreen() {
       haptic.light();
       Keyboard.dismiss();
       setPaySheet(false);
-      load();
+      refresh();
     } catch (e) {
       alert({
         title: 'Erro',
@@ -410,7 +438,7 @@ export default function BillsScreen() {
       }
       Keyboard.dismiss();
       setTemplateSheet(false);
-      load();
+      refresh();
     } catch (e) {
       alert({
         title: 'Erro',
@@ -436,7 +464,7 @@ export default function BillsScreen() {
         Keyboard.dismiss();
         setPaySheet(false);
         setPayingPayable(null);
-        load();
+        refresh();
       } catch (e) {
         alert({
           title: 'Erro',
@@ -472,7 +500,7 @@ export default function BillsScreen() {
       Keyboard.dismiss();
       setPaySheet(false);
       setPayingPayable(null);
-      load();
+      refresh();
     } catch (e) {
       alert({
         title: 'Erro',
@@ -493,7 +521,7 @@ export default function BillsScreen() {
       onConfirm: () => {
         try {
           deleteRecurringBillTemplate(t.id);
-          load();
+          refresh();
         } catch (e) {
           alert({
             title: 'Erro',
@@ -511,38 +539,52 @@ export default function BillsScreen() {
     dashboard.recentlyPaid.length === 0 &&
     templates.length === 0;
 
+  const isSkeleton = showPlaceholder && isEmpty;
+  const flatListData: (ListItem | string)[] = isSkeleton ? skeletonListKeys(5) : billsItems;
+
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={tabLayout.safeEdges}>
+      {ScreenBackdrop ? <ScreenBackdrop /> : null}
       <FlatList
-        data={listData}
+        style={[tabLayout.listStyle, listStyle]}
+        data={flatListData}
+        {...tabLayout.flatListProps}
         keyExtractor={(item) => {
-          if (item.kind === 'section') return `section-${item.title}`;
-          if (item.kind === 'payable') return item.payable.id;
-          if (item.kind === 'upcoming-more') return 'upcoming-more';
-          if (item.kind === 'upcoming-less') return 'upcoming-less';
-          if (item.kind === 'template') return `tpl-${item.template.id}`;
+          if (isSkeleton) return item as string;
+          const row = item as ListItem;
+          if (row.kind === 'section') return `section-${row.title}`;
+          if (row.kind === 'payable') return row.payable.id;
+          if (row.kind === 'upcoming-more') return 'upcoming-more';
+          if (row.kind === 'upcoming-less') return 'upcoming-less';
+          if (row.kind === 'template') return `tpl-${row.template.id}`;
           return 'templates-header';
         }}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={tabLayout.contentContainerStyle}
         ListHeaderComponent={
-          <View style={styles.headerBlock}>
-            <Text style={styles.screenTitle}>Pagamentos</Text>
-            <Text style={styles.screenSubtitle}>
-              Contas recorrentes e faturas de cartão
-            </Text>
-          </View>
+          isSkeleton ? (
+            <TabListSkeletonHeader variant="bills" />
+          ) : (
+            <View style={styles.headerBlock}>
+              <Text style={styles.screenTitle}>Pagamentos</Text>
+              <Text style={styles.screenSubtitle}>
+                Contas recorrentes e faturas de cartão
+              </Text>
+            </View>
+          )
         }
         renderItem={({ item }) => {
-          if (item.kind === 'section') {
+          if (isSkeleton) return <TabListSkeletonRow variant="list" />;
+          const row = item as ListItem;
+          if (row.kind === 'section') {
             return (
               <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>{item.title}</Text>
-                <Text style={styles.sectionCount}>{item.count}</Text>
+                <Text style={styles.sectionTitle}>{row.title}</Text>
+                <Text style={styles.sectionCount}>{row.count}</Text>
               </View>
             );
           }
-          if (item.kind === 'upcoming-more' || item.kind === 'upcoming-less') {
-            const showAll = item.kind === 'upcoming-more';
+          if (row.kind === 'upcoming-more' || row.kind === 'upcoming-less') {
+            const showAll = row.kind === 'upcoming-more';
             const hiddenCount = dashboard.upcoming.length - UPCOMING_PREVIEW_COUNT;
             return (
               <UpcomingListToggle
@@ -556,46 +598,48 @@ export default function BillsScreen() {
               />
             );
           }
-          if (item.kind === 'payable') {
-            const row = (
+          if (row.kind === 'payable') {
+            const payableRow = (
               <PayableSwipeRow
-                payable={item.payable}
-                onPay={() => openPay(item.payable)}
-                onPress={() => openPay(item.payable)}
-                onUndo={() => promptUndoPayment(item.payable)}
-                onDelete={() => promptDeleteInstance(item.payable)}
+                payable={row.payable}
+                onPay={() => openPay(row.payable)}
+                onPress={() => openPay(row.payable)}
+                onUndo={() => promptUndoPayment(row.payable)}
+                onDelete={() => promptDeleteInstance(row.payable)}
               />
             );
-            if (item.animateEnter) {
-              const delay = (item.enterIndex ?? 0) * UPCOMING_ENTER_STAGGER_MS;
+            if (row.animateEnter) {
+              const delay = (row.enterIndex ?? 0) * UPCOMING_ENTER_STAGGER_MS;
               return (
                 <Animated.View
                   entering={FadeIn.duration(UPCOMING_ENTER_DURATION_MS).delay(delay)}
                 >
-                  {row}
+                  {payableRow}
                 </Animated.View>
               );
             }
-            return row;
+            return payableRow;
           }
-          if (item.kind === 'templates-header') {
+          if (row.kind === 'templates-header') {
             return <Text style={styles.templatesTitle}>Templates</Text>;
           }
           return (
             <TemplateRow
-              template={item.template}
-              onPress={() => openEditTemplate(item.template)}
-              onDelete={() => handleDeleteTemplate(item.template)}
+              template={row.template}
+              onPress={() => openEditTemplate(row.template)}
+              onDelete={() => handleDeleteTemplate(row.template)}
             />
           );
         }}
         ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
         ListEmptyComponent={
-          <EmptyState
-            icon="payments"
-            message="Nenhum pagamento pendente"
-            subtitle='Toque em "+" para criar contas recorrentes'
-          />
+          isSkeleton ? null : (
+            <EmptyState
+              icon="payments"
+              message="Nenhum pagamento pendente"
+              subtitle='Toque em "+" para criar contas recorrentes'
+            />
+          )
         }
       />
 
@@ -1077,7 +1121,7 @@ function TemplateRow({
   return (
     <Pressable onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut}>
       <Animated.View style={animatedStyle}>
-        <Card style={styles.templateRow}>
+        <SurfaceCard style={styles.templateRow}>
           <View style={styles.templateInfo}>
             <Text style={[styles.billName, !template.active && styles.inactive]}>
               {template.name}
@@ -1093,7 +1137,7 @@ function TemplateRow({
           <Pressable onPress={onDelete} hitSlop={12}>
             <MaterialIcons name="delete-outline" size={20} color={colors.textSubtle} />
           </Pressable>
-        </Card>
+        </SurfaceCard>
       </Animated.View>
     </Pressable>
   );
@@ -1131,7 +1175,6 @@ function Chip({
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.md, paddingBottom: 100 },
   headerBlock: {
     marginTop: spacing.md,
     marginBottom: spacing.md,

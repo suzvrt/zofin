@@ -14,7 +14,8 @@ import { Stack } from 'expo-router';
 
 import { AppBottomSheet } from '@/components/AppBottomSheet';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { SurfaceCard } from '@/components/SurfaceCard';
+import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { CategoryPicker } from '@/components/CategoryPicker';
 import { CurrencyInput } from '@/components/CurrencyInput';
 import { FormField } from '@/components/form/FormField';
@@ -54,6 +55,7 @@ import { formatCurrency } from '@/utils/format';
 
 export default function BudgetScreen() {
   const { confirm, alert } = useConfirmDialog();
+  const { listStyle, ScreenBackdrop } = useGlassScreen();
   const [goals, setGoals] = useState<SpendingGoal[]>([]);
   const [progress, setProgress] = useState<GoalProgress[]>([]);
   const [snapshot, setSnapshot] = useState<DynamicBudgetSnapshot | null>(null);
@@ -268,13 +270,15 @@ export default function BudgetScreen() {
         }}
       />
       <ScreenContainer>
-      <FlatList
-        data={goals}
-        keyExtractor={(item) => String(item.id)}
-        contentContainerStyle={styles.content}
-        ListHeaderComponent={
-          <>
-            <Card style={styles.planCard}>
+        {ScreenBackdrop ? <ScreenBackdrop /> : null}
+        <FlatList
+          style={listStyle}
+          data={goals}
+          keyExtractor={(item) => String(item.id)}
+          contentContainerStyle={styles.content}
+          ListHeaderComponent={
+            <>
+              <SurfaceCard variant="elevated" style={styles.planCard}>
               <View style={styles.planHeader}>
                 <Text style={styles.sectionLabel}>Ritmo do mês</Text>
                 <Pressable onPress={openPlanSheet} hitSlop={8}>
@@ -298,20 +302,20 @@ export default function BudgetScreen() {
                   <Text style={styles.deactivateText}>Desativar ritmo</Text>
                 </Pressable>
               )}
-            </Card>
+              </SurfaceCard>
 
-            {progress.length > 0 && (
-              <Card style={styles.progressCard}>
+              {progress.length > 0 && (
+                <SurfaceCard style={styles.progressCard}>
                 <Text style={styles.sectionLabel}>Metas por categoria</Text>
                 {progress.map((p) => (
                   <GoalProgressBar key={p.goal.id} progress={p} />
                 ))}
-              </Card>
-            )}
-          </>
-        }
-        renderItem={({ item }) => (
-          <Card style={styles.goalRow}>
+                </SurfaceCard>
+              )}
+            </>
+          }
+          renderItem={({ item }) => (
+            <SurfaceCard style={styles.goalRow}>
             <Pressable style={styles.goalMain} onPress={() => openEdit(item)}>
               <Text style={styles.goalName}>
                 {item.categoryId == null
@@ -323,9 +327,9 @@ export default function BudgetScreen() {
             <Pressable onPress={() => handleDelete(item)} hitSlop={8}>
               <MaterialIcons name="delete-outline" size={22} color={colors.textSubtle} />
             </Pressable>
-          </Card>
-        )}
-        ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
+            </SurfaceCard>
+          )}
+          ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
         ListEmptyComponent={
           goals.length === 0 ? (
             <EmptyState
@@ -343,9 +347,9 @@ export default function BudgetScreen() {
             </Text>
           </View>
         }
-      />
+        />
 
-      <AppBottomSheet visible={planSheetOpen} onClose={() => setPlanSheetOpen(false)}>
+        <AppBottomSheet visible={planSheetOpen} onClose={() => setPlanSheetOpen(false)}>
         <View style={styles.sheet}>
             <Text style={styles.sheetTitle}>Planejamento do mês</Text>
             <Text style={styles.sheetSubtitle}>
@@ -527,7 +531,7 @@ export default function BudgetScreen() {
             />
           </View>
         </View>
-      </AppBottomSheet>
+        </AppBottomSheet>
       </ScreenContainer>
     </>
   );

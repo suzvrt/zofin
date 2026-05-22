@@ -12,7 +12,8 @@ import { Stack } from 'expo-router';
 
 import { ScreenContainer } from '@/components/navigation/ScreenContainer';
 import { PressableCard } from '@/components/PressableCard';
-import { Card } from '@/components/Card';
+import { SurfaceCard } from '@/components/SurfaceCard';
+import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { EmptyState } from '@/components/EmptyState';
 import { FAB } from '@/components/FAB';
 import { ForecastRow } from '@/components/forecasting/ForecastRow';
@@ -66,6 +67,7 @@ const metricStyles = StyleSheet.create({
 
 export default function CashFlowScreen() {
   const { confirm } = useConfirmDialog();
+  const { listStyle, dividerColor, ScreenBackdrop } = useGlassScreen();
   const [dashboard, setDashboard] = useState<CashFlowDashboard>(() =>
     getCashFlowDashboard()
   );
@@ -110,8 +112,10 @@ export default function CashFlowScreen() {
     <>
       <Stack.Screen options={{ title: 'Fluxo projetado' }} />
       <ScreenContainer>
-      <FlatList
-        data={dashboard.timeline}
+        {ScreenBackdrop ? <ScreenBackdrop /> : null}
+        <FlatList
+          style={listStyle}
+          data={dashboard.timeline}
         keyExtractor={(item) => `${item.id}-timeline`}
         contentContainerStyle={styles.content}
         ListHeaderComponent={
@@ -122,7 +126,7 @@ export default function CashFlowScreen() {
               disponível hoje.
             </Text>
 
-            <Card style={styles.section}>
+            <SurfaceCard variant="elevated" style={styles.section}>
               <Text style={styles.sectionTag}>Dados reais</Text>
               <MetricBlock
                 label="Saldo atual"
@@ -132,7 +136,7 @@ export default function CashFlowScreen() {
                 }
                 hint="Apenas movimentações já registradas"
               />
-              <View style={styles.divider} />
+              <View style={[styles.divider, { backgroundColor: dividerColor }]} />
               <MetricBlock
                 label="Disponível após compromissos"
                 value={formatCurrency(dashboard.availableAfterCommitments)}
@@ -143,9 +147,9 @@ export default function CashFlowScreen() {
                 }
                 hint={`Obrigações no horizonte: ${formatCurrency(dashboard.committedObligationsTotal)}`}
               />
-            </Card>
+            </SurfaceCard>
 
-            <Card style={[styles.section, styles.projectedSection]}>
+            <SurfaceCard style={[styles.section, styles.projectedSection]}>
               <Text style={styles.sectionTag}>Projeção conservadora</Text>
               <MetricBlock
                 label="Saldo comprometido (obrigações)"
@@ -153,7 +157,7 @@ export default function CashFlowScreen() {
                 valueColor={colors.expense}
                 muted
               />
-              <View style={styles.divider} />
+              <View style={[styles.divider, { backgroundColor: dividerColor }]} />
               <MetricBlock
                 label="Receitas futuras (total)"
                 value={formatCurrency(dashboard.futureIncomeTotal)}
@@ -161,7 +165,7 @@ export default function CashFlowScreen() {
                 hint={`Confirmadas no cenário pessimista: ${formatCurrency(dashboard.futureIncomeConfirmed)}`}
                 muted
               />
-              <View style={styles.divider} />
+              <View style={[styles.divider, { backgroundColor: dividerColor }]} />
               <MetricBlock
                 label="Saldo projetado pessimista"
                 value={formatCurrency(dashboard.projectedBalancePessimistic)}
@@ -173,15 +177,15 @@ export default function CashFlowScreen() {
                 hint={`Ao fim do horizonte · ${formatFullDate(dashboard.horizonEndDate)}`}
                 muted
               />
-            </Card>
+            </SurfaceCard>
 
             {dashboard.health.criticalBalanceMessage && (
-              <Card style={styles.alertCard}>
+              <SurfaceCard style={styles.alertCard}>
                 <MaterialIcons name="info-outline" size={18} color={colors.textMuted} />
                 <Text style={styles.alertText}>
                   {dashboard.health.criticalBalanceMessage}
                 </Text>
-              </Card>
+              </SurfaceCard>
             )}
 
             {dashboard.health.monthlyRemainingMessage && (
