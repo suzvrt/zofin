@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 
+import { APP_BACKUP_FILE_PREFIX } from '@/constants/branding';
 import db from '@/database';
 import {
   BACKUP_FORMAT_VERSION,
@@ -43,5 +44,5 @@ export function backupFileName(date = new Date()): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
-  return `finance-app-backup-${y}-${m}-${d}.json`;
+  return `${APP_BACKUP_FILE_PREFIX}-${y}-${m}-${d}.json`;
 }
