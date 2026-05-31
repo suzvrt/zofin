@@ -160,17 +160,17 @@ Prioridade revisada com base no que ainda está **⬜** ou **🟡**:
 
 **Fase 1 (feito):** `package.json` name `zofin`, prefixo de backup `zofin-backup-*`, User-Agent HTTP, [`constants/branding.ts`](../../constants/branding.ts). Sem mudança em tabs, `finance.db`, slug/package em `app.json`.
 
-**Fase 2 (pendente — um PR de branding):**
+**Fase 2 (código feito):** `app.json` (`name`/`slug` `zofin`, `scheme` `zofin`, `com.suzvrt.zofin`), copy lock/biometria via [`constants/branding.ts`](../../constants/branding.ts).
 
-| Item | Arquivo / local |
-|------|-----------------|
-| Nome no launcher | `app.json` → `expo.name` (ex.: `Zofin`) |
-| Slug Expo / EAS | `app.json` → `expo.slug` + validar `extra.eas.projectId` |
-| Deep link | `app.json` → `scheme` |
-| Package Android / bundle iOS | `app.json` → `android.package`, `ios.bundleIdentifier` |
-| Copy lock / biometria | `AppLockGate.tsx`, `authenticate.ts`, `faceIDPermission` |
-| Assets | ícone, splash |
-| Pasta do repo no disco | opcional (`finance-app` → `zofin`) |
+**Fase 2 — manual (você):**
+
+| Item | Ação |
+|------|------|
+| Assets | Substituir PNGs em `assets/images/` (mesmos nomes de arquivo) |
+| Expo / EAS | Alinhar slug `zofin` no [expo.dev](https://expo.dev); validar `projectId` |
+| Build nativo | `npx expo prebuild --clean` ou `eas build` após assets |
+| APK antigo | Desinstalar app com `com.suzvrt.financeapp` antes do novo package |
+| Pasta do repo | opcional (`finance-app` → `zofin`) |
 
 **Nunca sem migração:** renomear `finance.db` em [`database/index.ts`](../../database/index.ts).
 

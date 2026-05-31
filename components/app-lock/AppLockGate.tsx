@@ -13,6 +13,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 
 import { AppLockPinPad } from '@/components/app-lock/AppLockPinPad';
 import { Button } from '@/components/Button';
+import { APP_LOCK_TITLE } from '@/constants/branding';
 import { colors, font, spacing } from '@/constants/theme';
 import { PIN_LENGTH } from '@/services/app-lock/constants';
 import { useAppLock } from '@/hooks/useAppLock';
@@ -136,7 +137,7 @@ export function AppLockGate() {
             bounces={false}
           >
             <MaterialIcons name="lock-outline" size={48} color={colors.primary} />
-            <Text style={styles.title}>Finance App bloqueado</Text>
+            <Text style={styles.title}>{APP_LOCK_TITLE}</Text>
             <Text style={styles.subtitle}>
               Use biometria ou PIN para ver seus dados.
             </Text>

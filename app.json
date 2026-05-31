@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "finance-app",
-    "slug": "finance-app",
+    "name": "zofin",
+    "slug": "zofin",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "financeapp",
+    "scheme": "zofin",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0F1115",
     "androidNavigationBar": {
@@ -15,7 +15,8 @@
     },
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.suzvrt.zofin"
     },
     "android": {
       "adaptiveIcon": {
@@ -27,7 +28,7 @@
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "softwareKeyboardLayoutMode": "resize",
-      "package": "com.suzvrt.financeapp"
+      "package": "com.suzvrt.zofin"
     },
     "web": {
       "output": "static",
@@ -59,7 +60,13 @@
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "O Finance App usa Face ID para impedir acesso aos seus dados financeiros."
+          "faceIDPermission": "O zofin usa Face ID para impedir acesso aos seus dados financeiros."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Permite escanear QR Codes de notas fiscais e PIX para lançar despesas."
         }
       ]
     ],

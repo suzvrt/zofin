@@ -1,5 +1,6 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 
+import { APP_UNLOCK_PROMPT } from '@/constants/branding';
 import { isAppLockPlatformSupported } from './capabilities';
 
 export type BiometricAuthResult =
@@ -17,7 +18,7 @@ export async function authenticateBiometricStrict(): Promise<BiometricAuthResult
   }
 
   const result = await LocalAuthentication.authenticateAsync({
-    promptMessage: 'Desbloquear Finance App',
+    promptMessage: APP_UNLOCK_PROMPT,
     promptSubtitle: 'Use biometria para continuar',
     disableDeviceFallback: true,
     biometricsSecurityLevel: 'strong',

@@ -1,11 +1,19 @@
-/** Slug / npm package name (fase 1). Expo slug em app.json permanece até fase 2. */
+/** Slug Expo / npm (alinhar com app.json expo.slug). */
 export const APP_SLUG = 'zofin';
 
-/** Android package atual — alterar em app.json na fase 2 de branding nativo. */
-export const APP_PACKAGE_NAME = 'com.suzvrt.financeapp';
+/** Nome exibido no launcher (app.json expo.name). */
+export const APP_DISPLAY_NAME = 'zofin';
 
-/** Nome exibido no launcher (app.json expo.name) — fase 2. */
-export const APP_DISPLAY_NAME = 'finance-app';
+/** Android package e iOS bundleIdentifier (app.json). */
+export const APP_PACKAGE_NAME = 'com.suzvrt.zofin';
+
+/** Deep link scheme (app.json scheme). */
+export const APP_SCHEME = 'zofin';
+
+export const APP_LOCK_TITLE = 'zofin bloqueado';
+export const APP_UNLOCK_PROMPT = 'Desbloquear zofin';
+export const APP_FACE_ID_PERMISSION =
+  'O zofin usa Face ID para impedir acesso aos seus dados financeiros.';
 
 /** Versão para User-Agent HTTP (alinhar com app version quando relevante). */
 export const APP_HTTP_USER_AGENT = 'Zofin/1.0 (NFC-e enrichment)';
