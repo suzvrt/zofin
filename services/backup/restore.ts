@@ -1,5 +1,6 @@
 import db from '@/database';
 import { invalidateCategoryMapCache } from '@/services/category-services/categories';
+import { rebuildWealthAfterRestore } from '@/services/wealth';
 import {
   AUTOINCREMENT_TABLES,
   BACKUP_DELETE_ORDER,
@@ -70,4 +71,5 @@ export function restoreBackupPayload(payload: AppBackupPayload): void {
     }
   });
   invalidateCategoryMapCache();
+  rebuildWealthAfterRestore();
 }

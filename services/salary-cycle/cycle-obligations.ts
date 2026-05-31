@@ -56,6 +56,22 @@ function dueBeforeNextPay(dueDate: string, nextPayDate: string): boolean {
   return dueDate.slice(0, 10) < nextPayDate.slice(0, 10);
 }
 
+/** Exclui vencimentos após o fim do ciclo (ex.: competência do mês seguinte já gerada). */
+function dueOnOrBeforeCycleEnd(dueDate: string, cycleEnd: string): boolean {
+  return dueDate.slice(0, 10) <= cycleEnd.slice(0, 10);
+}
+
+function isPendingObligationForCycle(
+  payable: PayableItem,
+  period: AnalyticsPeriod,
+  nextCycleDate: string
+): boolean {
+  if (payable.status === 'paid' || payable.amount <= 0) return false;
+  if (!dueBeforeNextPay(payable.dueDate, nextCycleDate)) return false;
+  if (!dueOnOrBeforeCycleEnd(payable.dueDate, period.end)) return false;
+  return true;
+}
+
 /** Contas e faturas que vencem antes do próximo salário e ainda não foram pagas. */
 export function getPendingObligationsBeforeNextPay(
   nextPayDate: string,
@@ -65,12 +81,7 @@ export function getPendingObligationsBeforeNextPay(
   total: number;
 } {
   const items = listAllPayables()
-    .filter(
-      (p) =>
-        p.status !== 'paid' &&
-        dueBeforeNextPay(p.dueDate, nextPayDate) &&
-        p.amount > 0
-    )
+    .filter((p) => isPendingObligationForCycle(p, period, nextPayDate))
     .sort((a, b) => compareDueDates(a.dueDate, b.dueDate));
 
   const total = items.reduce(
@@ -80,15 +91,18 @@ export function getPendingObligationsBeforeNextPay(
   return { items, total };
 }
 
-/** Todas as obrigações relevantes (pagas e pendentes) até o próximo salário. */
-export function getObligationsChecklistBeforeNextPay(nextPayDate: string): PayableItem[] {
+/** Obrigações pendentes com vencimento dentro do ciclo (não inclui datas após o fim do ciclo). */
+export function getObligationsChecklistBeforeNextPay(
+  nextPayDate: string,
+  period?: AnalyticsPeriod
+): PayableItem[] {
   const dash = getPayablesDashboard();
-  const pending = [...dash.overdue, ...dash.upcoming].filter(
-    (p) => dueBeforeNextPay(p.dueDate, nextPayDate) && p.amount > 0
-  );
-  const paid = dash.recentlyPaid.filter(
-    (p) => dueBeforeNextPay(p.dueDate, nextPayDate) && p.amount > 0
-  );
+  const pending = [...dash.overdue, ...dash.upcoming].filter((p) => {
+    if (p.status === 'paid' || p.amount <= 0) return false;
+    if (!dueBeforeNextPay(p.dueDate, nextPayDate)) return false;
+    if (period && !dueOnOrBeforeCycleEnd(p.dueDate, period.end)) return false;
+    return true;
+  });
 
-  return [...pending, ...paid].sort((a, b) => compareDueDates(a.dueDate, b.dueDate));
+  return pending.sort((a, b) => compareDueDates(a.dueDate, b.dueDate));
 }

@@ -1,3 +1,4 @@
+import { getActiveGoalPeriod } from '@/services/analytics-helpers/goal-progress';
 import {
   getCurrentMonthPeriod,
   type AnalyticsPeriod,
@@ -5,6 +6,7 @@ import {
 import type { PeriodPreset, PeriodPresetId } from '@/types/analytics';
 
 export const PERIOD_PRESETS: PeriodPreset[] = [
+  { id: 'active_cycle', label: 'Ciclo ativo' },
   { id: 'last_7_days', label: '7 dias' },
   { id: 'current_month', label: 'Mês atual' },
   { id: 'last_3_months', label: '3 meses' },
@@ -27,6 +29,8 @@ export function resolvePeriodPreset(
   end.setHours(12, 0, 0, 0);
 
   switch (preset) {
+    case 'active_cycle':
+      return getActiveGoalPeriod(reference);
     case 'current_month':
       return getCurrentMonthPeriod(reference);
     case 'last_7_days': {

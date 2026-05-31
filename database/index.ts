@@ -493,6 +493,46 @@ db.execSync(`
 
   CREATE INDEX IF NOT EXISTS idx_bill_instances_template
     ON recurring_bill_instances(templateId, competence);
+
+  CREATE TABLE IF NOT EXISTS daily_snapshots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL UNIQUE,
+    totalAssets REAL NOT NULL,
+    liquidAssets REAL NOT NULL,
+    investmentsValue REAL NOT NULL,
+    createdAt TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_daily_snapshots_date
+    ON daily_snapshots(date);
+
+  CREATE TABLE IF NOT EXISTS financial_pending_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL
+      CHECK(kind IN ('yield_account', 'fixed_income')),
+    accountId INTEGER,
+    investmentId INTEGER,
+    lastUpdateAt TEXT NOT NULL,
+    estimatedYield REAL NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open'
+      CHECK(status IN ('open', 'completed')),
+    createdAt TEXT NOT NULL,
+    completedAt TEXT,
+    completedTransactionId INTEGER,
+    FOREIGN KEY (accountId) REFERENCES accounts(id),
+    FOREIGN KEY (investmentId) REFERENCES investments(id)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_fin_pending_status
+    ON financial_pending_items(status, lastUpdateAt);
+
+  CREATE INDEX IF NOT EXISTS idx_fin_pending_account
+    ON financial_pending_items(accountId)
+    WHERE accountId IS NOT NULL;
+
+  CREATE INDEX IF NOT EXISTS idx_fin_pending_investment
+    ON financial_pending_items(investmentId)
+    WHERE investmentId IS NOT NULL;
 `);
 
 export default db;

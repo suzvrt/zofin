@@ -7,6 +7,7 @@ import {
   estimateMonthlyYield,
   isYieldConfigured,
 } from '@/utils/account-yield-calculations';
+import { notifyWealthDataChanged } from '@/services/wealth/invalidate';
 
 type AccountRow = {
   id: number;
@@ -138,7 +139,9 @@ export function createAccount(input: AccountInput): Account {
     ]
   );
 
-  return getAccount(result.lastInsertRowId)!;
+  const account = getAccount(result.lastInsertRowId)!;
+  notifyWealthDataChanged(createdAt);
+  return account;
 }
 
 export function updateAccount(id: number, input: AccountInput): void {
@@ -158,6 +161,8 @@ export function updateAccount(id: number, input: AccountInput): void {
       id,
     ]
   );
+  const account = getAccount(id);
+  notifyWealthDataChanged(account?.createdAt);
 }
 
 export function deleteAccount(id: number): void {
@@ -166,10 +171,12 @@ export function deleteAccount(id: number): void {
       'Não é possível excluir: existem cartões vinculados a esta conta.'
     );
   }
+  const account = getAccount(id);
   db.withTransactionSync(() => {
     db.runSync('DELETE FROM transactions WHERE accountId = ?', [id]);
     db.runSync('DELETE FROM accounts WHERE id = ?', [id]);
   });
+  notifyWealthDataChanged(account?.createdAt);
 }
 
 export function getTotalBalance(): number {

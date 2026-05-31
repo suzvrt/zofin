@@ -191,6 +191,13 @@ export type {
 } from '@/types/salary-cycle';
 
 export type {
+  FinancialCycleBounds,
+  FinancialCycleDashboard,
+  FinancialCycleSettings,
+  FinancialCycleType,
+} from '@/types/financial-cycle';
+
+export type {
   CashFlowDashboard,
   CashFlowEvent,
   CashFlowSummary,

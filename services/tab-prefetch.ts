@@ -15,8 +15,11 @@ import { getCdiAnnualRatePercent } from '@/services/investment-settings';
 import { processDueMaturities } from '@/services/investment-services';
 import { getPayablesDashboard } from '@/services/payables';
 import { getRecurringBillTemplates } from '@/services/recurring-bill-templates';
-import { getCycleBudgetSnapshot, getSalaryCycleDashboard } from '@/services/salary-cycle';
+import { getCycleForecast } from '@/services/financial-cycle/forecast';
+import { getFinancialCycleDashboard } from '@/services/financial-cycle/dashboard';
+import { getCycleBudgetSnapshot } from '@/services/salary-cycle';
 import { setTabCache, type TabCacheKey } from '@/services/tab-data-cache';
+import { getFinancialPendingSummary } from '@/services/financial-pending';
 import type {
   Account,
   CreditCard,
@@ -24,14 +27,19 @@ import type {
   EconomicTransaction,
   GoalProgress,
   PayablesDashboard,
-  SalaryCycleDashboard,
+  FinancialCycleDashboard,
 } from '@/types';
+import type { CycleForecast } from '@/services/financial-cycle/forecast';
 import type { Investment, InvestmentDashboard } from '@/types/investments';
 import type { RecurringBillTemplate } from '@/types/recurring-bills';
 
-export const TRANSACTIONS_PAGE_INITIAL = 25;
-export const TRANSACTIONS_PAGE_MORE = 25;
-const TRANSACTIONS_UPCOMING_LIMIT = 60;
+import {
+  LIST_PAGE_INITIAL,
+  LIST_PAGE_MORE,
+} from '@/constants/list-pagination';
+
+export const TRANSACTIONS_PAGE_INITIAL = LIST_PAGE_INITIAL;
+export const TRANSACTIONS_PAGE_MORE = LIST_PAGE_MORE;
 const HOME_ACTIVITY_INITIAL = 5;
 const UPCOMING_HORIZON_DAYS = 90;
 
@@ -74,7 +82,10 @@ export type HomeTabCache = {
   activityTotal: number;
   goalProgress: GoalProgress[];
   budgetSnapshot: DynamicBudgetSnapshot | null;
-  salaryCycle: SalaryCycleDashboard;
+  financialCycle: FinancialCycleDashboard;
+  forecast: CycleForecast;
+  pendingCount: number;
+  pendingMaxStaleness: 'fresh' | 'stale_30' | 'stale_60' | null;
 };
 
 export function loadAccountsTabCache(): AccountsTabCache {
@@ -103,7 +114,7 @@ export function loadTransactionsTabCache(
 }
 
 export function loadUpcomingLedgerPreview(
-  limit = TRANSACTIONS_UPCOMING_LIMIT
+  limit = LIST_PAGE_INITIAL
 ): UpcomingLedgerEntry[] {
   return getUpcomingLedgerEntries({
     limit,
@@ -130,23 +141,38 @@ export function loadBillsTabCache(): BillsTabCache {
 }
 
 export function loadHomeTabCache(): HomeTabCache {
-  const spending = getCurrentMonthSpending();
+  const pending = getFinancialPendingSummary();
   return {
     balance: getTotalBalance(),
     monthlyYield: getTotalEstimatedMonthlyYield(),
     invested: getDashboard().totalInvested,
-    monthExpenses: spending.totalExpenses,
-    activity: getRecentEconomicActivity(HOME_ACTIVITY_INITIAL),
-    activityTotal: getEconomicTransactionCount(),
+    monthExpenses: 0,
+    activity: [],
+    activityTotal: 0,
     goalProgress: getGoalProgressList(),
     budgetSnapshot: getCycleBudgetSnapshot(),
-    salaryCycle: getSalaryCycleDashboard(),
+    financialCycle: getFinancialCycleDashboard(),
+    forecast: getCycleForecast(),
+    pendingCount: pending.count,
+    pendingMaxStaleness: pending.maxStaleness,
+  };
+}
+
+export function loadWalletTabCache(): {
+  accounts: AccountsTabCache;
+  cards: CardsTabCache;
+} {
+  return {
+    accounts: loadAccountsTabCache(),
+    cards: loadCardsTabCache(),
   };
 }
 
 const PREFETCH_LOADERS: Record<Exclude<TabCacheKey, 'index'>, () => unknown> = {
-  accounts: loadAccountsTabCache,
+  wallet: loadWalletTabCache,
   bills: loadBillsTabCache,
+  more: () => ({}),
+  accounts: loadAccountsTabCache,
   cards: loadCardsTabCache,
   investments: loadInvestmentsTabCache,
   transactions: loadTransactionsTabCache,

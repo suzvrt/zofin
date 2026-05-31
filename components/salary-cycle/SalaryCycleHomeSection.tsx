@@ -145,7 +145,7 @@ export function SalaryCycleHomeSection({ dashboard, onConfigure }: Props) {
               styles.accountsPressable,
               pressed && styles.accountsPressed,
             ]}
-            onPress={() => router.push('/salary-cycle-bills')}
+            onPress={() => router.push('/(tabs)/bills')}
           >
             <View style={styles.accountsRow}>
               <View style={metricStyles.line}>

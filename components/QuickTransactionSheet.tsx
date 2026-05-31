@@ -47,6 +47,7 @@ import type { Account, Category, CreditCard, TransactionType } from '@/types';
 import type { CategoryIcon } from '@/types/categories';
 import { todayIso } from '@/utils/date-input';
 import { centsToReaisOrNull } from '@/utils/currency';
+import { QrScanEntryLink } from '@/components/qr-scanner/QrScanEntryLink';
 
 export type QuickEntryMode = TransactionType | 'transfer';
 type SheetMode = QuickEntryMode;
@@ -315,6 +316,10 @@ export function QuickTransactionSheet({
     <AppBottomSheet visible={visible} onClose={handleClose}>
       <FormAnimatedLayout style={styles.content}>
         <Text style={styles.title}>Lançamento rápido</Text>
+
+        {sheetMode === 'expense' && (
+          <QrScanEntryLink onBeforeNavigate={handleClose} />
+        )}
 
         <View style={styles.modeRow}>
           {(

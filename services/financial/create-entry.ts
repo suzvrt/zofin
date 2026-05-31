@@ -23,6 +23,8 @@ export type CreateFinancialEntryInput = {
   creditCardId?: number;
   installments?: number;
   purchaseDate?: string;
+  /** Data do lançamento em conta (createdAt). */
+  transactionDate?: string;
   /** Parcelamento já em andamento — gera só parcelas futuras. */
   existingInstallmentPlan?: {
     totalInstallments: number;
@@ -144,7 +146,9 @@ export function createFinancialEntry(
     'expense',
     input.amount,
     description,
-    input.categoryId ?? null
+    input.categoryId ?? null,
+    undefined,
+    input.transactionDate
   );
   return { kind: 'account', transactionId };
 }

@@ -1,7 +1,9 @@
 export type TabCacheKey =
   | 'index'
-  | 'accounts'
+  | 'wallet'
   | 'bills'
+  | 'more'
+  | 'accounts'
   | 'cards'
   | 'investments'
   | 'transactions';

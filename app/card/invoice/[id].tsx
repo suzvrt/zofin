@@ -1,6 +1,7 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   FlatList,
+  LayoutAnimation,
   Pressable,
   StyleSheet,
   Text,
@@ -19,11 +20,15 @@ import { SurfaceCard } from '@/components/SurfaceCard';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { PressableCard } from '@/components/PressableCard';
 import { EmptyState } from '@/components/EmptyState';
+import { LoadMoreRow } from '@/components/list/LoadMoreRow';
+import { LIST_PAGE_INITIAL, LIST_PAGE_MORE } from '@/constants/list-pagination';
 import { colors, font, radius, spacing } from '@/constants/theme';
+import { haptic } from '@/utils/haptics';
 import { useDeleteStatement } from '@/hooks/useDeleteStatement';
 import { useTransactionDelete } from '@/hooks/useTransactionDelete';
 import { getCreditCard } from '@/services/creditCards';
 import {
+  getCreditTransactionCountByInvoice,
   getCreditTransactionsByInvoice,
 } from '@/services/creditTransactions';
 import {
@@ -42,6 +47,14 @@ export const options = {
   animationTypeForReplace: 'pop' as const,
 };
 
+type InvoicePurchaseRow =
+  | { kind: 'purchase'; id: string; item: CreditTransaction }
+  | { kind: 'load-more'; id: 'invoice-purchases-load-more'; batchSize: number };
+
+function animateListLayout() {
+  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+}
+
 export default function InvoiceDetailScreen() {
   const { listStyle, ScreenBackdrop } = useGlassScreen();
   const { id, cardId } = useLocalSearchParams<{ id: string; cardId?: string }>();
@@ -51,20 +64,74 @@ export default function InvoiceDetailScreen() {
 
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [purchases, setPurchases] = useState<CreditTransaction[]>([]);
+  const [purchasesTotal, setPurchasesTotal] = useState(0);
+  const [purchaseLimit, setPurchaseLimit] = useState(LIST_PAGE_INITIAL);
   const [cardName, setCardName] = useState('');
+
+  const loadPurchases = useCallback(
+    (limit: number) => {
+      if (!invoiceId || isNaN(invoiceId)) return;
+      setPurchases(getCreditTransactionsByInvoice(invoiceId, limit));
+      setPurchasesTotal(getCreditTransactionCountByInvoice(invoiceId));
+    },
+    [invoiceId]
+  );
 
   const load = useCallback(() => {
     if (!invoiceId || isNaN(invoiceId)) return;
     const inv = getInvoice(invoiceId);
     setInvoice(inv);
-    setPurchases(getCreditTransactionsByInvoice(invoiceId));
+    loadPurchases(purchaseLimit);
     if (inv) {
       const card = getCreditCard(inv.creditCardId);
       setCardName(card?.name ?? '');
     }
-  }, [invoiceId]);
+  }, [invoiceId, purchaseLimit, loadPurchases]);
 
-  useFocusEffect(load);
+  useFocusEffect(
+    useCallback(() => {
+      setPurchaseLimit(LIST_PAGE_INITIAL);
+      if (!invoiceId || isNaN(invoiceId)) return;
+      const inv = getInvoice(invoiceId);
+      setInvoice(inv);
+      loadPurchases(LIST_PAGE_INITIAL);
+      if (inv) {
+        const card = getCreditCard(inv.creditCardId);
+        setCardName(card?.name ?? '');
+      }
+    }, [invoiceId, loadPurchases])
+  );
+
+  const canLoadMore = purchases.length < purchasesTotal;
+  const loadMoreBatch = useMemo(
+    () => Math.min(LIST_PAGE_MORE, purchasesTotal - purchases.length),
+    [purchases.length, purchasesTotal]
+  );
+
+  const listRows = useMemo((): InvoicePurchaseRow[] => {
+    const rows: InvoicePurchaseRow[] = purchases.map((p) => ({
+      kind: 'purchase',
+      id: String(p.id),
+      item: p,
+    }));
+    if (canLoadMore && loadMoreBatch > 0) {
+      rows.push({
+        kind: 'load-more',
+        id: 'invoice-purchases-load-more',
+        batchSize: loadMoreBatch,
+      });
+    }
+    return rows;
+  }, [purchases, canLoadMore, loadMoreBatch]);
+
+  const handleLoadMore = useCallback(() => {
+    const nextLimit = purchaseLimit + LIST_PAGE_MORE;
+    if (nextLimit <= purchaseLimit || purchases.length >= purchasesTotal) return;
+    haptic.light();
+    animateListLayout();
+    setPurchaseLimit(nextLimit);
+    loadPurchases(nextLimit);
+  }, [purchaseLimit, purchases.length, purchasesTotal, loadPurchases]);
 
   const goBack = useCallback(() => {
     if (cardId) {
@@ -155,9 +222,13 @@ export default function InvoiceDetailScreen() {
         {ScreenBackdrop ? <ScreenBackdrop /> : null}
         <FlatList
           style={listStyle}
-          data={purchases}
-        keyExtractor={(item) => String(item.id)}
+          data={listRows}
+        keyExtractor={(item) => item.id}
         contentContainerStyle={styles.content}
+        initialNumToRender={12}
+        maxToRenderPerBatch={12}
+        windowSize={7}
+        updateCellsBatchingPeriod={50}
         ListHeaderComponent={
           <>
             <SurfaceCard variant="elevated" style={styles.summary}>
@@ -195,12 +266,17 @@ export default function InvoiceDetailScreen() {
             <Text style={styles.sectionTitle}>Compras nesta fatura</Text>
           </>
         }
-        renderItem={({ item }) => (
-          <PurchaseRow
-            item={item}
-            onLongPress={() => promptDeleteCredit(item)}
-          />
-        )}
+        renderItem={({ item }) => {
+          if (item.kind === 'load-more') {
+            return <LoadMoreRow batchSize={item.batchSize} onPress={handleLoadMore} />;
+          }
+          return (
+            <PurchaseRow
+              item={item.item}
+              onLongPress={() => promptDeleteCredit(item.item)}
+            />
+          );
+        }}
         ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
         ListEmptyComponent={
           <Text style={styles.emptyHint}>Nenhuma compra nesta fatura.</Text>

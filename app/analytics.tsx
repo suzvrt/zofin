@@ -27,7 +27,7 @@ import { formatCurrency } from '@/utils/format';
 export default function AnalyticsScreen() {
   const router = useRouter();
   const { scrollStyle, ScreenBackdrop } = useGlassScreen();
-  const [preset, setPreset] = useState<PeriodPresetId>('current_month');
+  const [preset, setPreset] = useState<PeriodPresetId>('active_cycle');
   const [dashboard, setDashboard] = useState<SpendingDashboard | null>(null);
 
   useFocusEffect(

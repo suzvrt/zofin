@@ -32,22 +32,22 @@ export function clampDay(year: number, month: number, day: number): number {
 
 /**
  * Which invoice (YYYY-MM) a purchase belongs to.
- * Before closing day → current month's cycle; on/after → next month.
+ * Competência (YYYY-MM) representa o mês da fatura (nome exibido na app).
+ *
+ * Para um cartão com dia de fechamento `closingDay`, a competência é:
+ * - compra no dia `<= closingDay` → fatura do mês seguinte
+ * - compra no dia `> closingDay`  → fatura do mês seguinte ao mês seguinte
+ *
+ * Ex.: fechamento 25; compra 22/05 → competência 06/2026.
  */
 export function getCompetenceForPurchase(purchaseDate: Date, closingDay: number): string {
   const day = purchaseDate.getDate();
-  let year = purchaseDate.getFullYear();
-  let month = purchaseDate.getMonth() + 1;
+  const year = purchaseDate.getFullYear();
+  const month = purchaseDate.getMonth() + 1;
 
-  if (day >= closingDay) {
-    month += 1;
-    if (month > 12) {
-      month = 1;
-      year += 1;
-    }
-  }
-
-  return formatCompetence(year, month);
+  const offsetMonths = day <= closingDay ? 1 : 2; // competência = mês seguinte ao fechamento
+  const d = new Date(year, month - 1 + offsetMonths, 1, 12, 0, 0);
+  return formatCompetence(d.getFullYear(), d.getMonth() + 1);
 }
 
 /**

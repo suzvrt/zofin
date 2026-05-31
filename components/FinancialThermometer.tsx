@@ -93,9 +93,11 @@ export function FinancialThermometer({
             {formatCurrency(Math.max(0, dynamicDailyBudget))}
           </Text>
           <Text style={styles.dailyHint}>
-            {daysRemaining === 1
-              ? '1 dia restante'
-              : `${daysRemaining} dias restantes`}
+            {dynamicDailyBudget <= 0
+              ? 'Valor ajustado ao ritmo — orçamento diário esgotado'
+              : daysRemaining === 1
+                ? '1 dia restante no ciclo'
+                : `${daysRemaining} dias restantes no ciclo`}
           </Text>
         </View>
         <PaceIndicator status={paceStatus} />

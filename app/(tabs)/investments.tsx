@@ -10,6 +10,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import Animated from 'react-native-reanimated';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { AppBottomSheet } from '@/components/AppBottomSheet';
 import { Button } from '@/components/Button';
@@ -76,6 +77,8 @@ type FixedIncomeSubtypeKey = FixedIncomeSubtype;
 type InvestKind = 'fixed_income' | 'fii';
 
 export default function InvestmentsScreen() {
+  const router = useRouter();
+  const params = useLocalSearchParams<{ edit?: string }>();
   const { listStyle, ScreenBackdrop } = useGlassScreen();
   const tabLayout = useTabScreenLayout();
   const { confirm, alert } = useConfirmDialog();
@@ -362,6 +365,21 @@ export default function InvestmentsScreen() {
 
   const sheetVisible = sheetMode !== null;
 
+  // Deep link from details screen: / (tabs)/investments?edit=<id>
+  React.useEffect(() => {
+    const raw = params.edit;
+    if (!raw) return;
+    const id = Number(raw);
+    if (!Number.isFinite(id)) return;
+    const found = items.find((i) => i.id === id);
+    if (found) {
+      openEdit(found);
+    }
+    // Clear param to avoid reopening.
+    router.setParams({ edit: undefined });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.edit, items]);
+
   return (
     <SafeAreaView style={styles.safe} edges={tabLayout.safeEdges}>
       {ScreenBackdrop ? <ScreenBackdrop /> : null}
@@ -394,7 +412,10 @@ export default function InvestmentsScreen() {
           isSkeleton ? (
             <TabListSkeletonRow variant="list" />
           ) : (
-            <InvestmentRow item={item as Investment} onPress={() => openEdit(item as Investment)} />
+            <InvestmentRow
+              item={item as Investment}
+              onPress={() => router.push(`/investment/${(item as Investment).id}`)}
+            />
           )
         }
         ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}

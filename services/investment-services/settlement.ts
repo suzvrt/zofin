@@ -8,6 +8,7 @@ import {
   recordInvestmentMovement,
 } from '@/services/investment-transactions';
 import { enrichPatrimony, type ValuationInput } from '@/utils/investment-helpers';
+import { notifyWealthDataChanged } from '@/services/wealth/invalidate';
 
 type InvestmentRow = ValuationInput & {
   id: number;
@@ -87,5 +88,6 @@ export function settleInvestment(
     );
   });
 
+  notifyWealthDataChanged(createdAt);
   return getInvestment(investmentId)!;
 }

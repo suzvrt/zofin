@@ -22,10 +22,15 @@ export {
   getCurrentMonthSpending,
   getEconomicTransactions,
   getEconomicTransactionCount,
+  getFilteredEconomicTransactionCount,
   getFutureCreditTransactionCount,
   getFutureCreditTransactions,
   getRealizedEconomicTransactions,
   type EconomicTransactionsQuery,
+  type TransactionListFilters,
+  DEFAULT_TRANSACTION_LIST_FILTERS,
+  hasActiveTransactionFilters,
+  countActiveSheetFilters,
   getGoalTransactions,
   getRecentEconomicActivity,
   getSpendingSummary,
@@ -42,6 +47,7 @@ export {
 
 export {
   getUpcomingLedgerCount,
+  getUpcomingLedgerTotalCount,
   getUpcomingLedgerEntries,
   hasUpcomingLedgerEntries,
   type UpcomingLedgerEntry,

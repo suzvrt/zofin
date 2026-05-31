@@ -10,6 +10,19 @@ import {
   filterRealizedLedger,
   todayDateSql,
 } from '@/services/financial/ledger-timing';
+import {
+  buildLedgerFilterClauses,
+  hasActiveTransactionFilters,
+  type TransactionListFilters,
+} from '@/services/financial/transaction-list-filters';
+
+export type { TransactionListFilters } from '@/services/financial/transaction-list-filters';
+export {
+  DEFAULT_TRANSACTION_LIST_FILTERS,
+  hasActiveTransactionFilters,
+  countActiveSheetFilters,
+  normalizeSearchTerm,
+} from '@/services/financial/transaction-list-filters';
 
 type AccountTxnRow = {
   id: number;
@@ -163,6 +176,7 @@ export type AnalyticsPeriod = {
 export type EconomicTransactionsQuery = {
   period?: AnalyticsPeriod;
   limit?: number;
+  filters?: TransactionListFilters;
 };
 
 function normalizeEconomicQuery(
@@ -241,25 +255,42 @@ function fetchCreditTransactions(period?: AnalyticsPeriod): EconomicTransaction[
 /** Top N eventos já realizados (conta + parcelas com data ≤ hoje). */
 function fetchRealizedEconomicTransactionsLimited(
   period: AnalyticsPeriod | undefined,
-  limit: number
+  limit: number,
+  filters?: TransactionListFilters
 ): EconomicTransaction[] {
   const today = todayDateSql();
-  const params: (string | number)[] = [];
-  let accountWhere = '';
-  let creditWhere = 'WHERE date(ct.purchaseDate) <= date(?)';
+  const built = buildLedgerFilterClauses(filters ?? {}, { todaySql: today, period });
+  const params: (string | number)[] = [
+    ...built.account.params,
+    ...(built.includeCreditBranch ? built.credit.params : []),
+    limit,
+  ];
 
-  if (period) {
-    const [start, end] = periodBounds(period);
-    accountWhere =
-      'WHERE date(t.createdAt) >= date(?) AND date(t.createdAt) <= date(?)';
-    creditWhere +=
-      ' AND date(ct.purchaseDate) >= date(?) AND date(ct.purchaseDate) <= date(?)';
-    params.push(start, end, today, start, end);
-  } else {
-    params.push(today);
-  }
-
-  params.push(limit);
+  const creditUnion = built.includeCreditBranch
+    ? `UNION ALL
+     SELECT
+       'credit_card' AS ledgerSource,
+       ct.id AS sourceId,
+       NULL AS accountId,
+       NULL AS accountName,
+       'expense' AS balanceType,
+       'credit_card_purchase' AS transactionType,
+       NULL AS affectsAnalytics,
+       ct.amount,
+       ct.description,
+       ct.purchaseDate AS eventDate,
+       ct.categoryId,
+       c.name AS categoryName,
+       NULL AS incomeType,
+       NULL AS investmentId,
+       ct.creditCardId,
+       ct.installmentNumber,
+       ct.totalInstallments
+     FROM credit_transactions ct
+     LEFT JOIN categories c ON c.id = ct.categoryId
+     ${built.creditJoin}
+     ${built.credit.sql}`
+    : '';
 
   const rows = db.getAllSync<LedgerRow>(
     `SELECT
@@ -283,35 +314,66 @@ function fetchRealizedEconomicTransactionsLimited(
      FROM transactions t
      LEFT JOIN accounts a ON a.id = t.accountId
      LEFT JOIN categories c ON c.id = t.categoryId
-     ${accountWhere}
-     UNION ALL
-     SELECT
-       'credit_card' AS ledgerSource,
-       ct.id AS sourceId,
-       NULL AS accountId,
-       NULL AS accountName,
-       'expense' AS balanceType,
-       'credit_card_purchase' AS transactionType,
-       NULL AS affectsAnalytics,
-       ct.amount,
-       ct.description,
-       ct.purchaseDate AS eventDate,
-       ct.categoryId,
-       c.name AS categoryName,
-       NULL AS incomeType,
-       NULL AS investmentId,
-       ct.creditCardId,
-       ct.installmentNumber,
-       ct.totalInstallments
-     FROM credit_transactions ct
-     LEFT JOIN categories c ON c.id = ct.categoryId
-     ${creditWhere}
+     ${built.account.sql}
+     ${creditUnion}
      ORDER BY eventDate DESC
      LIMIT ?`,
     params
   );
 
   return rows.map(mapLedgerRow);
+}
+
+function countRealizedAccountTransactions(
+  period: AnalyticsPeriod | undefined,
+  filters?: TransactionListFilters
+): number {
+  const built = buildLedgerFilterClauses(filters ?? {}, {
+    todaySql: todayDateSql(),
+    period,
+  });
+  const row = db.getFirstSync<{ count: number }>(
+    `SELECT COUNT(*) AS count
+     FROM transactions t
+     ${built.account.sql}`,
+    built.account.params
+  );
+  return row?.count ?? 0;
+}
+
+function countRealizedCreditTransactions(
+  period: AnalyticsPeriod | undefined,
+  filters?: TransactionListFilters
+): number {
+  const built = buildLedgerFilterClauses(filters ?? {}, {
+    todaySql: todayDateSql(),
+    period,
+  });
+  if (!built.includeCreditBranch) return 0;
+
+  const row = db.getFirstSync<{ count: number }>(
+    `SELECT COUNT(*) AS count
+     FROM credit_transactions ct
+     ${built.creditJoin}
+     ${built.credit.sql}`,
+    built.credit.params
+  );
+  return row?.count ?? 0;
+}
+
+/** Total de eventos realizados com os mesmos filtros da lista paginada. */
+export function getFilteredEconomicTransactionCount(
+  queryArg?: AnalyticsPeriod | EconomicTransactionsQuery
+): number {
+  const { period, filters } = normalizeEconomicQuery(queryArg);
+  const effectiveFilters = filters ?? {};
+  if (!period && !hasActiveTransactionFilters(effectiveFilters)) {
+    return getEconomicTransactionCount();
+  }
+  return (
+    countRealizedAccountTransactions(period, filters) +
+    countRealizedCreditTransactions(period, filters)
+  );
 }
 
 /** Parcelas de cartão com data de compra futura (ainda não no extrato). */
@@ -334,10 +396,10 @@ function fetchFutureCreditTransactionsLimited(limit: number): EconomicTransactio
 export function getEconomicTransactions(
   queryArg?: AnalyticsPeriod | EconomicTransactionsQuery
 ): EconomicTransaction[] {
-  const { period, limit } = normalizeEconomicQuery(queryArg);
+  const { period, limit, filters } = normalizeEconomicQuery(queryArg);
 
   if (limit != null && limit > 0) {
-    return fetchRealizedEconomicTransactionsLimited(period, limit);
+    return fetchRealizedEconomicTransactionsLimited(period, limit, filters);
   }
 
   return filterRealizedLedger(

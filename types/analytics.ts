@@ -3,6 +3,7 @@ import type { GoalProgress } from '@/types/budgeting';
 
 /** Presets de período — preparado para custom no futuro. */
 export type PeriodPresetId =
+  | 'active_cycle'
   | 'last_7_days'
   | 'current_month'
   | 'last_3_months'

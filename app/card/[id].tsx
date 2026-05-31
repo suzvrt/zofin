@@ -1,6 +1,7 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   FlatList,
+  LayoutAnimation,
   Pressable,
   StyleSheet,
   Text,
@@ -22,7 +23,14 @@ import { PressableCard } from '@/components/PressableCard';
 import { EmptyState } from '@/components/EmptyState';
 import { ScreenContainer } from '@/components/navigation/ScreenContainer';
 import { FAB } from '@/components/FAB';
+import { LoadMoreRow } from '@/components/list/LoadMoreRow';
+import { GroupedListCard } from '@/components/list/GroupedListCard';
+import { GroupedListItem } from '@/components/list/GroupedListItem';
+import { GroupedListRow } from '@/components/list/GroupedListRow';
+import { GroupedListSection } from '@/components/list/GroupedListSection';
+import { ListSectionHeader } from '@/components/list/ListSectionHeader';
 import { NewTransactionSheet } from '@/components/NewTransactionSheet';
+import { LIST_PAGE_INITIAL, LIST_PAGE_MORE } from '@/constants/list-pagination';
 import { colors, font, radius, spacing } from '@/constants/theme';
 import { getCreditCard } from '@/services/creditCards';
 import {
@@ -31,7 +39,11 @@ import {
   syncClosedInvoices,
 } from '@/services/invoices';
 import { payPayableItem } from '@/services/payables';
-import { getCreditTransactionsByCard } from '@/services/creditTransactions';
+import {
+  getCreditTransactionCountByCard,
+  getCreditTransactionsByCard,
+} from '@/services/creditTransactions';
+import { haptic } from '@/utils/haptics';
 import { useDeleteStatement } from '@/hooks/useDeleteStatement';
 import { useTransactionDelete } from '@/hooks/useTransactionDelete';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
@@ -40,6 +52,14 @@ import { CreditCard, CreditTransaction, Invoice, InvoiceStatus } from '@/types';
 import { formatCompetenceLabel } from '@/utils/billing';
 import { creditTransactionToCategorizeTarget } from '@/utils/categorization';
 import { formatCurrency, formatDate, formatFullDate } from '@/utils/format';
+
+type CardPurchaseListRow =
+  | { kind: 'purchase-group'; id: 'card-purchases'; items: CreditTransaction[] }
+  | { kind: 'load-more'; id: 'card-purchases-load-more'; batchSize: number };
+
+function animateListLayout() {
+  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+}
 
 export default function CardDetailScreen() {
   const { listStyle, ScreenBackdrop } = useGlassScreen();
@@ -51,18 +71,72 @@ export default function CardDetailScreen() {
   const [card, setCard] = useState<CreditCard | null>(null);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [purchases, setPurchases] = useState<CreditTransaction[]>([]);
+  const [purchasesTotal, setPurchasesTotal] = useState(0);
+  const [purchaseLimit, setPurchaseLimit] = useState(LIST_PAGE_INITIAL);
   const [sheetVisible, setSheetVisible] = useState(false);
   const [categorizeTarget, setCategorizeTarget] = useState<CategorizeTarget | null>(null);
+
+  const loadPurchases = useCallback(
+    (limit: number) => {
+      if (!cardId || isNaN(cardId)) return;
+      setPurchases(getCreditTransactionsByCard(cardId, limit));
+      setPurchasesTotal(getCreditTransactionCountByCard(cardId));
+    },
+    [cardId]
+  );
 
   const load = useCallback(() => {
     if (!cardId || isNaN(cardId)) return;
     syncClosedInvoices(cardId);
     setCard(getCreditCard(cardId));
     setInvoices(getInvoicesByCard(cardId));
-    setPurchases(getCreditTransactionsByCard(cardId));
-  }, [cardId]);
+    loadPurchases(purchaseLimit);
+  }, [cardId, purchaseLimit, loadPurchases]);
 
-  useFocusEffect(load);
+  useFocusEffect(
+    useCallback(() => {
+      setPurchaseLimit(LIST_PAGE_INITIAL);
+      if (!cardId || isNaN(cardId)) return;
+      syncClosedInvoices(cardId);
+      setCard(getCreditCard(cardId));
+      setInvoices(getInvoicesByCard(cardId));
+      loadPurchases(LIST_PAGE_INITIAL);
+    }, [cardId, loadPurchases])
+  );
+
+  const canLoadMorePurchases = purchases.length < purchasesTotal;
+  const purchaseMoreBatch = useMemo(
+    () => Math.min(LIST_PAGE_MORE, purchasesTotal - purchases.length),
+    [purchases.length, purchasesTotal]
+  );
+
+  const purchaseListRows = useMemo((): CardPurchaseListRow[] => {
+    const rows: CardPurchaseListRow[] = [];
+    if (purchases.length > 0) {
+      rows.push({
+        kind: 'purchase-group',
+        id: 'card-purchases',
+        items: purchases,
+      });
+    }
+    if (canLoadMorePurchases && purchaseMoreBatch > 0) {
+      rows.push({
+        kind: 'load-more',
+        id: 'card-purchases-load-more',
+        batchSize: purchaseMoreBatch,
+      });
+    }
+    return rows;
+  }, [purchases, canLoadMorePurchases, purchaseMoreBatch]);
+
+  const handleLoadMorePurchases = useCallback(() => {
+    const nextLimit = purchaseLimit + LIST_PAGE_MORE;
+    if (nextLimit <= purchaseLimit || purchases.length >= purchasesTotal) return;
+    haptic.light();
+    animateListLayout();
+    setPurchaseLimit(nextLimit);
+    loadPurchases(nextLimit);
+  }, [purchaseLimit, purchases.length, purchasesTotal, loadPurchases]);
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -118,9 +192,13 @@ export default function CardDetailScreen() {
         {ScreenBackdrop ? <ScreenBackdrop /> : null}
         <FlatList
           style={listStyle}
-          data={invoices}
-        keyExtractor={(item) => String(item.id)}
+          data={purchaseListRows}
+        keyExtractor={(item) => item.id}
         contentContainerStyle={styles.content}
+        initialNumToRender={12}
+        maxToRenderPerBatch={12}
+        windowSize={7}
+        updateCellsBatchingPeriod={50}
         ListHeaderComponent={
           <>
             <View style={[styles.hero, { borderColor: `${accent}44` }]}>
@@ -146,42 +224,53 @@ export default function CardDetailScreen() {
               </Pressable>
             </View>
 
-            <Text style={styles.sectionTitle}>Faturas</Text>
-          </>
-        }
-        renderItem={({ item }) => (
-          <InvoiceRow
-            invoice={item}
-            cardId={cardId}
-            onPay={() => handlePayInvoice(item)}
-            onDelete={() => promptDeleteStatement(item.id)}
-          />
-        )}
-        ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
-        ListEmptyComponent={
-          <Text style={styles.emptyHint}>Nenhuma fatura ainda. Registre uma compra.</Text>
-        }
-        ListFooterComponent={
-          <>
-            <Text style={[styles.sectionTitle, { marginTop: spacing.lg }]}>
-              Compras e parcelas
-            </Text>
-            {purchases.length === 0 ? (
-              <Text style={styles.emptyHint}>Nenhuma compra registrada.</Text>
+            <ListSectionHeader title="Faturas" />
+            {invoices.length === 0 ? (
+              <Text style={styles.emptyHint}>Nenhuma fatura ainda. Registre uma compra.</Text>
             ) : (
-              purchases.map((p) => (
-                <PurchaseRow
-                  key={p.id}
-                  item={p}
-                  onPress={() =>
-                    setCategorizeTarget(creditTransactionToCategorizeTarget(p))
-                  }
-                  onLongPress={() => promptDeleteCredit(p)}
-                />
+              invoices.map((invoice) => (
+                <View key={invoice.id} style={styles.invoiceListGap}>
+                  <InvoiceRow
+                    invoice={invoice}
+                    cardId={cardId}
+                    onPay={() => handlePayInvoice(invoice)}
+                    onDelete={() => promptDeleteStatement(invoice.id)}
+                  />
+                </View>
               ))
             )}
+            {purchases.length === 0 && purchasesTotal === 0 ? (
+              <Text style={styles.emptyHint}>Nenhuma compra registrada.</Text>
+            ) : null}
           </>
         }
+        renderItem={({ item }) => {
+          if (item.kind === 'load-more') {
+            return <LoadMoreRow batchSize={item.batchSize} onPress={handleLoadMorePurchases} />;
+          }
+
+          return (
+            <GroupedListSection standalone>
+              <ListSectionHeader title="Compras e parcelas" />
+              <GroupedListCard>
+              {item.items.map((purchase, index) => (
+                <GroupedListItem
+                  key={purchase.id}
+                  isFirst={index === 0}
+                  onPress={() =>
+                    setCategorizeTarget(creditTransactionToCategorizeTarget(purchase))
+                  }
+                  onLongPress={() => promptDeleteCredit(purchase)}
+                  accessibilityHint="Mantenha pressionado para excluir"
+                >
+                  <CreditPurchaseGroupedRow item={purchase} />
+                </GroupedListItem>
+              ))}
+              </GroupedListCard>
+            </GroupedListSection>
+          );
+        }}
+        ItemSeparatorComponent={() => null}
       />
 
       <FAB onPress={() => setSheetVisible(true)} />
@@ -189,7 +278,14 @@ export default function CardDetailScreen() {
       <NewTransactionSheet
         visible={sheetVisible}
         onClose={() => setSheetVisible(false)}
-        onCreated={load}
+        onCreated={() => {
+          setPurchaseLimit(LIST_PAGE_INITIAL);
+          if (!cardId || isNaN(cardId)) return;
+          syncClosedInvoices(cardId);
+          setCard(getCreditCard(cardId));
+          setInvoices(getInvoicesByCard(cardId));
+          loadPurchases(LIST_PAGE_INITIAL);
+        }}
         preset={{ creditCardId: cardId, lockCredit: true }}
       />
 
@@ -282,15 +378,7 @@ function InvoiceRow({
   );
 }
 
-function PurchaseRow({
-  item,
-  onPress,
-  onLongPress,
-}: {
-  item: CreditTransaction;
-  onPress: () => void;
-  onLongPress: () => void;
-}) {
+function CreditPurchaseGroupedRow({ item }: { item: CreditTransaction }) {
   const parcelLabel =
     item.totalInstallments > 1
       ? `${item.installmentNumber}/${item.totalInstallments}`
@@ -300,27 +388,18 @@ function PurchaseRow({
   if (item.categoryName) metaParts.unshift(item.categoryName);
 
   return (
-    <PressableCard
-      onPress={onPress}
-      onLongPress={onLongPress}
-      accessibilityRole="button"
-      accessibilityHint="Mantenha pressionado para excluir"
-    >
-      <SurfaceCard style={styles.purchaseRow}>
-        <View style={styles.purchaseInfo}>
-          <Text style={styles.purchaseDesc} numberOfLines={1}>
-            {item.description}
-          </Text>
-          <Text style={styles.purchaseMeta}>{metaParts.join(' · ')}</Text>
-          {!item.categoryName && (
-            <Text style={styles.purchaseUncategorized}>
-              Sem categoria · toque para definir
-            </Text>
-          )}
-        </View>
-        <Text style={styles.purchaseAmount}>{formatCurrency(item.amount)}</Text>
-      </SurfaceCard>
-    </PressableCard>
+    <GroupedListRow
+      showLeadingIcon={false}
+      interactive
+      title={item.description}
+      meta={metaParts.join(' · ')}
+      subtitle={
+        !item.categoryName ? 'Sem categoria · toque para definir' : undefined
+      }
+      subtitleStyle={!item.categoryName ? styles.uncategorizedSubtitle : undefined}
+      amount={formatCurrency(item.amount)}
+      amountColor={colors.expense}
+    />
   );
 }
 
@@ -360,12 +439,7 @@ const styles = StyleSheet.create({
     fontSize: font.sm,
     fontWeight: '600',
   },
-  sectionTitle: {
-    color: colors.textMuted,
-    fontSize: font.sm,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
+  invoiceListGap: {
     marginBottom: spacing.sm,
   },
   emptyHint: { color: colors.textSubtle, fontSize: font.sm, marginBottom: spacing.md },
@@ -392,15 +466,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   payBtnLabel: { fontSize: font.sm, fontWeight: '600' },
-  purchaseRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  purchaseInfo: { flex: 1, gap: 2 },
-  purchaseDesc: { color: colors.text, fontSize: font.md, fontWeight: '500' },
-  purchaseMeta: { color: colors.textMuted, fontSize: font.sm },
-  purchaseUncategorized: { color: colors.primary, fontSize: font.sm, opacity: 0.85 },
-  purchaseAmount: { color: colors.expense, fontSize: font.md, fontWeight: '600' },
+  uncategorizedSubtitle: { color: colors.primary, opacity: 0.85 },
 });

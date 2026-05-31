@@ -2,9 +2,10 @@ import {
   getCurrentMonthPeriod,
   type AnalyticsPeriod,
 } from '@/services/financial/analytics';
+import { getFinancialCycleDashboard } from '@/services/financial-cycle/dashboard';
 import { getMonthlySpendingByCategory, getMonthlyTotalSpending } from '@/services/analytics-helpers/monthly-spending';
 import { getCategory, getCategoryMap } from '@/services/category-services';
-import { getSpendingGoals } from '@/services/budgeting-services';
+import { getSpendingGoals } from '@/services/budgeting-services/spending-goals';
 import type { GoalProgress, GoalProgressStatus } from '@/types/budgeting';
 
 const WARNING_THRESHOLD = 0.85;
@@ -15,8 +16,17 @@ function resolveStatus(percentUsed: number): GoalProgressStatus {
   return 'ok';
 }
 
+/** Período ativo do plano (ciclo configurado) ou mês civil. */
+export function getActiveGoalPeriod(reference = new Date()): AnalyticsPeriod {
+  const dash = getFinancialCycleDashboard(reference);
+  if (dash.configured && dash.cycle) {
+    return { start: dash.cycle.cycleStart, end: dash.cycle.cycleEnd };
+  }
+  return getCurrentMonthPeriod(reference);
+}
+
 export function getGoalProgressList(
-  period: AnalyticsPeriod = getCurrentMonthPeriod()
+  period: AnalyticsPeriod = getActiveGoalPeriod()
 ): GoalProgress[] {
   const goals = getSpendingGoals(true);
   if (goals.length === 0) return [];

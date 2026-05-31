@@ -8,7 +8,10 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { tabScreenTitleBlock } from '@/constants/tab-screen-layout';
+import {
+  mainTabScreenTitleBlock,
+  tabScreenTitleBlock,
+} from '@/constants/tab-screen-layout';
 import { colors, font, radius, spacing } from '@/constants/theme';
 
 /** Stable keys for FlatList skeleton rows (same container as real data). */
@@ -187,8 +190,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   headerBlock: {
-    marginTop: spacing.md,
-    marginBottom: spacing.md,
+    ...mainTabScreenTitleBlock,
     gap: spacing.xs,
   },
   titleRow: {

@@ -9,9 +9,9 @@ import { resolvePeriodPreset } from '@/services/analytics-helpers/period';
 import { getCurrentMonthPeriod } from '@/services/financial/analytics';
 import type { PeriodPresetId, SpendingDashboard } from '@/types/analytics';
 
-/** Metas são mensais — fora do mês atual usamos o mês civil corrente. */
+/** Limites seguem o ciclo ativo; outros presets usam o período do filtro. */
 function shouldGoalsUseCurrentMonth(preset: PeriodPresetId): boolean {
-  return preset !== 'current_month';
+  return preset !== 'current_month' && preset !== 'active_cycle';
 }
 
 export function getSpendingDashboard(

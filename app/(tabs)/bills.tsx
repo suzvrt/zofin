@@ -11,9 +11,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useLocalSearchParams } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
-import Animated, { FadeIn } from 'react-native-reanimated';
-import Swipeable from 'react-native-gesture-handler/Swipeable';
 
 import { AppBottomSheet } from '@/components/AppBottomSheet';
 import { Button } from '@/components/Button';
@@ -33,13 +32,15 @@ import {
 import { useTabScreenFocus } from '@/hooks/useTabScreenFocus';
 import { getTabCache, setTabCache } from '@/services/tab-data-cache';
 import { loadBillsTabCache, type BillsTabCache } from '@/services/tab-prefetch';
+import { CycleObligationsSection } from '@/components/bills/CycleObligationsSection';
+import { PayableGroupSection, type PayableGroupEntry } from '@/components/bills/PayableGroupSection';
+import { TemplateGroupSection } from '@/components/bills/TemplateGroupSection';
 import { FAB } from '@/components/FAB';
-import { PayableRow } from '@/components/PayableRow';
+import { TabScreenHeader } from '@/components/navigation/TabScreenHeader';
 import { tabScreenTitleBlock } from '@/constants/tab-screen-layout';
 import { colors, font, radius, spacing } from '@/constants/theme';
-import { useTabScreenLayout } from '@/hooks/useTabScreenLayout';
+import { useMainTabScreenLayout } from '@/hooks/useMainTabScreenLayout';
 import { useFormValidation } from '@/hooks/useFormValidation';
-import { usePressAnimation } from '@/hooks/usePressAnimation';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
 import { useDeletePayableInstance } from '@/hooks/useDeletePayableInstance';
 import { useUndoPayablePayment } from '@/hooks/useUndoPayablePayment';
@@ -59,6 +60,8 @@ import { payPayableItem } from '@/services/payables';
 import type { PaymentSettlementType } from '@/constants/payment-settlement';
 import { formatBillPaymentLabel } from '@/constants/payment-settlement';
 import { syncPayables } from '@/services/payable-sync';
+import { getSalaryCycleDashboard } from '@/services/salary-cycle';
+import type { SalaryCycleDashboard } from '@/types/salary-cycle';
 import { Account, CreditCard, PayableItem, PayablesDashboard } from '@/types';
 import type {
   RecurrenceType,
@@ -79,16 +82,16 @@ function animateListLayout() {
 const UPCOMING_PREVIEW_COUNT = 5;
 
 type BillPaySource = 'bank_account' | 'credit_card';
-const UPCOMING_ENTER_STAGGER_MS = 40;
-const UPCOMING_ENTER_DURATION_MS = 220;
 
 type ListItem =
-  | { kind: 'section'; title: string; count: number }
-  | { kind: 'payable'; payable: PayableItem; animateEnter?: boolean; enterIndex?: number }
-  | { kind: 'upcoming-more' }
-  | { kind: 'upcoming-less' }
-  | { kind: 'templates-header' }
-  | { kind: 'template'; template: RecurringBillTemplate };
+  | {
+      kind: 'payable-group';
+      title: string;
+      count: number;
+      payables: PayableGroupEntry[];
+      toggle?: { showAll: boolean; hiddenCount: number };
+    }
+  | { kind: 'template-group'; templates: RecurringBillTemplate[] };
 
 const EMPTY_DASHBOARD: PayablesDashboard = {
   upcoming: [],
@@ -98,8 +101,9 @@ const EMPTY_DASHBOARD: PayablesDashboard = {
 };
 
 export default function BillsScreen() {
+  const { focusPayableId } = useLocalSearchParams<{ focusPayableId?: string }>();
   const { listStyle, ScreenBackdrop } = useGlassScreen();
-  const tabLayout = useTabScreenLayout();
+  const tabLayout = useMainTabScreenLayout();
   const { confirm, alert } = useConfirmDialog();
   const initial = getTabCache<BillsTabCache>('bills');
   const [dashboard, setDashboard] = useState<PayablesDashboard>(
@@ -118,6 +122,9 @@ export default function BillsScreen() {
   const [payingPayable, setPayingPayable] = useState<PayableItem | null>(null);
   const [loading, setLoading] = useState(false);
   const [upcomingShowAll, setUpcomingShowAll] = useState(false);
+  const [cycleDashboard, setCycleDashboard] = useState<SalaryCycleDashboard>(() =>
+    getSalaryCycleDashboard()
+  );
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -145,6 +152,7 @@ export default function BillsScreen() {
     setTemplates(next.templates);
     setAccounts(next.accounts);
     setCreditCards(next.creditCards);
+    setCycleDashboard(getSalaryCycleDashboard());
   }, []);
 
   const refresh = useCallback(async () => {
@@ -183,54 +191,82 @@ export default function BillsScreen() {
   const { promptUndoPayment } = useUndoPayablePayment(refreshPayables);
   const { promptDeleteInstance } = useDeletePayableInstance(refreshPayables);
 
+  const cyclePayableIds = useMemo(
+    () => new Set(cycleDashboard.obligationsUntilNextPay.map((p) => p.id)),
+    [cycleDashboard.obligationsUntilNextPay]
+  );
+
+  const excludeCycle = useCallback(
+    (items: PayableItem[]) => items.filter((p) => !cyclePayableIds.has(p.id)),
+    [cyclePayableIds]
+  );
+
+  const overdueOutsideCycle = useMemo(
+    () => excludeCycle(dashboard.overdue),
+    [dashboard.overdue, excludeCycle]
+  );
+  const upcomingOutsideCycle = useMemo(
+    () => excludeCycle(dashboard.upcoming),
+    [dashboard.upcoming, excludeCycle]
+  );
+  const paidOutsideCycle = useMemo(
+    () => excludeCycle(dashboard.recentlyPaid),
+    [dashboard.recentlyPaid, excludeCycle]
+  );
+
   useEffect(() => {
-    if (dashboard.upcoming.length <= UPCOMING_PREVIEW_COUNT) {
+    if (upcomingOutsideCycle.length <= UPCOMING_PREVIEW_COUNT) {
       setUpcomingShowAll(false);
     }
-  }, [dashboard.upcoming.length]);
+  }, [upcomingOutsideCycle.length]);
 
   const billsItems: ListItem[] = [];
-  if (dashboard.overdue.length > 0) {
-    billsItems.push({ kind: 'section', title: 'Vencidas', count: dashboard.overdue.length });
-    dashboard.overdue.forEach((p) => billsItems.push({ kind: 'payable', payable: p }));
+  if (overdueOutsideCycle.length > 0) {
+    billsItems.push({
+      kind: 'payable-group',
+      title: 'Vencidas',
+      count: overdueOutsideCycle.length,
+      payables: overdueOutsideCycle.map((payable) => ({ payable })),
+    });
   }
-  if (dashboard.upcoming.length > 0) {
-    const upcomingTotal = dashboard.upcoming.length;
+  if (upcomingOutsideCycle.length > 0) {
+    const upcomingTotal = upcomingOutsideCycle.length;
     const hasMoreUpcoming = upcomingTotal > UPCOMING_PREVIEW_COUNT;
     const visibleUpcoming = upcomingShowAll
-      ? dashboard.upcoming
-      : dashboard.upcoming.slice(0, UPCOMING_PREVIEW_COUNT);
+      ? upcomingOutsideCycle
+      : upcomingOutsideCycle.slice(0, UPCOMING_PREVIEW_COUNT);
 
     billsItems.push({
-      kind: 'section',
+      kind: 'payable-group',
       title: 'Próximos pagamentos',
       count: upcomingTotal,
+      payables: visibleUpcoming.map((payable, index) => {
+        const isBeyondPreview = upcomingShowAll && index >= UPCOMING_PREVIEW_COUNT;
+        return {
+          payable,
+          animateEnter: isBeyondPreview,
+          enterIndex: isBeyondPreview ? index - UPCOMING_PREVIEW_COUNT : undefined,
+        };
+      }),
+      toggle: hasMoreUpcoming
+        ? {
+            showAll: !upcomingShowAll,
+            hiddenCount: upcomingTotal - UPCOMING_PREVIEW_COUNT,
+          }
+        : undefined,
     });
-
-    visibleUpcoming.forEach((p, index) => {
-      const isBeyondPreview = upcomingShowAll && index >= UPCOMING_PREVIEW_COUNT;
-      billsItems.push({
-        kind: 'payable',
-        payable: p,
-        animateEnter: isBeyondPreview,
-        enterIndex: isBeyondPreview ? index - UPCOMING_PREVIEW_COUNT : undefined,
-      });
-    });
-
-    if (hasMoreUpcoming) {
-      billsItems.push({ kind: upcomingShowAll ? 'upcoming-less' : 'upcoming-more' });
-    }
   }
-  if (dashboard.recentlyPaid.length > 0) {
+  if (paidOutsideCycle.length > 0) {
     billsItems.push({
-      kind: 'section',
+      kind: 'payable-group',
       title: 'Pagas recentemente',
-      count: dashboard.recentlyPaid.length,
+      count: paidOutsideCycle.length,
+      payables: paidOutsideCycle.map((payable) => ({ payable })),
     });
-    dashboard.recentlyPaid.forEach((p) => billsItems.push({ kind: 'payable', payable: p }));
   }
-  billsItems.push({ kind: 'templates-header' });
-  templates.forEach((t) => billsItems.push({ kind: 'template', template: t }));
+  if (templates.length > 0) {
+    billsItems.push({ kind: 'template-group', templates });
+  }
 
   function resetTemplateForm() {
     setName('');
@@ -351,6 +387,26 @@ export default function BillsScreen() {
     setPayCreditCardId(creditCards[0]?.id ?? null);
     setPaySheet(true);
   }
+
+  const allPayablesForFocus = useMemo(
+    () => [
+      ...cycleDashboard.obligationsUntilNextPay,
+      ...dashboard.overdue,
+      ...dashboard.upcoming,
+      ...dashboard.recentlyPaid,
+    ],
+    [cycleDashboard.obligationsUntilNextPay, dashboard]
+  );
+
+  const focusId = Array.isArray(focusPayableId)
+    ? focusPayableId[0]
+    : focusPayableId;
+
+  useEffect(() => {
+    if (!focusId || showPlaceholder) return;
+    const target = allPayablesForFocus.find((p) => p.id === focusId);
+    if (target) openPay(target);
+  }, [focusId, showPlaceholder, allPayablesForFocus]);
 
   async function applyInstanceEdits(instance: RecurringBillInstance): Promise<void> {
     const parsedDue = editDueDate;
@@ -527,10 +583,14 @@ export default function BillsScreen() {
     });
   }
 
+  const hasCycleObligations =
+    cycleDashboard.configured &&
+    cycleDashboard.obligationsUntilNextPay.length > 0;
   const isEmpty =
-    dashboard.overdue.length === 0 &&
-    dashboard.upcoming.length === 0 &&
-    dashboard.recentlyPaid.length === 0 &&
+    !hasCycleObligations &&
+    overdueOutsideCycle.length === 0 &&
+    upcomingOutsideCycle.length === 0 &&
+    paidOutsideCycle.length === 0 &&
     templates.length === 0;
 
   const isSkeleton = showPlaceholder && isEmpty;
@@ -546,86 +606,69 @@ export default function BillsScreen() {
         keyExtractor={(item) => {
           if (isSkeleton) return item as string;
           const row = item as ListItem;
-          if (row.kind === 'section') return `section-${row.title}`;
-          if (row.kind === 'payable') return row.payable.id;
-          if (row.kind === 'upcoming-more') return 'upcoming-more';
-          if (row.kind === 'upcoming-less') return 'upcoming-less';
-          if (row.kind === 'template') return `tpl-${row.template.id}`;
-          return 'templates-header';
+          if (row.kind === 'payable-group') return `payable-group-${row.title}`;
+          return 'template-group';
         }}
         contentContainerStyle={tabLayout.contentContainerStyle}
         ListHeaderComponent={
           isSkeleton ? (
             <TabListSkeletonHeader variant="bills" />
           ) : (
-            <View style={styles.headerBlock}>
-              <Text style={styles.screenTitle}>Pagamentos</Text>
-              <Text style={styles.screenSubtitle}>
-                Contas recorrentes e faturas de cartão
-              </Text>
-            </View>
+            <>
+              <TabScreenHeader
+                title="Compromissos"
+                subtitle="Obrigações do ciclo, contas recorrentes e faturas"
+              />
+              <CycleObligationsSection
+                dashboard={cycleDashboard}
+                onPressItem={openPay}
+                showOtherDivider={
+                  overdueOutsideCycle.length > 0 ||
+                  upcomingOutsideCycle.length > 0 ||
+                  paidOutsideCycle.length > 0 ||
+                  templates.length > 0
+                }
+              />
+            </>
           )
         }
         renderItem={({ item }) => {
           if (isSkeleton) return <TabListSkeletonRow variant="list" />;
           const row = item as ListItem;
-          if (row.kind === 'section') {
+          if (row.kind === 'payable-group') {
             return (
-              <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>{row.title}</Text>
-                <Text style={styles.sectionCount}>{row.count}</Text>
-              </View>
-            );
-          }
-          if (row.kind === 'upcoming-more' || row.kind === 'upcoming-less') {
-            const showAll = row.kind === 'upcoming-more';
-            const hiddenCount = dashboard.upcoming.length - UPCOMING_PREVIEW_COUNT;
-            return (
-              <UpcomingListToggle
-                showAll={showAll}
-                hiddenCount={hiddenCount}
-                onPress={() => {
-                  haptic.light();
-                  animateListLayout();
-                  setUpcomingShowAll(showAll);
-                }}
+              <PayableGroupSection
+                title={row.title}
+                count={row.count}
+                payables={row.payables}
+                toggle={
+                  row.toggle
+                    ? {
+                        ...row.toggle,
+                        onPress: () => {
+                          haptic.light();
+                          animateListLayout();
+                          setUpcomingShowAll(row.toggle!.showAll);
+                        },
+                      }
+                    : undefined
+                }
+                onPay={openPay}
+                onPress={openPay}
+                onUndo={promptUndoPayment}
+                onDelete={promptDeleteInstance}
               />
             );
-          }
-          if (row.kind === 'payable') {
-            const payableRow = (
-              <PayableSwipeRow
-                payable={row.payable}
-                onPay={() => openPay(row.payable)}
-                onPress={() => openPay(row.payable)}
-                onUndo={() => promptUndoPayment(row.payable)}
-                onDelete={() => promptDeleteInstance(row.payable)}
-              />
-            );
-            if (row.animateEnter) {
-              const delay = (row.enterIndex ?? 0) * UPCOMING_ENTER_STAGGER_MS;
-              return (
-                <Animated.View
-                  entering={FadeIn.duration(UPCOMING_ENTER_DURATION_MS).delay(delay)}
-                >
-                  {payableRow}
-                </Animated.View>
-              );
-            }
-            return payableRow;
-          }
-          if (row.kind === 'templates-header') {
-            return <Text style={styles.templatesTitle}>Templates</Text>;
           }
           return (
-            <TemplateRow
-              template={row.template}
-              onPress={() => openEditTemplate(row.template)}
-              onDelete={() => handleDeleteTemplate(row.template)}
+            <TemplateGroupSection
+              templates={row.templates}
+              onPress={openEditTemplate}
+              onDelete={handleDeleteTemplate}
             />
           );
         }}
-        ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
+        ItemSeparatorComponent={() => null}
         ListEmptyComponent={
           isSkeleton ? null : (
             <EmptyState
@@ -1010,132 +1053,6 @@ export default function BillsScreen() {
   );
 }
 
-function UpcomingListToggle({
-  showAll,
-  hiddenCount,
-  onPress,
-}: {
-  showAll: boolean;
-  hiddenCount: number;
-  onPress: () => void;
-}) {
-  const { animatedStyle, onPressIn, onPressOut } = usePressAnimation();
-
-  return (
-    <Pressable
-      onPress={onPress}
-      onPressIn={onPressIn}
-      onPressOut={onPressOut}
-      accessibilityRole="button"
-      accessibilityLabel={
-        showAll
-          ? `Mostrar todos, mais ${hiddenCount} pagamentos`
-          : 'Mostrar menos pagamentos'
-      }
-    >
-      <Animated.View entering={FadeIn.duration(UPCOMING_ENTER_DURATION_MS)}>
-        <Animated.View style={[styles.upcomingToggle, animatedStyle]}>
-          <Text style={styles.upcomingToggleText}>
-            {showAll ? 'Mostrar todos' : 'Mostrar menos'}
-          </Text>
-          <MaterialIcons
-            name={showAll ? 'expand-more' : 'expand-less'}
-            size={20}
-            color={colors.primary}
-          />
-        </Animated.View>
-      </Animated.View>
-    </Pressable>
-  );
-}
-
-function PayableSwipeRow({
-  payable,
-  onPay,
-  onPress,
-  onUndo,
-  onDelete,
-}: {
-  payable: PayableItem;
-  onPay: () => void;
-  onPress: () => void;
-  onUndo: () => void;
-  onDelete: () => void;
-}) {
-  const isPaid = payable.status === 'paid';
-  const canDeleteInstance =
-    !isPaid && payable.sourceType === 'recurring_bill';
-
-  return (
-    <Swipeable
-      renderRightActions={() =>
-        isPaid ? (
-          <Pressable style={styles.swipeUndo} onPress={onUndo}>
-            <MaterialIcons name="undo" size={22} color="#fff" />
-            <Text style={styles.swipeUndoText}>Desfazer</Text>
-          </Pressable>
-        ) : canDeleteInstance ? (
-          <View style={styles.swipeActionsRow}>
-            <Pressable style={styles.swipeDelete} onPress={onDelete}>
-              <MaterialIcons name="delete-outline" size={22} color="#fff" />
-              <Text style={styles.swipeDeleteText}>Excluir</Text>
-            </Pressable>
-            <Pressable style={styles.swipePay} onPress={onPay}>
-              <MaterialIcons name="check" size={22} color="#000" />
-              <Text style={styles.swipePayText}>Pagar</Text>
-            </Pressable>
-          </View>
-        ) : (
-          <Pressable style={styles.swipePay} onPress={onPay}>
-            <MaterialIcons name="check" size={22} color="#000" />
-            <Text style={styles.swipePayText}>Pagar</Text>
-          </Pressable>
-        )
-      }
-      overshootRight={false}
-      onSwipeableOpen={() => haptic.light()}
-    >
-      <PayableRow item={payable} onPress={onPress} />
-    </Swipeable>
-  );
-}
-
-function TemplateRow({
-  template,
-  onPress,
-  onDelete,
-}: {
-  template: RecurringBillTemplate;
-  onPress: () => void;
-  onDelete: () => void;
-}) {
-  const { animatedStyle, onPressIn, onPressOut } = usePressAnimation();
-
-  return (
-    <Pressable onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut}>
-      <Animated.View style={animatedStyle}>
-        <SurfaceCard style={styles.templateRow}>
-          <View style={styles.templateInfo}>
-            <Text style={[styles.billName, !template.active && styles.inactive]}>
-              {template.name}
-            </Text>
-            <Text style={styles.billMeta}>
-              {template.billType === 'fixed' ? 'Fixa' : 'Variável'} · dia{' '}
-              {template.dueDay}
-              {template.remindersEnabled
-                ? ` · lembrete ${template.reminderDaysBefore}d`
-                : ''}
-            </Text>
-          </View>
-          <Pressable onPress={onDelete} hitSlop={12}>
-            <MaterialIcons name="delete-outline" size={20} color={colors.textSubtle} />
-          </Pressable>
-        </SurfaceCard>
-      </Animated.View>
-    </Pressable>
-  );
-}
-
 function Chip({
   label,
   selected,
@@ -1182,97 +1099,6 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: font.sm,
   },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: spacing.md,
-    marginBottom: spacing.xs,
-  },
-  sectionTitle: {
-    color: colors.textMuted,
-    fontSize: font.sm,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-  },
-  sectionCount: {
-    color: colors.textSubtle,
-    fontSize: font.sm,
-  },
-  upcomingToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    paddingVertical: spacing.sm,
-    marginTop: spacing.xs,
-  },
-  upcomingToggleText: {
-    color: colors.primary,
-    fontSize: font.sm,
-    fontWeight: '600',
-  },
-  templatesTitle: {
-    color: colors.textMuted,
-    fontSize: font.sm,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-    marginTop: spacing.lg,
-    marginBottom: spacing.xs,
-  },
-  billRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.sm + 2,
-  },
-  statusDot: { width: 8, height: 8, borderRadius: 4 },
-  billInfo: { flex: 1, gap: 2 },
-  billName: { color: colors.text, fontSize: font.md, fontWeight: '500' },
-  billMeta: { color: colors.textMuted, fontSize: font.sm },
-  billAmount: { color: colors.text, fontSize: font.md, fontWeight: '600' },
-  templateRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: spacing.sm,
-  },
-  templateInfo: { flex: 1, gap: 2 },
-  inactive: { opacity: 0.5 },
-  swipeActionsRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginLeft: spacing.sm,
-  },
-  swipePay: {
-    backgroundColor: colors.income,
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: 80,
-    borderRadius: radius.lg,
-    gap: 4,
-  },
-  swipePayText: { color: '#000', fontSize: font.sm, fontWeight: '600' },
-  swipeDelete: {
-    backgroundColor: colors.expense,
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: 80,
-    borderRadius: radius.lg,
-    gap: 4,
-  },
-  swipeDeleteText: { color: '#fff', fontSize: font.sm, fontWeight: '600' },
-  swipeUndo: {
-    backgroundColor: colors.expense,
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: 88,
-    borderRadius: radius.lg,
-    marginLeft: spacing.sm,
-    gap: 4,
-  },
-  swipeUndoText: { color: '#fff', fontSize: font.sm, fontWeight: '600' },
   sheetContent: { padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
   sheetTitle: { color: colors.text, fontSize: font.xl, fontWeight: '700' },
   sheetSubtitle: { color: colors.textMuted, fontSize: font.sm, marginTop: -spacing.sm },

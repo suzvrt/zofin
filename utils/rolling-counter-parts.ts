@@ -6,6 +6,8 @@ const currencyFormatter = new Intl.NumberFormat('pt-BR', {
 export type DigitSlot = {
   key: string;
   digit: number;
+  /** Dígito de partida na transição (0 = rolar desde o topo). */
+  fromDigit: number;
   columnIndex: number;
 };
 
@@ -13,13 +15,46 @@ export type CounterPart =
   | { kind: 'static'; text: string }
   | { kind: 'digit'; slot: DigitSlot };
 
-export function buildCounterParts(value: number): {
+function extractDigitValues(value: number): number[] {
+  const formatted = currencyFormatter.formatToParts(value);
+  const digits: number[] = [];
+  for (const segment of formatted) {
+    if (segment.type === 'integer' || segment.type === 'fraction') {
+      for (const char of segment.value) {
+        digits.push(Number(char));
+      }
+    }
+  }
+  return digits;
+}
+
+/** Alinha colunas de dígitos pela direita (centavos alinhados). */
+function alignDigitFromValues(
+  toDigits: number[],
+  fromValue?: number
+): number[] {
+  if (fromValue == null) return toDigits.map(() => 0);
+  const fromDigits = extractDigitValues(fromValue);
+  const len = toDigits.length;
+  const result: number[] = [];
+  for (let i = 0; i < len; i++) {
+    const fromIdx = fromDigits.length - len + i;
+    result.push(fromIdx >= 0 ? fromDigits[fromIdx]! : 0);
+  }
+  return result;
+}
+
+export function buildCounterParts(
+  value: number,
+  fromValue?: number
+): {
   parts: CounterPart[];
   totalDigitColumns: number;
 } {
   const formatted = currencyFormatter.formatToParts(value);
   const parts: CounterPart[] = [];
   let columnIndex = 0;
+  const toDigits: number[] = [];
 
   const pushStatic = (text: string) => {
     const last = parts[parts.length - 1];
@@ -42,11 +77,14 @@ export function buildCounterParts(value: number): {
       case 'integer':
       case 'fraction':
         for (const char of segment.value) {
+          const digit = Number(char);
+          toDigits.push(digit);
           parts.push({
             kind: 'digit',
             slot: {
               key: `d-${columnIndex}`,
-              digit: Number(char),
+              digit,
+              fromDigit: 0,
               columnIndex,
             },
           });
@@ -55,6 +93,15 @@ export function buildCounterParts(value: number): {
         break;
       default:
         break;
+    }
+  }
+
+  const fromDigits = alignDigitFromValues([...toDigits], fromValue);
+  let digitIdx = 0;
+  for (const part of parts) {
+    if (part.kind === 'digit') {
+      part.slot.fromDigit = fromDigits[digitIdx] ?? 0;
+      digitIdx += 1;
     }
   }
 

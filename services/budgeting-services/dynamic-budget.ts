@@ -6,7 +6,7 @@ import {
   resolveEffectiveIncome,
 } from '@/services/budgeting-helpers';
 import { getActiveMonthlyBudgetPlan } from '@/services/budgeting-services/monthly-budget-plan';
-import { getGoalEligibleTransactions } from '@/services/analytics-helpers';
+import { getGoalEligibleTransactions } from '@/services/analytics-helpers/monthly-spending';
 import { getCurrentMonthPeriod } from '@/services/financial/analytics';
 import type { DynamicBudgetSnapshot } from '@/types/budgeting';
 

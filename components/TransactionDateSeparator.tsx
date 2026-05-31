@@ -1,17 +1,20 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, font, spacing } from '@/constants/theme';
+import { groupedListStyles } from '@/components/list/grouped-list-styles';
+import { spacing } from '@/constants/theme';
 
 type Props = {
   label: string;
   lineColor: string;
+  /** First date group after list header — slightly less top margin. */
+  first?: boolean;
 };
 
-export function TransactionDateSeparator({ label, lineColor }: Props) {
+export function TransactionDateSeparator({ label, lineColor, first }: Props) {
   return (
-    <View style={styles.root}>
-      <Text style={styles.label}>{label}</Text>
+    <View style={[styles.root, first ? styles.first : styles.default]}>
+      <Text style={[groupedListStyles.sectionTitle, styles.label]}>{label}</Text>
       <View style={[styles.line, { backgroundColor: lineColor }]} />
     </View>
   );
@@ -22,13 +25,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    marginTop: spacing.md,
-    marginBottom: spacing.xs,
+  },
+  default: {
+    marginTop: spacing.sm,
+  },
+  first: {
+    marginTop: spacing.xs,
   },
   label: {
-    color: colors.textMuted,
-    fontSize: font.sm,
-    fontWeight: '600',
+    textTransform: 'none',
+    letterSpacing: 0,
     flexShrink: 0,
   },
   line: {

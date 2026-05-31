@@ -8,9 +8,11 @@ import { haptic } from '@/utils/haptics';
 
 type Props = {
   onPress: () => void;
+  /** Quando false, não aplica posição absoluta (uso dentro de um container posicionado). */
+  floating?: boolean;
 };
 
-export function FAB({ onPress }: Props) {
+export function FAB({ onPress, floating = true }: Props) {
   const { animatedStyle, onPressIn, onPressOut } = usePressAnimation();
 
   function handlePress() {
@@ -23,7 +25,7 @@ export function FAB({ onPress }: Props) {
       onPress={handlePress}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
-      style={styles.pressable}
+      style={[styles.pressable, !floating && styles.pressableEmbedded]}
     >
       <Animated.View style={[styles.fab, animatedStyle]}>
         <MaterialIcons name="add" size={28} color="#000" />
@@ -37,6 +39,11 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 24,
     right: 24,
+  },
+  pressableEmbedded: {
+    position: 'relative',
+    bottom: undefined,
+    right: undefined,
   },
   fab: {
     width: 56,

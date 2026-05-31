@@ -48,6 +48,7 @@ import { getInstallmentPreview } from '@/services/financial/installment-preview'
 import type { Account, CreditCard, Investment, TransactionType } from '@/types';
 import { todayIso } from '@/utils/date-input';
 import { centsToReaisOrNull } from '@/utils/currency';
+import { QrScanEntryLink } from '@/components/qr-scanner/QrScanEntryLink';
 
 export type NewTransactionPreset = {
   /** Atalho: pré-seleciona cartão e restringe ao fluxo de crédito. */
@@ -373,6 +374,10 @@ export function NewTransactionSheet({ visible, onClose, onCreated, preset }: Pro
     <AppBottomSheet visible={visible} onClose={handleClose}>
       <FormAnimatedLayout style={styles.sheetContent}>
         <Text style={styles.sheetTitle}>Nova transação</Text>
+
+        {sheetMode === 'expense' && !lockCredit && (
+          <QrScanEntryLink onBeforeNavigate={handleClose} />
+        )}
 
         {!lockCredit && (
           <View style={styles.typeToggle}>

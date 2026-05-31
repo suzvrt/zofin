@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, LayoutAnimation, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 
@@ -10,16 +10,21 @@ import {
 import { EmptyState } from '@/components/EmptyState';
 import { ForecastRow } from '@/components/forecasting/ForecastRow';
 import { FinancialActivityRow } from '@/components/FinancialActivityRow';
+import { LoadMoreRow } from '@/components/list/LoadMoreRow';
 import { ScreenContainer } from '@/components/navigation/ScreenContainer';
 import { TransactionDateSeparator } from '@/components/TransactionDateSeparator';
 import { canCategorizeTransactionType } from '@/constants/financial-transaction';
+import { LIST_PAGE_INITIAL, LIST_PAGE_MORE } from '@/constants/list-pagination';
 import { colors, font, spacing } from '@/constants/theme';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { useTransactionDelete } from '@/hooks/useTransactionDelete';
 import { MAX_PROJECTION_HORIZON_DAYS } from '@/services/forecasting/horizon';
 import { cancelFutureTransaction } from '@/services/forecasting';
-import type { UpcomingLedgerEntry } from '@/services/financial';
-import { loadUpcomingLedgerPreview } from '@/services/tab-prefetch';
+import {
+  getUpcomingLedgerEntries,
+  getUpcomingLedgerTotalCount,
+  type UpcomingLedgerEntry,
+} from '@/services/financial';
 import { economicTransactionToCategorizeTarget } from '@/utils/categorization';
 import {
   buildUpcomingListWithDateSections,
@@ -27,36 +32,70 @@ import {
 } from '@/utils/transaction-list-sections';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
 import type { FutureTransactionOccurrence } from '@/types/forecasting';
+import { haptic } from '@/utils/haptics';
+
+const UPCOMING_HORIZON_DAYS = 90;
+
+function animateListLayout() {
+  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+}
 
 export default function UpcomingTransactionsScreen() {
   const router = useRouter();
   const { confirm } = useConfirmDialog();
   const { listStyle, dividerColor, ScreenBackdrop } = useGlassScreen();
   const [entries, setEntries] = useState<UpcomingLedgerEntry[]>([]);
+  const [entriesTotal, setEntriesTotal] = useState(0);
+  const [listLimit, setListLimit] = useState(LIST_PAGE_INITIAL);
   const [categorizeTarget, setCategorizeTarget] = useState<CategorizeTarget | null>(null);
 
-  const load = useCallback(() => {
-    setEntries(loadUpcomingLedgerPreview());
+  const load = useCallback((limit: number) => {
+    setEntries(
+      getUpcomingLedgerEntries({
+        limit,
+        horizonDays: UPCOMING_HORIZON_DAYS,
+      })
+    );
+    setEntriesTotal(getUpcomingLedgerTotalCount(UPCOMING_HORIZON_DAYS));
   }, []);
 
   useFocusEffect(
     useCallback(() => {
-      load();
+      setListLimit(LIST_PAGE_INITIAL);
+      load(LIST_PAGE_INITIAL);
     }, [load])
   );
 
   const refresh = useCallback(() => {
-    load();
-  }, [load]);
+    load(listLimit);
+  }, [load, listLimit]);
 
   const { promptDeleteEconomic } = useTransactionDelete(refresh);
 
+  const canLoadMore = entries.length < entriesTotal;
+  const loadMoreBatch = useMemo(
+    () => Math.min(LIST_PAGE_MORE, entriesTotal - entries.length),
+    [entries.length, entriesTotal]
+  );
+
   const listItems = useMemo(
-    () => buildUpcomingListWithDateSections(entries),
-    [entries]
+    () =>
+      buildUpcomingListWithDateSections(entries, {
+        loadMoreBatch: canLoadMore ? loadMoreBatch : undefined,
+      }),
+    [entries, canLoadMore, loadMoreBatch]
   );
 
   const horizonMonths = Math.round(MAX_PROJECTION_HORIZON_DAYS / 30);
+
+  const handleLoadMore = useCallback(() => {
+    const nextLimit = listLimit + LIST_PAGE_MORE;
+    if (nextLimit <= listLimit || entries.length >= entriesTotal) return;
+    haptic.light();
+    animateListLayout();
+    setListLimit(nextLimit);
+    load(nextLimit);
+  }, [listLimit, entries.length, entriesTotal, load]);
 
   function confirmDeleteProjection(item: FutureTransactionOccurrence) {
     if (item.source !== 'future_transaction') return;
@@ -67,7 +106,8 @@ export default function UpcomingTransactionsScreen() {
       destructive: true,
       onConfirm: () => {
         cancelFutureTransaction(item.sourceId);
-        load();
+        setListLimit(LIST_PAGE_INITIAL);
+        load(LIST_PAGE_INITIAL);
       },
     });
   }
@@ -82,6 +122,10 @@ export default function UpcomingTransactionsScreen() {
           data={listItems}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.content}
+          initialNumToRender={12}
+          maxToRenderPerBatch={12}
+          windowSize={7}
+          updateCellsBatchingPeriod={50}
           ListHeaderComponent={
             <Text style={styles.disclaimer}>
               Parcelas do cartão e projeções que ainda não entraram no extrato. Horizonte
@@ -89,6 +133,10 @@ export default function UpcomingTransactionsScreen() {
             </Text>
           }
           renderItem={({ item }) => {
+            if (item.kind === 'load-more') {
+              return <LoadMoreRow batchSize={item.batchSize} onPress={handleLoadMore} />;
+            }
+
             if (item.kind === 'date') {
               return (
                 <TransactionDateSeparator label={item.label} lineColor={dividerColor} />
@@ -133,7 +181,6 @@ export default function UpcomingTransactionsScreen() {
               </View>
             );
           }}
-          ItemSeparatorComponent={() => null}
           ListEmptyComponent={
             <EmptyState
               icon="event"

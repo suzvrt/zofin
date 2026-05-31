@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+﻿import React, { useCallback, useMemo, useState } from 'react';
 import {
   FlatList,
   LayoutAnimation,
@@ -8,8 +8,8 @@ import {
   View,
 } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { Stack } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 
 import {
@@ -17,6 +17,9 @@ import {
   type CategorizeTarget,
 } from '@/components/CategorizeTransactionSheet';
 import { EmptyState } from '@/components/EmptyState';
+import { GroupedListCard } from '@/components/list/GroupedListCard';
+import { GroupedListItem } from '@/components/list/GroupedListItem';
+import { GroupedListSection } from '@/components/list/GroupedListSection';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { TransactionDateSeparator } from '@/components/TransactionDateSeparator';
 import {
@@ -41,10 +44,9 @@ import {
 import { FinancialActivityRow } from '@/components/FinancialActivityRow';
 import { FAB } from '@/components/FAB';
 import { NewTransactionSheet } from '@/components/NewTransactionSheet';
-import { tabScreenTitleBlock } from '@/constants/tab-screen-layout';
+import { ScreenContainer } from '@/components/navigation/ScreenContainer';
 import { colors, font, radius, spacing } from '@/constants/theme';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
-import { useTabScreenLayout } from '@/hooks/useTabScreenLayout';
 import { canCategorizeTransactionType } from '@/constants/financial-transaction';
 import type { EconomicTransaction } from '@/types';
 import { useTransactionDelete } from '@/hooks/useTransactionDelete';
@@ -135,10 +137,14 @@ function LoadMoreButton({ batchSize, onPress }: { batchSize: number; onPress: ()
   );
 }
 
-export default function TransactionsScreen() {
+export default function HistoryScreen() {
   const router = useRouter();
   const { listStyle, dividerColor, ScreenBackdrop } = useGlassScreen();
-  const tabLayout = useTabScreenLayout({ listGap: true });
+  const listContentStyle = {
+    paddingHorizontal: spacing.md,
+    paddingBottom: 100,
+    gap: spacing.sm,
+  };
   const initial = getTabCache<TransactionsTabCache>('transactions');
   const [transactions, setTransactions] = useState<EconomicTransaction[]>(
     initial?.transactions ?? []
@@ -194,6 +200,26 @@ export default function TransactionsScreen() {
     [transactions, loadMoreBaseline, canLoadMore, loadMoreBatch]
   );
 
+  const firstDateGroupId = useMemo(
+    () => transactionListItems.find((row) => row.kind === 'date-group')?.id,
+    [transactionListItems]
+  );
+
+  const handleTransactionPress = useCallback(
+    (tx: EconomicTransaction) => {
+      const target = economicTransactionToCategorizeTarget(tx);
+      if (target && canCategorizeTransactionType(tx.transactionType)) {
+        setCategorizeTarget(target);
+        return;
+      }
+      if (tx.source === 'account') {
+        haptic.select();
+        router.push(`/transaction/${tx.sourceId}`);
+      }
+    },
+    [router]
+  );
+
   const listHeader = useMemo(() => {
     if (isSkeleton) {
       return <TabListSkeletonHeader variant="transactions" />;
@@ -201,8 +227,6 @@ export default function TransactionsScreen() {
 
     return (
       <View style={styles.headerBlock}>
-        <Text style={styles.screenTitle}>Transações</Text>
-
         <View style={styles.shortcutsRow}>
           {hasUpcoming ? (
             <View style={styles.shortcutCell}>
@@ -227,17 +251,19 @@ export default function TransactionsScreen() {
   }, [isSkeleton, hasUpcoming, router]);
 
   return (
-    <SafeAreaView style={styles.safe} edges={tabLayout.safeEdges}>
-      {ScreenBackdrop ? <ScreenBackdrop /> : null}
-      <FlatList
-        style={[tabLayout.listStyle, listStyle]}
-        data={isSkeleton ? skeletonKeys : transactionListItems}
-        keyExtractor={(item) =>
-          isSkeleton ? (item as string) : (item as TransactionListRow).id
-        }
-        contentContainerStyle={tabLayout.contentContainerStyle}
-        {...tabLayout.flatListProps}
-        ListHeaderComponent={listHeader}
+    <>
+      <Stack.Screen options={{ title: 'Histórico' }} />
+      <ScreenContainer>
+        {ScreenBackdrop ? <ScreenBackdrop /> : null}
+        <FlatList
+          style={[styles.list, listStyle]}
+          data={isSkeleton ? skeletonKeys : transactionListItems}
+          keyExtractor={(item) =>
+            isSkeleton ? (item as string) : (item as TransactionListRow).id
+          }
+          contentContainerStyle={listContentStyle}
+          contentInsetAdjustmentBehavior="never"
+          ListHeaderComponent={listHeader}
         renderItem={({ item }) => {
           if (isSkeleton) return <TabListSkeletonRow variant="list" />;
           const row = item as TransactionListRow;
@@ -246,37 +272,41 @@ export default function TransactionsScreen() {
             return <LoadMoreButton batchSize={row.batchSize} onPress={handleLoadMore} />;
           }
 
-          if (row.kind === 'date') {
+          if (row.kind === 'date-group') {
             return (
               <ListEnterFade animateEnter={row.animateEnter} enterIndex={row.enterIndex}>
-                <TransactionDateSeparator label={row.label} lineColor={dividerColor} />
+                <GroupedListSection standalone loose>
+                  <TransactionDateSeparator
+                    label={row.label}
+                    lineColor={dividerColor}
+                    first={row.id === firstDateGroupId}
+                  />
+                  <GroupedListCard>
+                    {row.items.map((tx, index) => (
+                      <GroupedListItem
+                        key={tx.id}
+                        isFirst={index === 0}
+                        onPress={() => handleTransactionPress(tx)}
+                        onLongPress={() => promptDeleteEconomic(tx)}
+                        accessibilityHint="Mantenha pressionado para excluir"
+                      >
+                        <FinancialActivityRow
+                          layout="grouped"
+                          variant="economic"
+                          item={tx}
+                          showDateInMeta={false}
+                          showLeadingIcon
+                          interactive
+                        />
+                      </GroupedListItem>
+                    ))}
+                  </GroupedListCard>
+                </GroupedListSection>
               </ListEnterFade>
             );
           }
 
-          const tx = row.item;
-          const target = economicTransactionToCategorizeTarget(tx);
-          const content = (
-            <View style={styles.transactionRow}>
-              <FinancialActivityRow
-                variant="economic"
-                item={tx}
-                showDateInMeta={false}
-                onPress={
-                  target && canCategorizeTransactionType(tx.transactionType)
-                    ? () => setCategorizeTarget(target)
-                    : undefined
-                }
-                onLongPress={() => promptDeleteEconomic(tx)}
-              />
-            </View>
-          );
-
-          return (
-            <ListEnterFade animateEnter={row.animateEnter} enterIndex={row.enterIndex}>
-              {content}
-            </ListEnterFade>
-          );
+          return null;
         }}
         ListEmptyComponent={
           isSkeleton ? null : transactions.length === 0 ? (
@@ -311,21 +341,17 @@ export default function TransactionsScreen() {
         onClose={() => setCategorizeTarget(null)}
         onSaved={refresh}
       />
-    </SafeAreaView>
+      </ScreenContainer>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+  list: { flex: 1, backgroundColor: colors.background },
   headerBlock: {
     gap: spacing.md,
     marginBottom: spacing.sm,
-  },
-  screenTitle: {
-    ...tabScreenTitleBlock,
-    color: colors.text,
-    fontSize: font.xxl,
-    fontWeight: '700',
+    paddingTop: spacing.sm,
   },
   shortcutsRow: {
     flexDirection: 'row',
@@ -389,8 +415,5 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontSize: font.sm,
     fontWeight: '600',
-  },
-  transactionRow: {
-    marginBottom: spacing.sm,
   },
 });

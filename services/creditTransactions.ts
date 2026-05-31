@@ -9,32 +9,56 @@ function newGroupId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
-export function getCreditTransactionsByInvoice(invoiceId: number): CreditTransaction[] {
-  return db.getAllSync<CreditTransaction>(
-    `SELECT ct.*, i.competence, c.name AS categoryName
-     FROM credit_transactions ct
-     JOIN invoices i ON i.id = ct.invoiceId
-     LEFT JOIN categories c ON c.id = ct.categoryId
-     WHERE ct.invoiceId = ?
-     ORDER BY ct.purchaseDate DESC, ct.installmentNumber DESC`,
-    [invoiceId]
+export function getCreditTransactionCountByCard(creditCardId: number): number {
+  const row = db.getFirstSync<{ count: number }>(
+    `SELECT COUNT(*) AS count FROM credit_transactions WHERE creditCardId = ?`,
+    [creditCardId]
   );
+  return row?.count ?? 0;
 }
 
 export function getCreditTransactionsByCard(
   creditCardId: number,
-  limit = 100
+  limit?: number
 ): CreditTransaction[] {
-  return db.getAllSync<CreditTransaction>(
-    `SELECT ct.*, i.competence, c.name AS categoryName
+  const baseSql = `SELECT ct.*, i.competence, c.name AS categoryName
      FROM credit_transactions ct
      JOIN invoices i ON i.id = ct.invoiceId
      LEFT JOIN categories c ON c.id = ct.categoryId
      WHERE ct.creditCardId = ?
-     ORDER BY ct.purchaseDate DESC, ct.installmentNumber DESC
-     LIMIT ?`,
-    [creditCardId, limit]
+     ORDER BY ct.purchaseDate DESC, ct.installmentNumber DESC`;
+
+  if (limit != null && limit > 0) {
+    return db.getAllSync<CreditTransaction>(`${baseSql} LIMIT ?`, [creditCardId, limit]);
+  }
+
+  return db.getAllSync<CreditTransaction>(baseSql, [creditCardId]);
+}
+
+export function getCreditTransactionCountByInvoice(invoiceId: number): number {
+  const row = db.getFirstSync<{ count: number }>(
+    `SELECT COUNT(*) AS count FROM credit_transactions WHERE invoiceId = ?`,
+    [invoiceId]
   );
+  return row?.count ?? 0;
+}
+
+export function getCreditTransactionsByInvoice(
+  invoiceId: number,
+  limit?: number
+): CreditTransaction[] {
+  const baseSql = `SELECT ct.*, i.competence, c.name AS categoryName
+     FROM credit_transactions ct
+     JOIN invoices i ON i.id = ct.invoiceId
+     LEFT JOIN categories c ON c.id = ct.categoryId
+     WHERE ct.invoiceId = ?
+     ORDER BY ct.purchaseDate DESC, ct.installmentNumber DESC`;
+
+  if (limit != null && limit > 0) {
+    return db.getAllSync<CreditTransaction>(`${baseSql} LIMIT ?`, [invoiceId, limit]);
+  }
+
+  return db.getAllSync<CreditTransaction>(baseSql, [invoiceId]);
 }
 
 export function getCreditTransaction(id: number): CreditTransaction | null {

@@ -2,6 +2,8 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 
+import { GroupedListRow } from '@/components/list/GroupedListRow';
+import { LEADING_ICON_SIZE } from '@/components/list/grouped-list-styles';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { PressableCard } from '@/components/PressableCard';
 import {
@@ -25,17 +27,33 @@ function isIncomeLike(
   return balanceType === 'income';
 }
 
+function transactionIconName(
+  transactionType: FinancialTransactionType,
+  isIncome: boolean,
+  isTransfer: boolean
+): React.ComponentProps<typeof MaterialIcons>['name'] {
+  if (isTransfer) return 'swap-horiz';
+  if (transactionType === 'invoice_payment') return 'credit-card';
+  if (transactionType === 'credit_card_purchase') return 'shopping-bag';
+  return isIncome ? 'arrow-downward' : 'arrow-upward';
+}
+
 type RowProps = {
   onPress?: () => void;
   onLongPress?: () => void;
   /** Quando false, omite a data da linha de meta (lista já tem separador por dia). */
   showDateInMeta?: boolean;
+  /** `grouped` renderiza só o conteúdo da linha (sem card/pressable). */
+  layout?: 'standalone' | 'grouped';
+  showLeadingIcon?: boolean;
+  interactive?: boolean;
 } & (
   | { variant: 'account'; item: Transaction }
   | { variant: 'economic'; item: EconomicTransaction }
 );
 
 export function FinancialActivityRow(props: RowProps) {
+  const layout = props.layout ?? 'standalone';
   const transactionType =
     props.variant === 'account' ? props.item.transactionType : props.item.transactionType;
   const balanceType =
@@ -97,9 +115,44 @@ export function FinancialActivityRow(props: RowProps) {
   const isFutureLedger =
     props.variant === 'economic' && isFutureEconomicTransaction(props.item);
   const showUncategorized =
-    props.onPress != null &&
     (transactionType === 'expense' || transactionType === 'credit_card_purchase') &&
     !categoryName;
+
+  const subtitle = showUncategorized
+    ? 'Sem categoria · toque para definir'
+    : isFutureLedger
+      ? 'Lançamento futuro · ainda não no extrato'
+      : (transactionType !== 'expense' && transactionType !== 'income') ||
+          isAnalyticsExcluded
+        ? `${typeLabel}${isAnalyticsExcluded ? ' · não entra em gastos' : ''}`
+        : transactionType === 'income'
+          ? 'Receita · não entra em metas de gasto'
+          : undefined;
+
+  const iconName = transactionIconName(transactionType, isIncome, isTransfer);
+  const iconColor = isIncome ? colors.income : colors.expense;
+  const amountLabel = `${isIncome ? '+' : '-'} ${formatCurrency(amount)}`;
+
+  if (layout === 'grouped') {
+    return (
+      <GroupedListRow
+        showLeadingIcon={props.showLeadingIcon ?? true}
+        interactive={props.interactive ?? true}
+        leadingIcon={
+          props.showLeadingIcon !== false ? (
+            <MaterialIcons name={iconName} size={LEADING_ICON_SIZE} color={iconColor} />
+          ) : undefined
+        }
+        title={description}
+        meta={metaParts.join(' · ')}
+        subtitle={subtitle}
+        amount={amountLabel}
+        amountColor={iconColor}
+        titleStyle={isFutureLedger ? styles.futureTitle : undefined}
+        subtitleStyle={showUncategorized ? styles.uncategorizedGrouped : undefined}
+      />
+    );
+  }
 
   const content = (
     <>
@@ -113,21 +166,7 @@ export function FinancialActivityRow(props: RowProps) {
           },
         ]}
       >
-        <MaterialIcons
-          name={
-            isTransfer
-              ? 'swap-horiz'
-              : transactionType === 'invoice_payment'
-                ? 'credit-card'
-                : transactionType === 'credit_card_purchase'
-                  ? 'shopping-bag'
-                  : isIncome
-                    ? 'arrow-downward'
-                    : 'arrow-upward'
-          }
-          size={18}
-          color={isIncome ? colors.income : colors.expense}
-        />
+        <MaterialIcons name={iconName} size={18} color={iconColor} />
       </View>
       <View style={styles.txInfo}>
         <Text style={styles.txDesc} numberOfLines={1}>
@@ -136,7 +175,7 @@ export function FinancialActivityRow(props: RowProps) {
         <Text style={styles.txMeta} numberOfLines={1}>
           {metaParts.join(' · ')}
         </Text>
-        {showUncategorized ? (
+        {showUncategorized && props.onPress != null ? (
           <Text style={styles.uncategorized} numberOfLines={1}>
             Sem categoria · toque para definir
           </Text>
@@ -157,14 +196,7 @@ export function FinancialActivityRow(props: RowProps) {
           </Text>
         ) : null}
       </View>
-      <Text
-        style={[
-          styles.txAmount,
-          { color: isIncome ? colors.income : colors.expense },
-        ]}
-      >
-        {isIncome ? '+' : '-'} {formatCurrency(amount)}
-      </Text>
+      <Text style={[styles.txAmount, { color: iconColor }]}>{amountLabel}</Text>
     </>
   );
 
@@ -202,6 +234,9 @@ const styles = StyleSheet.create({
   txRowFuture: {
     opacity: 0.88,
   },
+  futureTitle: {
+    opacity: 0.88,
+  },
   txIcon: {
     width: 36,
     height: 36,
@@ -214,5 +249,6 @@ const styles = StyleSheet.create({
   txMeta: { color: colors.textMuted, fontSize: font.sm },
   txTag: { color: colors.textSubtle, fontSize: font.sm },
   uncategorized: { color: colors.primary, fontSize: font.sm, opacity: 0.85 },
+  uncategorizedGrouped: { color: colors.primary, opacity: 0.85 },
   txAmount: { fontSize: font.md, fontWeight: '600' },
 });

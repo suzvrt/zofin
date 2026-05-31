@@ -11,6 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 
 import Animated from 'react-native-reanimated';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { AppBottomSheet } from '@/components/AppBottomSheet';
 import { Button } from '@/components/Button';
 import { CurrencyInput } from '@/components/CurrencyInput';
@@ -67,6 +68,8 @@ function applyAccountsCache(
 }
 
 export default function AccountsScreen() {
+  const router = useRouter();
+  const params = useLocalSearchParams<{ edit?: string }>();
   const { listStyle, ScreenBackdrop } = useGlassScreen();
   const tabLayout = useTabScreenLayout({ listGap: true });
   const { confirm, alert } = useConfirmDialog();
@@ -134,6 +137,20 @@ export default function AccountsScreen() {
     );
     setSheetVisible(true);
   }
+
+  // Deep link from details screen: / (tabs)/accounts?edit=<id>
+  React.useEffect(() => {
+    const raw = params.edit;
+    if (!raw) return;
+    const id = Number(raw);
+    if (!Number.isFinite(id)) return;
+    const found = accounts.find((a) => a.id === id);
+    if (found) {
+      openEdit(found);
+    }
+    router.setParams({ edit: undefined });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.edit, accounts]);
 
   function handleClose() {
     Keyboard.dismiss();
@@ -291,7 +308,7 @@ export default function AccountsScreen() {
             <AccountRow
               item={item as Account}
               cdiPercent={cdiPercent}
-              onPress={() => openEdit(item as Account)}
+              onPress={() => router.push(`/account/${(item as Account).id}`)}
             />
           )
         }

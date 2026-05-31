@@ -248,8 +248,8 @@ export default function BudgetScreen() {
 
   function handleDelete(goal: SpendingGoal) {
     confirm({
-      title: 'Excluir meta',
-      message: 'Deseja remover esta meta de gastos?',
+      title: 'Excluir limite',
+      message: 'Deseja remover este limite de gasto?',
       confirmLabel: 'Excluir',
       destructive: true,
       onConfirm: () => {
@@ -263,7 +263,7 @@ export default function BudgetScreen() {
     <>
       <Stack.Screen
         options={{
-          title: 'Orçamento',
+          title: 'Poupança e limites',
           headerRight: () => (
             <StackHeaderButton
               edge="trailing"
@@ -311,7 +311,7 @@ export default function BudgetScreen() {
 
               {progress.length > 0 && (
                 <SurfaceCard style={styles.progressCard}>
-                <Text style={styles.sectionLabel}>Metas por categoria</Text>
+                <Text style={styles.sectionLabel}>Limites de gasto por categoria</Text>
                 {progress.map((p) => (
                   <GoalProgressBar key={p.goal.id} progress={p} />
                 ))}
@@ -339,7 +339,7 @@ export default function BudgetScreen() {
           goals.length === 0 ? (
             <EmptyState
               icon="flag"
-              message="Nenhuma meta por categoria"
+              message="Nenhum limite por categoria"
               subtitle="Opcional: limites mensais por categoria ou teto global."
             />
           ) : null
@@ -475,7 +475,7 @@ export default function BudgetScreen() {
       <AppBottomSheet visible={goalSheetOpen} onClose={() => setGoalSheetOpen(false)}>
         <View style={styles.sheet}>
           <Text style={styles.sheetTitle}>
-            {editing ? 'Editar meta' : 'Nova meta'}
+            {editing ? 'Editar limite' : 'Novo limite de gasto'}
           </Text>
 
           <View style={styles.toggleRow}>

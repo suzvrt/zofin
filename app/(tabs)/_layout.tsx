@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Dimensions, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -12,6 +12,10 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import {
+  TabBarQuickEntryButton,
+  TabQuickEntryProvider,
+} from '@/components/navigation/TabQuickEntry';
 import { tabScreenTransitionOptions } from '@/constants/tab-transition';
 import { colors, font, spacing } from '@/constants/theme';
 import { SPRING, TIMING } from '@/constants/animation';
@@ -19,26 +23,46 @@ import { usePressAnimation } from '@/hooks/usePressAnimation';
 import { haptic } from '@/utils/haptics';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const TAB_SLOT_COUNT = 5;
 
 type IconName = keyof typeof MaterialIcons.glyphMap;
 
 const TAB_CONFIG: Record<string, { icon: IconName; label: string }> = {
-  index:        { icon: 'home',                    label: 'Home' },
-  accounts:     { icon: 'account-balance-wallet',  label: 'Contas' },
-  bills:        { icon: 'payments',                label: 'Pagamentos' },
-  cards:        { icon: 'credit-card',             label: 'Cartões' },
-  investments:  { icon: 'trending-up',             label: 'Invest.' },
-  transactions: { icon: 'swap-vert',               label: 'Tx' },
+  index: { icon: 'home', label: 'Plano' },
+  bills: { icon: 'payments', label: 'Compromissos' },
+  wallet: { icon: 'account-balance-wallet', label: 'Carteira' },
+  more: { icon: 'more-horiz', label: 'Mais' },
 };
 
 function AnimatedTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
-  const TAB_WIDTH = SCREEN_WIDTH / state.routes.length;
-  const indicatorX = useSharedValue(state.index * TAB_WIDTH);
+  const visibleRoutes = state.routes.filter((route) => TAB_CONFIG[route.name]);
+  const slotWidth = SCREEN_WIDTH / TAB_SLOT_COUNT;
+
+  const focusedRoute = state.routes[state.index];
+  const visibleIndex = visibleRoutes.findIndex(
+    (r) => r.key === focusedRoute?.key
+  );
+  const lastVisibleIndex = useRef(visibleIndex >= 0 ? visibleIndex : 0);
+
+  const indicatorSlot =
+    visibleIndex < 0
+      ? lastVisibleIndex.current < 2
+        ? lastVisibleIndex.current
+        : lastVisibleIndex.current + 1
+      : visibleIndex < 2
+        ? visibleIndex
+        : visibleIndex + 1;
+
+  const indicatorX = useSharedValue(indicatorSlot * slotWidth);
 
   useEffect(() => {
-    indicatorX.value = withSpring(state.index * TAB_WIDTH, SPRING.indicator);
-  }, [state.index]);
+    if (visibleIndex >= 0) {
+      lastVisibleIndex.current = visibleIndex;
+      const slot = visibleIndex < 2 ? visibleIndex : visibleIndex + 1;
+      indicatorX.value = withSpring(slot * slotWidth, SPRING.indicator);
+    }
+  }, [visibleIndex, slotWidth]);
 
   const indicatorStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: indicatorX.value }],
@@ -47,10 +71,13 @@ function AnimatedTabBar({ state, navigation }: BottomTabBarProps) {
   return (
     <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
       {/* Sliding indicator — thin top-edge line */}
-      <Animated.View style={[styles.indicator, { width: TAB_WIDTH }, indicatorStyle]} />
+      <Animated.View
+        style={[styles.indicator, { width: slotWidth }, indicatorStyle]}
+      />
 
-      {state.routes.map((route, index) => {
-        const isFocused = state.index === index;
+      {visibleRoutes.map((route, visibleIdx) => {
+        const routeIndex = state.routes.findIndex((r) => r.key === route.key);
+        const isFocused = state.index === routeIndex;
         const config = TAB_CONFIG[route.name];
         if (!config) return null;
 
@@ -62,13 +89,15 @@ function AnimatedTabBar({ state, navigation }: BottomTabBarProps) {
         }
 
         return (
-          <AnimatedTabButton
-            key={route.key}
-            icon={config.icon}
-            label={config.label}
-            isFocused={isFocused}
-            onPress={handlePress}
-          />
+          <React.Fragment key={route.key}>
+            {visibleIdx === 2 ? <TabBarQuickEntryButton /> : null}
+            <AnimatedTabButton
+              icon={config.icon}
+              label={config.label}
+              isFocused={isFocused}
+              onPress={handlePress}
+            />
+          </React.Fragment>
         );
       })}
     </View>
@@ -135,13 +164,23 @@ function AnimatedTabButton({ icon, label, isFocused, onPress }: TabButtonProps) 
 
 export default function TabLayout() {
   return (
-    <Tabs
-      tabBar={(props) => <AnimatedTabBar {...props} />}
-      screenOptions={{
-        headerShown: false,
-        ...tabScreenTransitionOptions,
-      }}
-    />
+    <TabQuickEntryProvider>
+      <Tabs
+        tabBar={(props) => <AnimatedTabBar {...props} />}
+        screenOptions={{
+          headerShown: false,
+          ...tabScreenTransitionOptions,
+        }}
+      >
+      <Tabs.Screen name="index" />
+      <Tabs.Screen name="bills" />
+      <Tabs.Screen name="wallet" />
+      <Tabs.Screen name="more" />
+      <Tabs.Screen name="accounts" options={{ href: null }} />
+      <Tabs.Screen name="cards" options={{ href: null }} />
+      <Tabs.Screen name="investments" options={{ href: null }} />
+      </Tabs>
+    </TabQuickEntryProvider>
   );
 }
 

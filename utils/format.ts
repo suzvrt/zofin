@@ -22,6 +22,29 @@ export function formatFullDate(iso: string): string {
   });
 }
 
+/** ISO date-only (YYYY-MM-DD) -> DD/MM/YYYY sem deslocamento de fuso. */
+export function formatDateOnlyYmd(ymd: string): string {
+  const m = ymd.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return ymd;
+  return `${m[3]}/${m[2]}/${m[1]}`;
+}
+
+/** ISO datetime -> DD/MM/YYYY HH:mm no fuso local. */
+export function formatDateTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const datePart = date.toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+  const timePart = date.toLocaleTimeString('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  return `${datePart} ${timePart}`;
+}
+
 /** Cabeçalho de seção na lista de transações (ex.: "22 de maio" ou "21 de maio de 2025"). */
 export function formatTransactionSectionDate(iso: string): string {
   const date = new Date(iso);

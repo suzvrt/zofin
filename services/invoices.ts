@@ -2,7 +2,7 @@ import db from '@/database';
 import { Invoice, InvoiceStatus } from '@/types';
 import {
   getCompetenceForPurchase,
-  getDueDateForCompetence,
+  getStatementDueDateForCompetence,
   resolveInvoiceStatus,
 } from '@/utils/billing';
 import {
@@ -98,11 +98,9 @@ export function getOrCreateInvoice(
     return enrichInvoice(existing);
   }
 
-  const dueDate = getDueDateForCompetence(
-    competence,
-    card.closingDay,
-    card.dueDay
-  );
+  // Vencimento no mesmo mês/ano da competência, no dia configurado do cartão.
+  // Mantém consistência com `createStatement()` (importação CSV).
+  const dueDate = getStatementDueDateForCompetence(competence, card.dueDay);
   const createdAt = new Date().toISOString();
 
   const result = db.runSync(

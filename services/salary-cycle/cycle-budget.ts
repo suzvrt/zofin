@@ -5,7 +5,7 @@ import {
 import { isToday } from '@/services/budgeting-helpers/month-dates';
 import { getCycleSavingsGoal } from '@/services/financial-settings';
 import { getGoalEligibleTransactions } from '@/services/analytics-helpers';
-import { getSalaryCycleDashboard } from '@/services/salary-cycle/salary-cycle-dashboard';
+import { getFinancialCycleDashboard } from '@/services/financial-cycle/dashboard';
 import { getCycleCalendar } from '@/services/salary-cycle/cycle-calendar';
 import type { DynamicBudgetSnapshot } from '@/types/budgeting';
 
@@ -23,7 +23,7 @@ function cyclePaceMessage(message: string): string {
 export function getCycleBudgetSnapshot(
   reference = new Date()
 ): DynamicBudgetSnapshot | null {
-  const dash = getSalaryCycleDashboard(reference);
+  const dash = getFinancialCycleDashboard(reference);
   if (!dash.configured || !dash.cycle) return null;
 
   const { cycle } = dash;
@@ -32,7 +32,7 @@ export function getCycleBudgetSnapshot(
   const calendar = getCycleCalendar(
     cycle.cycleStart,
     cycle.cycleEnd,
-    cycle.nextPayDate,
+    cycle.nextCycleDate,
     reference
   );
 
@@ -44,14 +44,11 @@ export function getCycleBudgetSnapshot(
   /** Teto de consumo no ciclo (antes de qualquer gasto). */
   const variableBudgetTotal = Math.max(
     0,
-    dash.lastSalaryAmount - dash.pendingObligationsTotal - savingsGoal
+    dash.lastIncomeAmount - dash.pendingObligationsTotal - savingsGoal
   );
 
   /** Mesma base do disponível na Home, menos economia reservada. */
-  const remainingMonthlyBudget = Math.max(
-    0,
-    dash.availableUntilNextSalary - savingsGoal
-  );
+  const remainingMonthlyBudget = Math.max(0, dash.availableToSpend);
 
   const dynamicDailyBudget = calculateDynamicDailyBudget(
     remainingMonthlyBudget,
@@ -74,17 +71,17 @@ export function getCycleBudgetSnapshot(
 
   const plan = {
     mode: 'savings_goal' as const,
-    monthlyIncome: dash.lastSalaryAmount,
+    monthlyIncome: dash.lastIncomeAmount,
     fixedExpenses: dash.pendingObligationsTotal,
     targetAmount: savingsGoal,
-    useActualIncome: dash.lastSalarySource === 'recorded',
+    useActualIncome: dash.lastIncomeSource === 'recorded',
     active: true,
     updatedAt: new Date().toISOString(),
   };
 
   return {
     plan,
-    effectiveIncome: dash.lastSalaryAmount,
+    effectiveIncome: dash.lastIncomeAmount,
     variableBudgetTotal,
     spentThisMonth,
     spentToday,

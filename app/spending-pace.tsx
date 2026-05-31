@@ -21,13 +21,13 @@ import { FinancialThermometer } from '@/components/FinancialThermometer';
 import { FormField } from '@/components/form/FormField';
 import { colors, font, spacing } from '@/constants/theme';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
+import { getFinancialCycleDashboard } from '@/services/financial-cycle';
 import {
   getCycleBudgetSnapshot,
   getCycleSavingsGoal,
-  getSalaryCycleDashboard,
   setCycleSavingsGoal,
 } from '@/services/salary-cycle';
-import type { DynamicBudgetSnapshot, SalaryCycleDashboard } from '@/types';
+import type { DynamicBudgetSnapshot, FinancialCycleDashboard } from '@/types';
 import { centsToReais, reaisToCents } from '@/utils/currency';
 import { formatCurrency, formatFullDate } from '@/utils/format';
 
@@ -65,8 +65,8 @@ export default function SpendingPaceScreen() {
   const router = useRouter();
   const { alert } = useConfirmDialog();
   const { scrollStyle, dividerColor, ScreenBackdrop } = useGlassScreen();
-  const [dash, setDash] = useState<SalaryCycleDashboard>(() =>
-    getSalaryCycleDashboard()
+  const [dash, setDash] = useState<FinancialCycleDashboard>(() =>
+    getFinancialCycleDashboard()
   );
   const [snapshot, setSnapshot] = useState<DynamicBudgetSnapshot | null>(() =>
     getCycleBudgetSnapshot()
@@ -76,7 +76,7 @@ export default function SpendingPaceScreen() {
   );
 
   const load = useCallback(() => {
-    setDash(getSalaryCycleDashboard());
+    setDash(getFinancialCycleDashboard());
     setSnapshot(getCycleBudgetSnapshot());
     setSavingsCents(reaisToCents(getCycleSavingsGoal()));
   }, []);
@@ -90,7 +90,7 @@ export default function SpendingPaceScreen() {
       load();
       alert({
         title: 'Salvo',
-        message: 'Meta de economia do ciclo atualizada.',
+        message: 'Reserva de poupança do ciclo atualizada.',
         variant: 'success',
       });
     } catch (e) {
@@ -109,13 +109,13 @@ export default function SpendingPaceScreen() {
         <ScreenContainer>
         <EmptyState
           icon="calendar-today"
-          message="Configure o ciclo salarial"
-          subtitle="Informe o dia do recebimento para acompanhar entradas, saídas e ritmo do ciclo."
+          message="Configure seu ciclo"
+          subtitle="Escolha o tipo de ciclo para acompanhar ritmo e teto variável."
         />
         <View style={styles.footer}>
           <Button
             label="Configurar ciclo"
-            onPress={() => router.push('/salary-cycle-settings')}
+            onPress={() => router.push('/cycle-settings')}
           />
         </View>
         </ScreenContainer>
@@ -136,14 +136,14 @@ export default function SpendingPaceScreen() {
           keyboardShouldPersistTaps="handled"
         >
         <Text style={styles.subtitle}>
-          Ciclo {cycleRange} · próximo salário {formatFullDate(dash.cycle.nextPayDate)}
+          Ciclo {cycleRange} · próximo marco {formatFullDate(dash.cycle.nextCycleDate)}
         </Text>
 
         <SurfaceCard style={styles.section}>
           <Text style={styles.sectionTag}>Entradas e saídas do ciclo</Text>
           <FlowLine
-            label="Salário no ciclo"
-            value={formatCurrency(dash.lastSalaryAmount)}
+            label="Receita no ciclo"
+            value={formatCurrency(dash.lastIncomeAmount)}
             valueColor={colors.income}
           />
           <View style={[styles.divider, { backgroundColor: dividerColor }]} />
@@ -154,16 +154,16 @@ export default function SpendingPaceScreen() {
           />
           <View style={[styles.divider, { backgroundColor: dividerColor }]} />
           <FlowLine
-            label="Contas até o próximo salário"
+            label="A pagar neste ciclo"
             value={`− ${formatCurrency(dash.pendingObligationsTotal)}`}
             valueColor={colors.expense}
           />
           <View style={[styles.divider, { backgroundColor: dividerColor }]} />
           <FlowLine
-            label="Disponível até o próximo salário"
-            value={formatCurrency(dash.availableUntilNextSalary)}
+            label="Disponível planejado"
+            value={formatCurrency(dash.availableToSpend)}
             valueColor={
-              dash.availableUntilNextSalary >= 0 ? colors.income : colors.expense
+              dash.availableToSpend >= 0 ? colors.income : colors.expense
             }
           />
         </SurfaceCard>
@@ -177,19 +177,19 @@ export default function SpendingPaceScreen() {
 
         <SurfaceCard style={styles.section}>
           <FormField
-            label="Economia desejada neste ciclo"
-            hint="Padrão: R$ 0. Reduz o orçamento variável disponível para gastos."
+            label="Reserva de poupança neste ciclo"
+            hint="Padrão: R$ 0. Valor reservado — não entra no disponível para gastar."
           >
             <CurrencyInput valueCents={savingsCents} onChangeCents={setSavingsCents} />
           </FormField>
-          <Button label="Salvar meta" onPress={handleSaveSavings} />
+          <Button label="Salvar poupança" onPress={handleSaveSavings} />
         </SurfaceCard>
 
         <Pressable
           style={styles.linkRow}
           onPress={() => router.push('/budget')}
         >
-          <Text style={styles.linkText}>Metas por categoria</Text>
+          <Text style={styles.linkText}>Limites de gasto por categoria</Text>
           <MaterialIcons name="chevron-right" size={20} color={colors.textSubtle} />
         </Pressable>
       </ScrollView>

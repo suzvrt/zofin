@@ -6,6 +6,7 @@ import {
 } from '@/services/creditTransactions';
 import { reverseInvoicePayment } from '@/services/financial/invoice-payment-reversal';
 import { getTransaction } from '@/services/transactions';
+import { notifyWealthDataChanged } from '@/services/wealth/invalidate';
 import { revertRecurringBillPayment } from '@/services/recurring-bill-instances';
 import type { EconomicTransaction, Transaction } from '@/types';
 import { formatCurrency } from '@/utils/format';
@@ -39,14 +40,17 @@ function isInvoicePayment(transactionId: number): boolean {
 export function deleteAccountTransaction(id: number): void {
   const txn = getTransaction(id);
   if (!txn) throw new Error('Transação não encontrada.');
+  const affectedFrom = txn.createdAt;
 
   if (isLinkedToRecurringBill(id)) {
     revertRecurringBillPayment(id);
+    notifyWealthDataChanged(affectedFrom);
     return;
   }
 
   if (txn.transactionType === 'invoice_payment' || isInvoicePayment(id)) {
     reverseInvoicePayment(id);
+    notifyWealthDataChanged(affectedFrom);
     return;
   }
 
@@ -54,10 +58,12 @@ export function deleteAccountTransaction(id: number): void {
     db.withTransactionSync(() => {
       deleteTransferGroup(txn.transferGroupId!);
     });
+    notifyWealthDataChanged(affectedFrom);
     return;
   }
 
   db.runSync('DELETE FROM transactions WHERE id = ?', [id]);
+  notifyWealthDataChanged(affectedFrom);
 }
 
 /** Remove compra no cartão e todas as parcelas do mesmo grupo. */

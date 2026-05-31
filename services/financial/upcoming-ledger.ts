@@ -29,9 +29,7 @@ export function getUpcomingLedgerEntries(options?: {
 
   syncPayableSources();
 
-  const credit = getFutureCreditTransactions(
-    limit != null ? { limit: limit * 2 } : undefined
-  ).map(
+  const credit = getFutureCreditTransactions().map(
     (item): UpcomingLedgerEntry => ({
       kind: 'credit',
       item,
@@ -57,8 +55,22 @@ export function getUpcomingLedgerEntries(options?: {
   return merged.slice(0, limit);
 }
 
+/** Total de lançamentos futuros no horizonte (parcelas + projeções). */
+export function getUpcomingLedgerTotalCount(horizonDays?: number): number {
+  const horizon = clampHorizonDays(horizonDays);
+  syncPayableSources();
+
+  const creditCount = getFutureCreditTransactionCount();
+  const transactions = listFutureTransactions('projected');
+  const payables = listAllPayables().filter((p) => p.status !== 'paid');
+  const projectionCount = expandAllFutureOccurrences(transactions, payables, horizon).length;
+
+  return creditCount + projectionCount;
+}
+
+/** @deprecated Prefer getUpcomingLedgerTotalCount */
 export function getUpcomingLedgerCount(horizonDays?: number): number {
-  return getUpcomingLedgerEntries({ horizonDays }).length;
+  return getUpcomingLedgerTotalCount(horizonDays);
 }
 
 /** Indica se há lançamentos futuros sem expandir recorrências (prefetch leve). */

@@ -4,6 +4,7 @@ import {
   toBalanceDirection,
   type FinancialTransactionType,
 } from '@/constants/financial-transaction';
+import { notifyWealthDataChanged } from '@/services/wealth/invalidate';
 import type { IncomeType } from '@/constants/income-type';
 import { BalanceDirection, Transaction, TransactionType } from '@/types';
 
@@ -154,6 +155,7 @@ export function createAccountTransaction(
       incomeType,
     ]
   );
+  notifyWealthDataChanged(createdAt);
   return result.lastInsertRowId;
 }
 
@@ -219,7 +221,8 @@ export function createTransaction(
   amount: number,
   description: string,
   categoryId?: number | null,
-  incomeType?: IncomeType | null
+  incomeType?: IncomeType | null,
+  createdAt?: string
 ): number {
   const transactionType = type === 'income' ? 'income' : 'expense';
   return createAccountTransaction({
@@ -229,5 +232,6 @@ export function createTransaction(
     description,
     categoryId: type === 'expense' ? categoryId : null,
     incomeType: type === 'income' ? (incomeType ?? 'other') : null,
+    createdAt,
   });
 }

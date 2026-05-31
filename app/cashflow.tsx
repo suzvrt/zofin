@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   FlatList,
+  LayoutAnimation,
   Pressable,
   StyleSheet,
   Text,
@@ -11,13 +12,22 @@ import { useFocusEffect } from 'expo-router';
 import { Stack } from 'expo-router';
 
 import { ScreenContainer } from '@/components/navigation/ScreenContainer';
-import { PressableCard } from '@/components/PressableCard';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { EmptyState } from '@/components/EmptyState';
 import { FAB } from '@/components/FAB';
-import { ForecastRow } from '@/components/forecasting/ForecastRow';
+import { ForecastRow, ForecastTimelineGroupedRow } from '@/components/forecasting/ForecastRow';
+import { LoadMoreRow } from '@/components/list/LoadMoreRow';
+import { GroupedListCard } from '@/components/list/GroupedListCard';
+import { GroupedListItem } from '@/components/list/GroupedListItem';
+import { GroupedListSection } from '@/components/list/GroupedListSection';
+import { ListSectionHeader } from '@/components/list/ListSectionHeader';
 import { NewFutureTransactionSheet } from '@/components/NewFutureTransactionSheet';
+import {
+  CASHFLOW_LIST_MORE,
+  CASHFLOW_OCCURRENCE_INITIAL,
+  CASHFLOW_TIMELINE_INITIAL,
+} from '@/constants/list-pagination';
 import { colors, font, spacing } from '@/constants/theme';
 import {
   cancelFutureTransaction,
@@ -27,6 +37,8 @@ import { MAX_PROJECTION_HORIZON_DAYS } from '@/services/forecasting/horizon';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
 import type { CashFlowDashboard, FutureTransactionOccurrence } from '@/types';
 import { formatCurrency, formatFullDate } from '@/utils/format';
+import { buildCashFlowListRows, type CashFlowListRow } from '@/utils/cashflow-list-rows';
+import { haptic } from '@/utils/haptics';
 
 function MetricBlock({
   label,
@@ -65,12 +77,18 @@ const metricStyles = StyleSheet.create({
   hint: { color: colors.textSubtle, fontSize: font.sm, lineHeight: 18 },
 });
 
+function animateListLayout() {
+  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+}
+
 export default function CashFlowScreen() {
   const { confirm } = useConfirmDialog();
   const { listStyle, dividerColor, ScreenBackdrop } = useGlassScreen();
   const [dashboard, setDashboard] = useState<CashFlowDashboard>(() =>
     getCashFlowDashboard()
   );
+  const [occurrenceLimit, setOccurrenceLimit] = useState(CASHFLOW_OCCURRENCE_INITIAL);
+  const [timelineLimit, setTimelineLimit] = useState(CASHFLOW_TIMELINE_INITIAL);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetDirection, setSheetDirection] = useState<'income' | 'expense'>('expense');
 
@@ -78,7 +96,13 @@ export default function CashFlowScreen() {
     setDashboard(getCashFlowDashboard());
   }, []);
 
-  useFocusEffect(load);
+  useFocusEffect(
+    useCallback(() => {
+      setOccurrenceLimit(CASHFLOW_OCCURRENCE_INITIAL);
+      setTimelineLimit(CASHFLOW_TIMELINE_INITIAL);
+      load();
+    }, [load])
+  );
 
   const horizonLabel = useMemo(
     () =>
@@ -96,6 +120,50 @@ export default function CashFlowScreen() {
     return { incomeOccurrences: income, expenseOccurrences: expense };
   }, [dashboard.occurrences]);
 
+  const occurrenceTotal = expenseOccurrences.length + incomeOccurrences.length;
+  const timelineTotal = dashboard.timeline.length;
+
+  const occurrenceShown = useMemo(() => {
+    let budget = occurrenceLimit;
+    const expShown = Math.min(expenseOccurrences.length, budget);
+    budget -= expShown;
+    const incShown = Math.min(incomeOccurrences.length, budget);
+    return expShown + incShown;
+  }, [occurrenceLimit, expenseOccurrences.length, incomeOccurrences.length]);
+
+  const canLoadMoreOccurrences = occurrenceShown < occurrenceTotal;
+  const canLoadMoreTimeline = timelineLimit < timelineTotal;
+
+  const occurrenceMoreBatch = Math.min(
+    CASHFLOW_LIST_MORE,
+    occurrenceTotal - occurrenceShown
+  );
+  const timelineMoreBatch = Math.min(CASHFLOW_LIST_MORE, timelineTotal - timelineLimit);
+
+  const listRows = useMemo(
+    () =>
+      buildCashFlowListRows({
+        expenseOccurrences,
+        incomeOccurrences,
+        timeline: dashboard.timeline,
+        occurrenceLimit,
+        timelineLimit,
+        occurrenceMoreBatch: canLoadMoreOccurrences ? occurrenceMoreBatch : undefined,
+        timelineMoreBatch: canLoadMoreTimeline ? timelineMoreBatch : undefined,
+      }),
+    [
+      expenseOccurrences,
+      incomeOccurrences,
+      dashboard.timeline,
+      occurrenceLimit,
+      timelineLimit,
+      canLoadMoreOccurrences,
+      canLoadMoreTimeline,
+      occurrenceMoreBatch,
+      timelineMoreBatch,
+    ]
+  );
+
   function openSheet(direction: 'income' | 'expense') {
     setSheetDirection(direction);
     setSheetOpen(true);
@@ -110,10 +178,82 @@ export default function CashFlowScreen() {
       destructive: true,
       onConfirm: () => {
         cancelFutureTransaction(item.sourceId);
+        setOccurrenceLimit(CASHFLOW_OCCURRENCE_INITIAL);
+        setTimelineLimit(CASHFLOW_TIMELINE_INITIAL);
         load();
       },
     });
   }
+
+  const handleLoadMore = useCallback(
+    (target: 'occurrences' | 'timeline') => {
+      haptic.light();
+      animateListLayout();
+      if (target === 'occurrences') {
+        setOccurrenceLimit((prev) => prev + CASHFLOW_LIST_MORE);
+      } else {
+        setTimelineLimit((prev) => prev + CASHFLOW_LIST_MORE);
+      }
+    },
+    []
+  );
+
+  const renderRow = useCallback(
+    ({ item }: { item: CashFlowListRow }) => {
+      if (item.kind === 'load-more') {
+        return (
+          <LoadMoreRow
+            batchSize={item.batchSize}
+            onPress={() => handleLoadMore(item.target)}
+          />
+        );
+      }
+
+      if (item.kind === 'occurrence-group') {
+        return (
+          <GroupedListSection standalone>
+            <ListSectionHeader title={item.title} count={item.items.length} />
+            <GroupedListCard>
+              {item.items.map((occurrence, index) => {
+                const canDelete = occurrence.source === 'future_transaction';
+                return (
+                  <GroupedListItem
+                    key={occurrence.id}
+                    isFirst={index === 0}
+                    onLongPress={
+                      canDelete ? () => confirmDeleteManual(occurrence) : undefined
+                    }
+                    accessibilityHint={
+                      canDelete ? 'Mantenha pressionado para excluir' : undefined
+                    }
+                  >
+                    <ForecastRow item={occurrence} layout="grouped" />
+                  </GroupedListItem>
+                );
+              })}
+            </GroupedListCard>
+          </GroupedListSection>
+        );
+      }
+
+      return (
+        <GroupedListSection standalone>
+          <ListSectionHeader title={item.title} count={item.items.length} />
+          <GroupedListCard>
+            {item.items.map((event, index) => (
+              <GroupedListItem key={event.id} isFirst={index === 0}>
+                <ForecastTimelineGroupedRow
+                  item={event}
+                  runningBalance={event.runningBalance ?? 0}
+                />
+              </GroupedListItem>
+            ))}
+          </GroupedListCard>
+        </GroupedListSection>
+      );
+    },
+    [handleLoadMore, confirmDeleteManual]
+  );
 
   return (
     <>
@@ -122,169 +262,125 @@ export default function CashFlowScreen() {
         {ScreenBackdrop ? <ScreenBackdrop /> : null}
         <FlatList
           style={listStyle}
-          data={dashboard.timeline}
-        keyExtractor={(item) => `${item.id}-timeline`}
-        contentContainerStyle={styles.content}
-        ListHeaderComponent={
-          <>
-            <Text style={styles.subtitle}>{horizonLabel}</Text>
-            <Text style={styles.disclaimer}>
-              Saldo real e projeções são separados. Receitas futuras não viram dinheiro
-              disponível hoje.
-            </Text>
+          data={listRows}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.content}
+          initialNumToRender={14}
+          maxToRenderPerBatch={14}
+          windowSize={7}
+          updateCellsBatchingPeriod={50}
+          ListHeaderComponent={
+            <>
+              <Text style={styles.subtitle}>{horizonLabel}</Text>
+              <Text style={styles.disclaimer}>
+                Saldo real e projeções são separados. Receitas futuras não viram dinheiro
+                disponível hoje.
+              </Text>
 
-            <SurfaceCard variant="elevated" style={styles.section}>
-              <Text style={styles.sectionTag}>Dados reais</Text>
-              <MetricBlock
-                label="Saldo atual"
-                value={formatCurrency(dashboard.currentBalance)}
-                valueColor={
-                  dashboard.currentBalance >= 0 ? colors.income : colors.expense
-                }
-                hint="Apenas movimentações já registradas"
-              />
-              <View style={[styles.divider, { backgroundColor: dividerColor }]} />
-              <MetricBlock
-                label="Disponível após compromissos"
-                value={formatCurrency(dashboard.availableAfterCommitments)}
-                valueColor={
-                  dashboard.availableAfterCommitments >= 0
-                    ? colors.income
-                    : colors.expense
-                }
-                hint={`Obrigações no horizonte: ${formatCurrency(dashboard.committedObligationsTotal)}`}
-              />
-            </SurfaceCard>
-
-            <SurfaceCard style={[styles.section, styles.projectedSection]}>
-              <Text style={styles.sectionTag}>Projeção conservadora</Text>
-              <MetricBlock
-                label="Saldo comprometido (obrigações)"
-                value={formatCurrency(dashboard.committedObligationsTotal)}
-                valueColor={colors.expense}
-                muted
-              />
-              <View style={[styles.divider, { backgroundColor: dividerColor }]} />
-              <MetricBlock
-                label="Receitas futuras (total)"
-                value={formatCurrency(dashboard.futureIncomeTotal)}
-                valueColor={colors.income}
-                hint={`Confirmadas no cenário pessimista: ${formatCurrency(dashboard.futureIncomeConfirmed)}`}
-                muted
-              />
-              <View style={[styles.divider, { backgroundColor: dividerColor }]} />
-              <MetricBlock
-                label="Saldo projetado pessimista"
-                value={formatCurrency(dashboard.projectedBalancePessimistic)}
-                valueColor={
-                  dashboard.projectedBalancePessimistic >= 0
-                    ? colors.income
-                    : colors.expense
-                }
-                hint={`Ao fim do horizonte · ${formatFullDate(dashboard.horizonEndDate)}`}
-                muted
-              />
-            </SurfaceCard>
-
-            {dashboard.health.criticalBalanceMessage && (
-              <SurfaceCard style={styles.alertCard}>
-                <MaterialIcons name="info-outline" size={18} color={colors.textMuted} />
-                <Text style={styles.alertText}>
-                  {dashboard.health.criticalBalanceMessage}
-                </Text>
+              <SurfaceCard variant="elevated" style={styles.section}>
+                <Text style={styles.sectionTag}>Dados reais</Text>
+                <MetricBlock
+                  label="Saldo atual"
+                  value={formatCurrency(dashboard.currentBalance)}
+                  valueColor={
+                    dashboard.currentBalance >= 0 ? colors.income : colors.expense
+                  }
+                  hint="Apenas movimentações já registradas"
+                />
+                <View style={[styles.divider, { backgroundColor: dividerColor }]} />
+                <MetricBlock
+                  label="Disponível após compromissos"
+                  value={formatCurrency(dashboard.availableAfterCommitments)}
+                  valueColor={
+                    dashboard.availableAfterCommitments >= 0
+                      ? colors.income
+                      : colors.expense
+                  }
+                  hint={`Obrigações no horizonte: ${formatCurrency(dashboard.committedObligationsTotal)}`}
+                />
               </SurfaceCard>
-            )}
 
-            {dashboard.health.monthlyRemainingMessage && (
-              <Text style={styles.healthHint}>{dashboard.health.monthlyRemainingMessage}</Text>
-            )}
+              <SurfaceCard style={[styles.section, styles.projectedSection]}>
+                <Text style={styles.sectionTag}>Projeção conservadora</Text>
+                <MetricBlock
+                  label="Saldo comprometido (obrigações)"
+                  value={formatCurrency(dashboard.committedObligationsTotal)}
+                  valueColor={colors.expense}
+                  muted
+                />
+                <View style={[styles.divider, { backgroundColor: dividerColor }]} />
+                <MetricBlock
+                  label="Receitas futuras (total)"
+                  value={formatCurrency(dashboard.futureIncomeTotal)}
+                  valueColor={colors.income}
+                  hint={`Confirmadas no cenário pessimista: ${formatCurrency(dashboard.futureIncomeConfirmed)}`}
+                  muted
+                />
+                <View style={[styles.divider, { backgroundColor: dividerColor }]} />
+                <MetricBlock
+                  label="Saldo projetado pessimista"
+                  value={formatCurrency(dashboard.projectedBalancePessimistic)}
+                  valueColor={
+                    dashboard.projectedBalancePessimistic >= 0
+                      ? colors.income
+                      : colors.expense
+                  }
+                  hint={`Ao fim do horizonte · ${formatFullDate(dashboard.horizonEndDate)}`}
+                  muted
+                />
+              </SurfaceCard>
 
-            <View style={styles.actionsRow}>
-              <Pressable style={styles.actionChip} onPress={() => openSheet('expense')}>
-                <MaterialIcons name="add" size={18} color={colors.expense} />
-                <Text style={styles.actionChipText}>Obrigação futura</Text>
-              </Pressable>
-              <Pressable style={styles.actionChip} onPress={() => openSheet('income')}>
-                <MaterialIcons name="add" size={18} color={colors.income} />
-                <Text style={styles.actionChipText}>Receita futura</Text>
-              </Pressable>
-            </View>
+              {dashboard.health.criticalBalanceMessage && (
+                <SurfaceCard style={styles.alertCard}>
+                  <MaterialIcons name="info-outline" size={18} color={colors.textMuted} />
+                  <Text style={styles.alertText}>
+                    {dashboard.health.criticalBalanceMessage}
+                  </Text>
+                </SurfaceCard>
+              )}
 
-            {expenseOccurrences.length > 0 && (
-              <View style={styles.listSection}>
-                <Text style={styles.listTitle}>Obrigações futuras</Text>
-                <View style={styles.listGroup}>
-                  {expenseOccurrences.map((item) => (
-                    <PressableCard
-                      key={item.id}
-                      onLongPress={() => confirmDeleteManual(item)}
-                      disabled={item.source !== 'future_transaction'}
-                      pressFeedback={item.source === 'future_transaction'}
-                      accessibilityHint={
-                        item.source === 'future_transaction'
-                          ? 'Mantenha pressionado para excluir'
-                          : undefined
-                      }
-                    >
-                      <ForecastRow item={item} />
-                    </PressableCard>
-                  ))}
-                </View>
+              {dashboard.health.monthlyRemainingMessage && (
+                <Text style={styles.healthHint}>
+                  {dashboard.health.monthlyRemainingMessage}
+                </Text>
+              )}
+
+              <View style={styles.actionsRow}>
+                <Pressable style={styles.actionChip} onPress={() => openSheet('expense')}>
+                  <MaterialIcons name="add" size={18} color={colors.expense} />
+                  <Text style={styles.actionChipText}>Obrigação futura</Text>
+                </Pressable>
+                <Pressable style={styles.actionChip} onPress={() => openSheet('income')}>
+                  <MaterialIcons name="add" size={18} color={colors.income} />
+                  <Text style={styles.actionChipText}>Receita futura</Text>
+                </Pressable>
               </View>
-            )}
+            </>
+          }
+          renderItem={renderRow}
+          ListEmptyComponent={
+            dashboard.occurrences.length === 0 ? (
+              <EmptyState
+                icon="timeline"
+                message="Sem projeções no horizonte"
+                subtitle="Adicione receitas ou obrigações futuras, ou cadastre contas a pagar."
+              />
+            ) : null
+          }
+        />
 
-            {incomeOccurrences.length > 0 && (
-              <View style={styles.listSection}>
-                <Text style={styles.listTitle}>Receitas futuras</Text>
-                <View style={styles.listGroup}>
-                  {incomeOccurrences.map((item) => (
-                    <PressableCard
-                      key={item.id}
-                      onLongPress={() => confirmDeleteManual(item)}
-                      disabled={item.source !== 'future_transaction'}
-                      pressFeedback={item.source === 'future_transaction'}
-                      accessibilityHint={
-                        item.source === 'future_transaction'
-                          ? 'Mantenha pressionado para excluir'
-                          : undefined
-                      }
-                    >
-                      <ForecastRow item={item} />
-                    </PressableCard>
-                  ))}
-                </View>
-              </View>
-            )}
+        <FAB onPress={() => openSheet('expense')} />
 
-            {dashboard.timeline.length > 0 && (
-              <View style={styles.listSection}>
-                <Text style={styles.listTitle}>Linha do tempo (pessimista)</Text>
-              </View>
-            )}
-          </>
-        }
-        renderItem={({ item }) => (
-          <ForecastRow item={item} showRunningBalance={item.runningBalance} />
-        )}
-        ListEmptyComponent={
-          dashboard.occurrences.length === 0 ? (
-            <EmptyState
-              icon="timeline"
-              message="Sem projeções no horizonte"
-              subtitle="Adicione receitas ou obrigações futuras, ou cadastre contas a pagar."
-            />
-          ) : null
-        }
-      />
-
-      <FAB onPress={() => openSheet('expense')} />
-
-      <NewFutureTransactionSheet
-        visible={sheetOpen}
-        onClose={() => setSheetOpen(false)}
-        onCreated={load}
-        defaultDirection={sheetDirection}
-      />
+        <NewFutureTransactionSheet
+          visible={sheetOpen}
+          onClose={() => setSheetOpen(false)}
+          onCreated={() => {
+            setOccurrenceLimit(CASHFLOW_OCCURRENCE_INITIAL);
+            setTimelineLimit(CASHFLOW_TIMELINE_INITIAL);
+            load();
+          }}
+          defaultDirection={sheetDirection}
+        />
       </ScreenContainer>
     </>
   );
@@ -345,18 +441,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   actionChipText: { color: colors.textMuted, fontSize: font.sm, fontWeight: '500' },
-  listSection: {
-    gap: spacing.sm,
-    marginTop: spacing.md,
-  },
-  listGroup: {
-    gap: spacing.sm,
-  },
-  listTitle: {
-    color: colors.textMuted,
-    fontSize: font.sm,
-    fontWeight: '600',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
 });

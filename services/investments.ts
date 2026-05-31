@@ -12,6 +12,7 @@ import {
   deleteSnapshotsForInvestment,
 } from '@/services/investment-snapshots';
 import { enrichPatrimony } from '@/utils/investment-helpers';
+import { notifyWealthDataChanged } from '@/services/wealth/invalidate';
 import type { FixedIncomeSubtype } from '@/constants/investment';
 
 export type InvestmentRow = {
@@ -161,6 +162,7 @@ export function createFixedIncome(input: CreateFixedIncomeInput): Investment {
   );
   const inv = getInvestment(result.lastInsertRowId)!;
   createSnapshot(inv.id, inv.currentValue);
+  notifyWealthDataChanged(input.startDate);
   return inv;
 }
 
@@ -186,6 +188,7 @@ export function createFii(input: CreateFiiInput): Investment {
   );
   const inv = getInvestment(result.lastInsertRowId)!;
   createSnapshot(inv.id, inv.currentValue);
+  notifyWealthDataChanged(input.startDate);
   return inv;
 }
 
@@ -221,6 +224,7 @@ export function updateFixedIncome(
   );
   const inv = getInvestment(id)!;
   createSnapshot(id, inv.currentValue);
+  notifyWealthDataChanged(input.startDate);
   return inv;
 }
 
@@ -248,12 +252,15 @@ export function updateFii(id: number, input: CreateFiiInput): Investment {
   );
   const inv = getInvestment(id)!;
   createSnapshot(id, inv.currentValue);
+  notifyWealthDataChanged(input.startDate);
   return inv;
 }
 
 export function deleteInvestment(id: number): void {
+  const inv = getInvestment(id);
   db.withTransactionSync(() => {
     deleteSnapshotsForInvestment(id);
     db.runSync('DELETE FROM investments WHERE id = ?', [id]);
   });
+  notifyWealthDataChanged(inv?.startDate);
 }
