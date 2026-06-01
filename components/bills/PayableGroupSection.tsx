@@ -1,17 +1,20 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import Swipeable from 'react-native-gesture-handler/Swipeable';
-import { MaterialIcons } from '@expo/vector-icons';
 
 import { GroupedListCard } from '@/components/list/GroupedListCard';
 import { GroupedListSection } from '@/components/list/GroupedListSection';
+import { GroupedListSwipeRow } from '@/components/list/GroupedListSwipeRow';
 import { ListSectionHeader } from '@/components/list/ListSectionHeader';
+import {
+  ListSwipeActionsRow,
+  ListSwipeDeleteAction,
+  ListSwipePayAction,
+  ListSwipeUndoAction,
+} from '@/components/list/list-swipe-actions';
 import { PayableGroupedRow } from '@/components/list/PayableGroupedRow';
-import { groupedListStyles } from '@/components/list/grouped-list-styles';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import { colors, font, spacing } from '@/constants/theme';
 import type { PayableItem } from '@/types/payables';
-import { haptic } from '@/utils/haptics';
 
 const UPCOMING_ENTER_STAGGER_MS = 40;
 const UPCOMING_ENTER_DURATION_MS = 220;
@@ -114,48 +117,24 @@ function PayableSwipeRow({
     !isPaid && payable.sourceType === 'recurring_bill';
 
   return (
-    <View style={[groupedListStyles.itemWrap, !isFirst && groupedListStyles.itemBorder]}>
-      <Swipeable
-        renderRightActions={() =>
-          isPaid ? (
-            <Pressable style={styles.swipeUndo} onPress={onUndo}>
-              <MaterialIcons name="undo" size={22} color={colors.inkOnDanger} />
-              <Text style={styles.swipeUndoText}>Desfazer</Text>
-            </Pressable>
-          ) : canDeleteInstance ? (
-            <View style={styles.swipeActionsRow}>
-              <Pressable style={styles.swipeDelete} onPress={onDelete}>
-                <MaterialIcons name="delete-outline" size={22} color={colors.inkOnDanger} />
-                <Text style={styles.swipeDeleteText}>Excluir</Text>
-              </Pressable>
-              <Pressable style={styles.swipePay} onPress={onPay}>
-                <MaterialIcons name="check" size={22} color={colors.inkOnPrimary} />
-                <Text style={styles.swipePayText}>Pagar</Text>
-              </Pressable>
-            </View>
-          ) : (
-            <Pressable style={styles.swipePay} onPress={onPay}>
-              <MaterialIcons name="check" size={22} color={colors.inkOnPrimary} />
-              <Text style={styles.swipePayText}>Pagar</Text>
-            </Pressable>
-          )
-        }
-        overshootRight={false}
-        friction={2}
-        rightThreshold={40}
-        onSwipeableOpen={() => haptic.light()}
-      >
-        <Pressable
-          onPress={onPress}
-          style={({ pressed }) => [
-            groupedListStyles.swipeForeground,
-            pressed && groupedListStyles.pressed,
-          ]}
-        >
-          <PayableGroupedRow item={payable} />
-        </Pressable>
-      </Swipeable>
-    </View>
+    <GroupedListSwipeRow
+      isFirst={isFirst}
+      onPress={onPress}
+      renderRightActions={() =>
+        isPaid ? (
+          <ListSwipeUndoAction onPress={onUndo} />
+        ) : canDeleteInstance ? (
+          <ListSwipeActionsRow>
+            <ListSwipeDeleteAction onPress={onDelete} />
+            <ListSwipePayAction onPress={onPay} />
+          </ListSwipeActionsRow>
+        ) : (
+          <ListSwipePayAction onPress={onPay} />
+        )
+      }
+    >
+      <PayableGroupedRow item={payable} />
+    </GroupedListSwipeRow>
   );
 }
 
@@ -209,35 +188,4 @@ const styles = StyleSheet.create({
     fontSize: font.sm,
     fontWeight: '600',
   },
-  swipeActionsRow: {
-    flexDirection: 'row',
-    gap: spacing.xs,
-  },
-  swipePay: {
-    backgroundColor: colors.income,
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: 80,
-    borderRadius: radius.lg,
-    gap: 4,
-  },
-  swipePayText: { color: colors.inkOnPrimary, fontSize: font.sm, fontWeight: '600' },
-  swipeDelete: {
-    backgroundColor: colors.expense,
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: 80,
-    borderRadius: radius.lg,
-    gap: 4,
-  },
-  swipeDeleteText: { color: colors.inkOnDanger, fontSize: font.sm, fontWeight: '600' },
-  swipeUndo: {
-    backgroundColor: colors.expense,
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: 88,
-    borderRadius: radius.lg,
-    gap: 4,
-  },
-  swipeUndoText: { color: colors.inkOnDanger, fontSize: font.sm, fontWeight: '600' },
 });

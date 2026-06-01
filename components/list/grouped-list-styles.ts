@@ -72,6 +72,7 @@ export const groupedListStyles = StyleSheet.create({
   swipeForeground: {
     backgroundColor: colors.card,
     width: '100%',
+    alignSelf: 'stretch',
   },
   pressed: { opacity: 0.85 },
   menuItemWrap: {

@@ -12,8 +12,8 @@ import { Stack } from 'expo-router';
 import { useNavigation } from '@react-navigation/native';
 import { useLayoutEffect } from 'react';
 import { MaterialIcons } from '@expo/vector-icons';
-import Swipeable from 'react-native-gesture-handler/Swipeable';
 
+import { CreditCardFormSheet } from '@/components/cards/CreditCardFormSheet';
 import {
   CategorizeTransactionSheet,
   type CategorizeTarget,
@@ -22,11 +22,18 @@ import { SurfaceCard } from '@/components/SurfaceCard';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { EmptyState } from '@/components/EmptyState';
 import { ScreenContainer } from '@/components/navigation/ScreenContainer';
+import { StackHeaderButton } from '@/components/navigation/StackHeaderButton';
 import { FAB } from '@/components/FAB';
 import { LoadMoreRow } from '@/components/list/LoadMoreRow';
 import { GroupedListCard } from '@/components/list/GroupedListCard';
-import { GroupedListItem } from '@/components/list/GroupedListItem';
 import { GroupedListRow } from '@/components/list/GroupedListRow';
+import { GroupedListSwipeRow } from '@/components/list/GroupedListSwipeRow';
+import {
+  ListSwipeActionsRow,
+  ListSwipeDeleteAction,
+  ListSwipePayAction,
+  ListSwipePrimaryAction,
+} from '@/components/list/list-swipe-actions';
 import { GroupedListSection } from '@/components/list/GroupedListSection';
 import { ListSectionHeader } from '@/components/list/ListSectionHeader';
 import { TransactionDateSeparator } from '@/components/TransactionDateSeparator';
@@ -84,6 +91,7 @@ export default function CardDetailScreen() {
   const [purchaseLimit, setPurchaseLimit] = useState(8);
   const [periodPreset, setPeriodPreset] = useState<PurchasePeriodPreset>('last_30_days');
   const [sheetVisible, setSheetVisible] = useState(false);
+  const [editSheetVisible, setEditSheetVisible] = useState(false);
   const [categorizeTarget, setCategorizeTarget] = useState<CategorizeTarget | null>(null);
 
   const loadPurchases = useCallback(
@@ -189,19 +197,14 @@ export default function CardDetailScreen() {
       title: card?.name ?? 'Cartão',
       headerRight: () =>
         card ? (
-          <Pressable
-            onPress={() =>
-              router.push({
-                pathname: '/(tabs)/cards',
-                params: { edit: String(card.id) },
-              })
-            }
-            hitSlop={10}
+          <StackHeaderButton
+            edge="trailing"
+            icon="edit"
+            iconSize={20}
+            onPress={() => setEditSheetVisible(true)}
             accessibilityRole="button"
             accessibilityLabel="Editar cartão"
-          >
-            <MaterialIcons name="edit" size={20} color={colors.primary} />
-          </Pressable>
+          />
         ) : null,
     });
   }, [navigation, card, router]);
@@ -294,30 +297,42 @@ export default function CardDetailScreen() {
               <Text style={styles.emptyHint}>Nenhuma fatura ainda. Registre uma compra.</Text>
             ) : (
               <GroupedListCard style={styles.invoiceListCard}>
-                {invoices.map((invoice, index) => (
-                  <InvoiceSwipeRow
-                    key={invoice.id}
-                    invoice={invoice}
-                    onPay={() => handlePayInvoice(invoice)}
-                    onDelete={() => promptDeleteStatement(invoice.id)}
-                  >
-                    <GroupedListItem
-                    isFirst={index === 0}
-                    onPress={() =>
-                      router.push({
-                        pathname: '/card/invoice/[id]',
-                        params: { id: String(invoice.id), cardId: String(cardId) },
-                      })
-                    }
-                    onLongPress={() => promptDeleteStatement(invoice.id)}
-                    accessibilityHint="Mantenha pressionado para excluir a fatura"
-                  >
-                    <InvoiceGroupedRow
-                      invoice={invoice}
-                    />
-                  </GroupedListItem>
-                  </InvoiceSwipeRow>
-                ))}
+                {invoices.map((invoice, index) => {
+                  const status = (invoice.displayStatus ?? invoice.status) as InvoiceStatus;
+                  const canPay = status !== 'paid' && (invoice.totalAmount ?? 0) > 0;
+
+                  return (
+                    <GroupedListSwipeRow
+                      key={invoice.id}
+                      isFirst={index === 0}
+                      onPress={() =>
+                        router.push({
+                          pathname: '/card/invoice/[id]',
+                          params: { id: String(invoice.id), cardId: String(cardId) },
+                        })
+                      }
+                      accessibilityHint="Arraste para pagar ou excluir"
+                      renderRightActions={() =>
+                        canPay ? (
+                          <ListSwipeActionsRow>
+                            <ListSwipeDeleteAction
+                              onPress={() => promptDeleteStatement(invoice.id)}
+                            />
+                            <ListSwipePayAction
+                              onPress={() => handlePayInvoice(invoice)}
+                            />
+                          </ListSwipeActionsRow>
+                        ) : (
+                          <ListSwipeDeleteAction
+                            onPress={() => promptDeleteStatement(invoice.id)}
+                          />
+                        )
+                      }
+                    >
+                      <InvoiceGroupedRow invoice={invoice} />
+                    </GroupedListSwipeRow>
+                  );
+                })}
               </GroupedListCard>
             )}
             {filteredPurchases.length === 0 ? (
@@ -363,17 +378,34 @@ export default function CardDetailScreen() {
                   />
                   <GroupedListCard>
                     {group.items.map((purchase, index) => (
-                      <GroupedListItem
+                      <GroupedListSwipeRow
                         key={purchase.id}
                         isFirst={index === 0}
                         onPress={() =>
-                          setCategorizeTarget(creditTransactionToCategorizeTarget(purchase))
+                          setCategorizeTarget(
+                            creditTransactionToCategorizeTarget(purchase)
+                          )
                         }
-                        onLongPress={() => promptDeleteCredit(purchase)}
-                        accessibilityHint="Mantenha pressionado para excluir"
+                        accessibilityHint="Arraste para excluir ou categorizar"
+                        renderRightActions={() => (
+                          <ListSwipeActionsRow>
+                            <ListSwipeDeleteAction
+                              onPress={() => promptDeleteCredit(purchase)}
+                            />
+                            <ListSwipePrimaryAction
+                              icon="label-outline"
+                              label="Categoria"
+                              onPress={() =>
+                                setCategorizeTarget(
+                                  creditTransactionToCategorizeTarget(purchase)
+                                )
+                              }
+                            />
+                          </ListSwipeActionsRow>
+                        )}
                       >
                         <CreditPurchaseGroupedRow item={purchase} />
-                      </GroupedListItem>
+                      </GroupedListSwipeRow>
                     ))}
                   </GroupedListCard>
                 </View>
@@ -405,6 +437,14 @@ export default function CardDetailScreen() {
         target={categorizeTarget}
         onClose={() => setCategorizeTarget(null)}
         onSaved={load}
+      />
+
+      <CreditCardFormSheet
+        visible={editSheetVisible}
+        onClose={() => setEditSheetVisible(false)}
+        card={card}
+        onSaved={load}
+        onDeleted={() => router.back()}
       />
       </ScreenContainer>
     </>
@@ -440,56 +480,13 @@ function InvoiceGroupedRow({
   );
 }
 
-function InvoiceSwipeRow({
-  invoice,
-  onPay,
-  onDelete,
-  children,
-}: {
-  invoice: Invoice;
-  onPay: () => void;
-  onDelete: () => void;
-  children: React.ReactNode;
-}) {
-  const status = (invoice.displayStatus ?? invoice.status) as InvoiceStatus;
-  const canPay = status !== 'paid' && (invoice.totalAmount ?? 0) > 0;
-
-  return (
-    <Swipeable
-      renderRightActions={() =>
-        canPay ? (
-          <View style={styles.swipeActionsRow}>
-            <Pressable style={styles.swipeDelete} onPress={onDelete}>
-              <MaterialIcons name="delete-outline" size={20} color="#fff" />
-              <Text style={styles.swipeDeleteText}>Excluir</Text>
-            </Pressable>
-            <Pressable style={styles.swipePay} onPress={onPay}>
-              <MaterialIcons name="check" size={20} color="#000" />
-              <Text style={styles.swipePayText}>Pagar</Text>
-            </Pressable>
-          </View>
-        ) : (
-          <Pressable style={styles.swipeDelete} onPress={onDelete}>
-            <MaterialIcons name="delete-outline" size={20} color="#fff" />
-            <Text style={styles.swipeDeleteText}>Excluir</Text>
-          </Pressable>
-        )
-      }
-      overshootRight={false}
-      onSwipeableOpen={() => haptic.light()}
-    >
-      {children}
-    </Swipeable>
-  );
-}
-
 function CreditPurchaseGroupedRow({ item }: { item: CreditTransaction }) {
   const parcelLabel =
     item.totalInstallments > 1
       ? `${item.installmentNumber}/${item.totalInstallments}`
       : 'à vista';
 
-  const metaParts = [parcelLabel, `Fatura ${item.competence}`, formatDate(item.purchaseDate)];
+  const metaParts = [parcelLabel, `Fatura ${item.competence}`];
   if (item.categoryName) metaParts.unshift(item.categoryName);
 
   return (
@@ -527,28 +524,25 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   heroSub: { color: colors.textMuted, fontSize: font.sm },
-  importBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  actionsRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
+  actionsRow: { marginBottom: spacing.md },
   actionBtn: {
-    alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.xs,
-    paddingVertical: spacing.sm + 2,
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: `${colors.primary}66`,
     backgroundColor: colors.surface,
+    alignSelf: 'stretch',
   },
   actionBtnText: {
     color: colors.primary,
     fontSize: font.sm,
     fontWeight: '600',
+    flexShrink: 1,
   },
   invoiceListCard: { marginTop: spacing.sm + 2 },
   emptyHint: { color: colors.textSubtle, fontSize: font.sm, marginBottom: spacing.md },
@@ -568,25 +562,5 @@ const styles = StyleSheet.create({
   periodChipLabel: { color: colors.textMuted, fontSize: font.sm, fontWeight: '500' },
   periodChipLabelActive: { color: colors.primary, fontWeight: '600' },
   purchaseGroupGap: { gap: spacing.xs, marginBottom: spacing.sm },
-  swipeActionsRow: {
-    flexDirection: 'row',
-    height: '100%',
-  },
-  swipeDelete: {
-    width: 84,
-    backgroundColor: colors.expense,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  swipeDeleteText: { color: '#fff', fontSize: font.sm, fontWeight: '600' },
-  swipePay: {
-    width: 84,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  swipePayText: { color: '#000', fontSize: font.sm, fontWeight: '700' },
   uncategorizedSubtitle: { color: colors.primary, opacity: 0.85 },
 });

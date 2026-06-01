@@ -10,6 +10,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 
+import { AccountFormSheet } from '@/components/accounts/AccountFormSheet';
+import { CreditCardFormSheet } from '@/components/cards/CreditCardFormSheet';
 import { DiscreetPercentBar } from '@/components/DiscreetPercentBar';
 import { TabScreenHeader } from '@/components/navigation/TabScreenHeader';
 import { PressableCard } from '@/components/PressableCard';
@@ -43,6 +45,8 @@ export default function WalletScreen() {
     initial?.accounts?.totalBalance ?? 0
   );
   const [cards, setCards] = useState<CreditCard[]>(initial?.cards?.cards ?? []);
+  const [accountSheetVisible, setAccountSheetVisible] = useState(false);
+  const [cardSheetVisible, setCardSheetVisible] = useState(false);
 
   const refresh = useCallback(() => {
     const next = loadWalletTabCache();
@@ -145,8 +149,8 @@ export default function WalletScreen() {
             style={styles.actionBtn}
             onPress={() =>
               segment === 'accounts'
-                ? router.push('/(tabs)/accounts?create=1')
-                : router.push('/(tabs)/cards?create=1')
+                ? setAccountSheetVisible(true)
+                : setCardSheetVisible(true)
             }
           >
             <MaterialIcons name="add-circle-outline" size={18} color={colors.primary} />
@@ -237,6 +241,17 @@ export default function WalletScreen() {
           })
         )}
       </ScrollView>
+
+      <AccountFormSheet
+        visible={accountSheetVisible}
+        onClose={() => setAccountSheetVisible(false)}
+        onSaved={refresh}
+      />
+      <CreditCardFormSheet
+        visible={cardSheetVisible}
+        onClose={() => setCardSheetVisible(false)}
+        onSaved={refresh}
+      />
     </SafeAreaView>
   );
 }

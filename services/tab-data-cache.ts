@@ -3,8 +3,6 @@ export type TabCacheKey =
   | 'wallet'
   | 'bills'
   | 'more'
-  | 'accounts'
-  | 'cards'
   | 'investments'
   | 'transactions';
 

@@ -1,9 +1,10 @@
-import React, { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { MaterialIcons } from '@expo/vector-icons';
 
+import { AccountFormSheet } from '@/components/accounts/AccountFormSheet';
+import { StackHeaderButton } from '@/components/navigation/StackHeaderButton';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { EmptyState } from '@/components/EmptyState';
 import { Button } from '@/components/Button';
@@ -26,6 +27,8 @@ export default function AccountDetailsScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { scrollStyle, ScreenBackdrop } = useGlassScreen();
+  const [editSheetVisible, setEditSheetVisible] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const accountId = Number(id);
   const data = useMemo(() => {
@@ -37,7 +40,7 @@ export default function AccountDetailsScreen() {
     } catch {
       return null;
     }
-  }, [accountId]);
+  }, [accountId, refreshKey]);
 
   if (!data) {
     return (
@@ -68,19 +71,14 @@ export default function AccountDetailsScreen() {
         <View style={styles.header}>
           <View style={styles.titleRow}>
             <Text style={styles.title}>{account.name}</Text>
-            <Pressable
-              style={styles.iconBtn}
-              onPress={() =>
-                router.push({
-                  pathname: '/(tabs)/accounts',
-                  params: { edit: String(account.id) },
-                })
-              }
+            <StackHeaderButton
+              variant="bordered"
+              icon="edit"
+              iconSize={18}
+              onPress={() => setEditSheetVisible(true)}
               accessibilityRole="button"
               accessibilityLabel="Editar conta"
-            >
-              <MaterialIcons name="edit" size={18} color={colors.primary} />
-            </Pressable>
+            />
           </View>
           <Text style={styles.value}>{formatCurrency(account.currentBalance)}</Text>
           <Text style={styles.subtitle}>
@@ -147,6 +145,14 @@ export default function AccountDetailsScreen() {
           )}
         </GroupedListSection>
       </ScrollView>
+
+      <AccountFormSheet
+        visible={editSheetVisible}
+        onClose={() => setEditSheetVisible(false)}
+        account={account}
+        onSaved={() => setRefreshKey((k) => k + 1)}
+        onDeleted={() => router.back()}
+      />
     </SafeAreaView>
   );
 }
@@ -162,7 +168,12 @@ function Row({ label, value }: { label: string; value: string }) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.sm },
+  content: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    paddingBottom: spacing.xl,
+    gap: spacing.sm,
+  },
   header: { gap: spacing.xs, marginTop: 0, marginBottom: spacing.sm },
   titleRow: {
     flexDirection: 'row',
@@ -170,7 +181,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  title: { color: colors.text, fontSize: font.xl, fontWeight: '700' },
+  title: { flex: 1, color: colors.text, fontSize: font.xl, fontWeight: '700' },
   value: {
     color: colors.text,
     fontSize: font.xxl,
@@ -184,14 +195,4 @@ const styles = StyleSheet.create({
   rowLabel: { color: colors.textMuted, fontSize: font.sm },
   rowValue: { color: colors.text, fontSize: font.sm, fontWeight: '600' },
   actionsRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
-  iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-  },
 });

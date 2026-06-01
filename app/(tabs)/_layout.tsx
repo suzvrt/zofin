@@ -197,8 +197,6 @@ export default function TabLayout() {
       <Tabs.Screen name="bills" />
       <Tabs.Screen name="wallet" />
       <Tabs.Screen name="more" />
-      <Tabs.Screen name="accounts" options={{ href: null }} />
-      <Tabs.Screen name="cards" options={{ href: null }} />
       <Tabs.Screen name="investments" options={{ href: null }} />
       </Tabs>
     </TabQuickEntryProvider>

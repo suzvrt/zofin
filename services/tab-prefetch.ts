@@ -172,8 +172,6 @@ const PREFETCH_LOADERS: Record<Exclude<TabCacheKey, 'index'>, () => unknown> = {
   wallet: loadWalletTabCache,
   bills: loadBillsTabCache,
   more: () => ({}),
-  accounts: loadAccountsTabCache,
-  cards: loadCardsTabCache,
   investments: loadInvestmentsTabCache,
   transactions: loadTransactionsTabCache,
 };
