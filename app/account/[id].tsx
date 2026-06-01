@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { MaterialIcons } from '@expo/vector-icons';
 
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { EmptyState } from '@/components/EmptyState';
@@ -65,7 +66,22 @@ export default function AccountDetailsScreen() {
       {ScreenBackdrop ? <ScreenBackdrop /> : null}
       <ScrollView style={scrollStyle} contentContainerStyle={styles.content}>
         <View style={styles.header}>
-          <Text style={styles.title}>{account.name}</Text>
+          <View style={styles.titleRow}>
+            <Text style={styles.title}>{account.name}</Text>
+            <Pressable
+              style={styles.iconBtn}
+              onPress={() =>
+                router.push({
+                  pathname: '/(tabs)/accounts',
+                  params: { edit: String(account.id) },
+                })
+              }
+              accessibilityRole="button"
+              accessibilityLabel="Editar conta"
+            >
+              <MaterialIcons name="edit" size={18} color={colors.primary} />
+            </Pressable>
+          </View>
           <Text style={styles.value}>{formatCurrency(account.currentBalance)}</Text>
           <Text style={styles.subtitle}>
             {account.accountType === 'yield_account' ? 'Conta remunerada' : 'Conta'}
@@ -88,16 +104,6 @@ export default function AccountDetailsScreen() {
         </SurfaceCard>
 
         <View style={styles.actionsRow}>
-          <Button
-            label="Editar"
-            variant="ghost"
-            onPress={() =>
-              router.push({
-                pathname: '/(tabs)/accounts',
-                params: { edit: String(account.id) },
-              })
-            }
-          />
           {account.accountType === 'yield_account' ? (
             <Button
               label="Ver pendências"
@@ -157,7 +163,13 @@ function Row({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.sm },
-  header: { gap: spacing.xs, marginTop: spacing.sm, marginBottom: spacing.sm },
+  header: { gap: spacing.xs, marginTop: 0, marginBottom: spacing.sm },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
   title: { color: colors.text, fontSize: font.xl, fontWeight: '700' },
   value: {
     color: colors.text,
@@ -172,4 +184,14 @@ const styles = StyleSheet.create({
   rowLabel: { color: colors.textMuted, fontSize: font.sm },
   rowValue: { color: colors.text, fontSize: font.sm, fontWeight: '600' },
   actionsRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
+  iconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+  },
 });

@@ -1,6 +1,8 @@
 import { Platform } from 'react-native';
 
-import { colors, radius, spacing } from '@/constants/theme';
+import { getThemeTokens } from '@/constants/theme';
+
+const { colors, radius, spacing } = getThemeTokens();
 
 export type GlassVariant = 'base' | 'elevated';
 
@@ -24,7 +26,7 @@ export const glassVariants: Record<GlassVariant, GlassTokens> = {
     androidBackground: 'rgba(29, 33, 40, 0.82)',
   },
   elevated: {
-    border: 'rgba(139, 147, 255, 0.20)',
+    border: colors.primaryMuted,
     divider: 'rgba(255, 255, 255, 0.12)',
     shimmer: 'rgba(255, 255, 255, 0.32)',
     iosBlurIntensity: 52,

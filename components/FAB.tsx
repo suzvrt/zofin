@@ -28,7 +28,7 @@ export function FAB({ onPress, floating = true }: Props) {
       style={[styles.pressable, !floating && styles.pressableEmbedded]}
     >
       <Animated.View style={[styles.fab, animatedStyle]}>
-        <MaterialIcons name="add" size={28} color="#000" />
+        <MaterialIcons name="add" size={28} color={colors.inkOnPrimary} />
       </Animated.View>
     </Pressable>
   );

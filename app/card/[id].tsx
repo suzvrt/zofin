@@ -12,6 +12,7 @@ import { Stack } from 'expo-router';
 import { useNavigation } from '@react-navigation/native';
 import { useLayoutEffect } from 'react';
 import { MaterialIcons } from '@expo/vector-icons';
+import Swipeable from 'react-native-gesture-handler/Swipeable';
 
 import {
   CategorizeTransactionSheet,
@@ -19,7 +20,6 @@ import {
 } from '@/components/CategorizeTransactionSheet';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
-import { PressableCard } from '@/components/PressableCard';
 import { EmptyState } from '@/components/EmptyState';
 import { ScreenContainer } from '@/components/navigation/ScreenContainer';
 import { FAB } from '@/components/FAB';
@@ -29,6 +29,7 @@ import { GroupedListItem } from '@/components/list/GroupedListItem';
 import { GroupedListRow } from '@/components/list/GroupedListRow';
 import { GroupedListSection } from '@/components/list/GroupedListSection';
 import { ListSectionHeader } from '@/components/list/ListSectionHeader';
+import { TransactionDateSeparator } from '@/components/TransactionDateSeparator';
 import { NewTransactionSheet } from '@/components/NewTransactionSheet';
 import { LIST_PAGE_INITIAL, LIST_PAGE_MORE } from '@/constants/list-pagination';
 import { colors, font, radius, spacing } from '@/constants/theme';
@@ -47,15 +48,23 @@ import { haptic } from '@/utils/haptics';
 import { useDeleteStatement } from '@/hooks/useDeleteStatement';
 import { useTransactionDelete } from '@/hooks/useTransactionDelete';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
-import { getStatementDeletePreview } from '@/services/statements';
 import { CreditCard, CreditTransaction, Invoice, InvoiceStatus } from '@/types';
 import { formatCompetenceLabel } from '@/utils/billing';
 import { creditTransactionToCategorizeTarget } from '@/utils/categorization';
-import { formatCurrency, formatDate, formatFullDate } from '@/utils/format';
+import { formatCurrency, formatDate } from '@/utils/format';
+
+type PurchasePeriodPreset = 'last_7_days' | 'last_30_days' | 'last_90_days' | 'all';
 
 type CardPurchaseListRow =
-  | { kind: 'purchase-group'; id: 'card-purchases'; items: CreditTransaction[] }
+  | { kind: 'purchase-group'; id: 'card-purchases'; groups: { date: string; items: CreditTransaction[] }[] }
   | { kind: 'load-more'; id: 'card-purchases-load-more'; batchSize: number };
+
+const PERIOD_FILTERS: { id: PurchasePeriodPreset; label: string }[] = [
+  { id: 'last_7_days', label: '7d' },
+  { id: 'last_30_days', label: '30d' },
+  { id: 'last_90_days', label: '90d' },
+  { id: 'all', label: 'Tudo' },
+];
 
 function animateListLayout() {
   LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -72,7 +81,8 @@ export default function CardDetailScreen() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [purchases, setPurchases] = useState<CreditTransaction[]>([]);
   const [purchasesTotal, setPurchasesTotal] = useState(0);
-  const [purchaseLimit, setPurchaseLimit] = useState(LIST_PAGE_INITIAL);
+  const [purchaseLimit, setPurchaseLimit] = useState(8);
+  const [periodPreset, setPeriodPreset] = useState<PurchasePeriodPreset>('last_30_days');
   const [sheetVisible, setSheetVisible] = useState(false);
   const [categorizeTarget, setCategorizeTarget] = useState<CategorizeTarget | null>(null);
 
@@ -95,16 +105,52 @@ export default function CardDetailScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      setPurchaseLimit(LIST_PAGE_INITIAL);
+      setPurchaseLimit(8);
       if (!cardId || isNaN(cardId)) return;
       syncClosedInvoices(cardId);
       setCard(getCreditCard(cardId));
       setInvoices(getInvoicesByCard(cardId));
-      loadPurchases(LIST_PAGE_INITIAL);
+      loadPurchases(8);
     }, [cardId, loadPurchases])
   );
 
   const canLoadMorePurchases = purchases.length < purchasesTotal;
+  const filteredPurchases = useMemo(() => {
+    if (periodPreset === 'all') return purchases;
+
+    const now = new Date();
+    const days =
+      periodPreset === 'last_7_days'
+        ? 7
+        : periodPreset === 'last_30_days'
+          ? 30
+          : 90;
+    const start = new Date(now);
+    start.setDate(now.getDate() - (days - 1));
+    start.setHours(0, 0, 0, 0);
+
+    return purchases.filter((item) => {
+      const date = new Date(`${item.purchaseDate.slice(0, 10)}T12:00:00`);
+      return date >= start;
+    });
+  }, [periodPreset, purchases]);
+
+  const groupedPurchases = useMemo(() => {
+    const byDate = new Map<string, CreditTransaction[]>();
+    for (const purchase of filteredPurchases) {
+      const key = purchase.purchaseDate.slice(0, 10);
+      const list = byDate.get(key);
+      if (list) {
+        list.push(purchase);
+      } else {
+        byDate.set(key, [purchase]);
+      }
+    }
+    return Array.from(byDate.entries())
+      .sort((a, b) => (a[0] > b[0] ? -1 : 1))
+      .map(([date, items]) => ({ date, items }));
+  }, [filteredPurchases]);
+
   const purchaseMoreBatch = useMemo(
     () => Math.min(LIST_PAGE_MORE, purchasesTotal - purchases.length),
     [purchases.length, purchasesTotal]
@@ -112,11 +158,11 @@ export default function CardDetailScreen() {
 
   const purchaseListRows = useMemo((): CardPurchaseListRow[] => {
     const rows: CardPurchaseListRow[] = [];
-    if (purchases.length > 0) {
+    if (groupedPurchases.length > 0) {
       rows.push({
         kind: 'purchase-group',
         id: 'card-purchases',
-        items: purchases,
+        groups: groupedPurchases,
       });
     }
     if (canLoadMorePurchases && purchaseMoreBatch > 0) {
@@ -127,7 +173,7 @@ export default function CardDetailScreen() {
       });
     }
     return rows;
-  }, [purchases, canLoadMorePurchases, purchaseMoreBatch]);
+  }, [groupedPurchases, canLoadMorePurchases, purchaseMoreBatch]);
 
   const handleLoadMorePurchases = useCallback(() => {
     const nextLimit = purchaseLimit + LIST_PAGE_MORE;
@@ -141,8 +187,24 @@ export default function CardDetailScreen() {
   useLayoutEffect(() => {
     navigation.setOptions({
       title: card?.name ?? 'Cartão',
+      headerRight: () =>
+        card ? (
+          <Pressable
+            onPress={() =>
+              router.push({
+                pathname: '/(tabs)/cards',
+                params: { edit: String(card.id) },
+              })
+            }
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Editar cartão"
+          >
+            <MaterialIcons name="edit" size={20} color={colors.primary} />
+          </Pressable>
+        ) : null,
     });
-  }, [navigation, card?.name]);
+  }, [navigation, card, router]);
 
   const { promptDeleteCredit } = useTransactionDelete(load);
   const { promptDeleteStatement } = useDeleteStatement(load);
@@ -210,8 +272,11 @@ export default function CardDetailScreen() {
               <Text style={styles.heroSub}>
                 Fechamento dia {card.closingDay} · Vencimento dia {card.dueDay}
               </Text>
+            </View>
+
+            <View style={styles.actionsRow}>
               <Pressable
-                style={styles.importBtn}
+                style={styles.actionBtn}
                 onPress={() =>
                   router.push({
                     pathname: '/card/import-csv',
@@ -220,7 +285,7 @@ export default function CardDetailScreen() {
                 }
               >
                 <MaterialIcons name="upload-file" size={18} color={colors.primary} />
-                <Text style={styles.importBtnLabel}>Importar fatura CSV</Text>
+                <Text style={styles.actionBtnText}>Importar fatura CSV</Text>
               </Pressable>
             </View>
 
@@ -228,18 +293,34 @@ export default function CardDetailScreen() {
             {invoices.length === 0 ? (
               <Text style={styles.emptyHint}>Nenhuma fatura ainda. Registre uma compra.</Text>
             ) : (
-              invoices.map((invoice) => (
-                <View key={invoice.id} style={styles.invoiceListGap}>
-                  <InvoiceRow
+              <GroupedListCard style={styles.invoiceListCard}>
+                {invoices.map((invoice, index) => (
+                  <InvoiceSwipeRow
+                    key={invoice.id}
                     invoice={invoice}
-                    cardId={cardId}
                     onPay={() => handlePayInvoice(invoice)}
                     onDelete={() => promptDeleteStatement(invoice.id)}
-                  />
-                </View>
-              ))
+                  >
+                    <GroupedListItem
+                    isFirst={index === 0}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/card/invoice/[id]',
+                        params: { id: String(invoice.id), cardId: String(cardId) },
+                      })
+                    }
+                    onLongPress={() => promptDeleteStatement(invoice.id)}
+                    accessibilityHint="Mantenha pressionado para excluir a fatura"
+                  >
+                    <InvoiceGroupedRow
+                      invoice={invoice}
+                    />
+                  </GroupedListItem>
+                  </InvoiceSwipeRow>
+                ))}
+              </GroupedListCard>
             )}
-            {purchases.length === 0 && purchasesTotal === 0 ? (
+            {filteredPurchases.length === 0 ? (
               <Text style={styles.emptyHint}>Nenhuma compra registrada.</Text>
             ) : null}
           </>
@@ -252,21 +333,51 @@ export default function CardDetailScreen() {
           return (
             <GroupedListSection standalone>
               <ListSectionHeader title="Compras e parcelas" />
-              <GroupedListCard>
-              {item.items.map((purchase, index) => (
-                <GroupedListItem
-                  key={purchase.id}
-                  isFirst={index === 0}
-                  onPress={() =>
-                    setCategorizeTarget(creditTransactionToCategorizeTarget(purchase))
-                  }
-                  onLongPress={() => promptDeleteCredit(purchase)}
-                  accessibilityHint="Mantenha pressionado para excluir"
-                >
-                  <CreditPurchaseGroupedRow item={purchase} />
-                </GroupedListItem>
+              <View style={styles.periodRow}>
+                {PERIOD_FILTERS.map((filter) => (
+                  <Pressable
+                    key={filter.id}
+                    onPress={() => setPeriodPreset(filter.id)}
+                    style={[
+                      styles.periodChip,
+                      periodPreset === filter.id && styles.periodChipActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.periodChipLabel,
+                        periodPreset === filter.id && styles.periodChipLabelActive,
+                      ]}
+                    >
+                      {filter.label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+              {item.groups.map((group, groupIndex) => (
+                <View key={group.date} style={styles.purchaseGroupGap}>
+                  <TransactionDateSeparator
+                    label={formatDate(group.date)}
+                    lineColor={colors.border}
+                    first={groupIndex === 0}
+                  />
+                  <GroupedListCard>
+                    {group.items.map((purchase, index) => (
+                      <GroupedListItem
+                        key={purchase.id}
+                        isFirst={index === 0}
+                        onPress={() =>
+                          setCategorizeTarget(creditTransactionToCategorizeTarget(purchase))
+                        }
+                        onLongPress={() => promptDeleteCredit(purchase)}
+                        accessibilityHint="Mantenha pressionado para excluir"
+                      >
+                        <CreditPurchaseGroupedRow item={purchase} />
+                      </GroupedListItem>
+                    ))}
+                  </GroupedListCard>
+                </View>
               ))}
-              </GroupedListCard>
             </GroupedListSection>
           );
         }}
@@ -279,12 +390,12 @@ export default function CardDetailScreen() {
         visible={sheetVisible}
         onClose={() => setSheetVisible(false)}
         onCreated={() => {
-          setPurchaseLimit(LIST_PAGE_INITIAL);
+          setPurchaseLimit(8);
           if (!cardId || isNaN(cardId)) return;
           syncClosedInvoices(cardId);
           setCard(getCreditCard(cardId));
           setInvoices(getInvoicesByCard(cardId));
-          loadPurchases(LIST_PAGE_INITIAL);
+          loadPurchases(8);
         }}
         preset={{ creditCardId: cardId, lockCredit: true }}
       />
@@ -300,81 +411,75 @@ export default function CardDetailScreen() {
   );
 }
 
-function InvoiceRow({
+function InvoiceGroupedRow({
   invoice,
-  cardId,
-  onPay,
-  onDelete,
 }: {
   invoice: Invoice;
-  cardId: number;
-  onPay: () => void;
-  onDelete: () => void;
 }) {
-  const router = useRouter();
   const status = (invoice.displayStatus ?? invoice.status) as InvoiceStatus;
-  const deletePreview = getStatementDeletePreview(invoice.id);
   const statusColor =
     status === 'paid'
       ? colors.income
       : status === 'closed'
         ? colors.expense
         : colors.primary;
+  const statusLabel = getInvoiceStatusLabel(status);
+  const meta = `Comp. ${invoice.competence} · Vence ${formatDate(invoice.dueDate)}`;
 
   return (
-    <PressableCard
-      onPress={() =>
-        router.push({
-          pathname: '/card/invoice/[id]',
-          params: { id: String(invoice.id), cardId: String(cardId) },
-        })
-      }
-      onLongPress={onDelete}
-      accessibilityHint="Mantenha pressionado para excluir a fatura"
-    >
-      <SurfaceCard style={styles.invoiceRow}>
-        <View style={styles.invoiceInfo}>
-          <Text style={styles.invoiceTitle}>
-            {formatCompetenceLabel(invoice.competence)}
-          </Text>
-          <Text style={styles.invoiceMeta}>
-            Competência {invoice.competence} · Vence {formatFullDate(invoice.dueDate)}
-          </Text>
-          <Text style={styles.invoiceMeta}>{getInvoiceStatusLabel(status)}</Text>
-        </View>
-        <View style={styles.invoiceRight}>
-          <Text style={styles.invoiceAmount}>
-            {formatCurrency(invoice.totalAmount ?? 0)}
-          </Text>
-          <View style={styles.invoiceActions}>
-            <Pressable
-              onPress={(e) => {
-                e.stopPropagation?.();
-                onDelete();
-              }}
-              hitSlop={8}
-              accessibilityLabel="Excluir fatura"
-            >
-              <MaterialIcons name="delete-outline" size={20} color={colors.expense} />
+    <GroupedListRow
+      showLeadingIcon
+      interactive
+      leadingIcon={<MaterialIcons name="receipt-long" size={16} color={statusColor} />}
+      title={formatCompetenceLabel(invoice.competence)}
+      meta={meta}
+      subtitle={statusLabel}
+      amount={formatCurrency(invoice.totalAmount ?? 0)}
+      amountColor={statusColor}
+    />
+  );
+}
+
+function InvoiceSwipeRow({
+  invoice,
+  onPay,
+  onDelete,
+  children,
+}: {
+  invoice: Invoice;
+  onPay: () => void;
+  onDelete: () => void;
+  children: React.ReactNode;
+}) {
+  const status = (invoice.displayStatus ?? invoice.status) as InvoiceStatus;
+  const canPay = status !== 'paid' && (invoice.totalAmount ?? 0) > 0;
+
+  return (
+    <Swipeable
+      renderRightActions={() =>
+        canPay ? (
+          <View style={styles.swipeActionsRow}>
+            <Pressable style={styles.swipeDelete} onPress={onDelete}>
+              <MaterialIcons name="delete-outline" size={20} color="#fff" />
+              <Text style={styles.swipeDeleteText}>Excluir</Text>
             </Pressable>
-            {status !== 'paid' && (invoice.totalAmount ?? 0) > 0 && (
-              <Pressable
-                onPress={(e) => {
-                  e.stopPropagation?.();
-                  onPay();
-                }}
-                style={[styles.payBtn, { borderColor: statusColor }]}
-              >
-                <Text style={[styles.payBtnLabel, { color: statusColor }]}>Pagar</Text>
-              </Pressable>
-            )}
-            {status === 'paid' && (
-              <MaterialIcons name="check-circle" size={22} color={colors.income} />
-            )}
+            <Pressable style={styles.swipePay} onPress={onPay}>
+              <MaterialIcons name="check" size={20} color="#000" />
+              <Text style={styles.swipePayText}>Pagar</Text>
+            </Pressable>
           </View>
-        </View>
-      </SurfaceCard>
-    </PressableCard>
+        ) : (
+          <Pressable style={styles.swipeDelete} onPress={onDelete}>
+            <MaterialIcons name="delete-outline" size={20} color="#fff" />
+            <Text style={styles.swipeDeleteText}>Excluir</Text>
+          </Pressable>
+        )
+      }
+      overshootRight={false}
+      onSwipeableOpen={() => haptic.light()}
+    >
+      {children}
+    </Swipeable>
   );
 }
 
@@ -426,45 +531,62 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    marginTop: spacing.sm,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
+  },
+  actionsRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
+  actionBtn: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.sm + 2,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: `${colors.primary}66`,
-    alignSelf: 'flex-start',
+    backgroundColor: colors.surface,
   },
-  importBtnLabel: {
+  actionBtnText: {
     color: colors.primary,
     fontSize: font.sm,
     fontWeight: '600',
   },
-  invoiceListGap: {
-    marginBottom: spacing.sm,
-  },
+  invoiceListCard: { marginTop: spacing.sm + 2 },
   emptyHint: { color: colors.textSubtle, fontSize: font.sm, marginBottom: spacing.md },
-  invoiceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-  },
-  invoiceInfo: { flex: 1, gap: 2 },
-  invoiceTitle: { color: colors.text, fontSize: font.md, fontWeight: '600' },
-  invoiceMeta: { color: colors.textMuted, fontSize: font.sm },
-  invoiceRight: { alignItems: 'flex-end', gap: spacing.xs },
-  invoiceActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  invoiceAmount: { color: colors.text, fontSize: font.md, fontWeight: '600' },
-  payBtn: {
+  periodRow: { flexDirection: 'row', gap: spacing.xs, marginBottom: spacing.sm },
+  periodChip: {
     paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
+    paddingVertical: 6,
     borderRadius: radius.sm,
     borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
-  payBtnLabel: { fontSize: font.sm, fontWeight: '600' },
+  periodChipActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primaryMuted,
+  },
+  periodChipLabel: { color: colors.textMuted, fontSize: font.sm, fontWeight: '500' },
+  periodChipLabelActive: { color: colors.primary, fontWeight: '600' },
+  purchaseGroupGap: { gap: spacing.xs, marginBottom: spacing.sm },
+  swipeActionsRow: {
+    flexDirection: 'row',
+    height: '100%',
+  },
+  swipeDelete: {
+    width: 84,
+    backgroundColor: colors.expense,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  swipeDeleteText: { color: '#fff', fontSize: font.sm, fontWeight: '600' },
+  swipePay: {
+    width: 84,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  swipePayText: { color: '#000', fontSize: font.sm, fontWeight: '700' },
   uncategorizedSubtitle: { color: colors.primary, opacity: 0.85 },
 });

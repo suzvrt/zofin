@@ -388,7 +388,7 @@ export function NewTransactionSheet({ visible, onClose, onCreated, preset }: Pro
               <MaterialIcons
                 name="arrow-downward"
                 size={16}
-                color={sheetMode === 'income' ? '#000' : colors.textMuted}
+                color={sheetMode === 'income' ? colors.inkOnPrimary : colors.textMuted}
               />
               <Text
                 style={[styles.typeBtnLabel, sheetMode === 'income' && styles.typeBtnLabelDark]}
@@ -403,7 +403,7 @@ export function NewTransactionSheet({ visible, onClose, onCreated, preset }: Pro
               <MaterialIcons
                 name="arrow-upward"
                 size={16}
-                color={sheetMode === 'expense' ? '#fff' : colors.textMuted}
+                color={sheetMode === 'expense' ? colors.inkOnDanger : colors.textMuted}
               />
               <Text
                 style={[styles.typeBtnLabel, sheetMode === 'expense' && styles.typeBtnLabelLight]}
@@ -776,8 +776,8 @@ const styles = StyleSheet.create({
   typeBtnExpense: { backgroundColor: colors.expense },
   typeBtnTransfer: { backgroundColor: colors.primaryMuted },
   typeBtnLabel: { fontSize: font.sm, fontWeight: '600', color: colors.textMuted },
-  typeBtnLabelDark: { color: '#000' },
-  typeBtnLabelLight: { color: '#fff' },
+  typeBtnLabelDark: { color: colors.inkOnPrimary },
+  typeBtnLabelLight: { color: colors.inkOnDanger },
   typeBtnLabelTransfer: { color: colors.primary },
   creditContext: {
     flexDirection: 'row',

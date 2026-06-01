@@ -6,8 +6,6 @@ import { SurfaceCard } from '@/components/SurfaceCard';
 import { colors, font, radius, spacing } from '@/constants/theme';
 import type { PlanNudge, PlanNudgeKind } from '@/services/plan-nudges';
 
-const WARNING = '#B89A6A';
-
 type NudgeTone = 'critical' | 'warning' | 'info';
 
 const NUDGE_VISUAL: Record<
@@ -31,16 +29,16 @@ const TONE_STYLE: Record<
   }
 > = {
   critical: {
-    borderColor: 'rgba(217, 124, 124, 0.45)',
-    iconBg: 'rgba(217, 124, 124, 0.14)',
+    borderColor: colors.expenseStrong,
+    iconBg: colors.expenseMuted,
     iconColor: colors.expense,
     titleColor: colors.expense,
   },
   warning: {
-    borderColor: 'rgba(184, 154, 106, 0.45)',
-    iconBg: 'rgba(184, 154, 106, 0.14)',
-    iconColor: WARNING,
-    titleColor: WARNING,
+    borderColor: colors.warningStrong,
+    iconBg: colors.warningMuted,
+    iconColor: colors.warning,
+    titleColor: colors.warning,
   },
   info: {
     borderColor: colors.border,

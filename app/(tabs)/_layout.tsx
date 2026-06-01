@@ -17,9 +17,10 @@ import {
   TabQuickEntryProvider,
 } from '@/components/navigation/TabQuickEntry';
 import { tabScreenTransitionOptions } from '@/constants/tab-transition';
-import { colors, font, spacing } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
 import { SPRING, TIMING } from '@/constants/animation';
 import { usePressAnimation } from '@/hooks/usePressAnimation';
+import { useAppTheme } from '@/providers/AppThemeProvider';
 import { haptic } from '@/utils/haptics';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -35,6 +36,9 @@ const TAB_CONFIG: Record<string, { icon: IconName; label: string }> = {
 };
 
 function AnimatedTabBar({ state, navigation }: BottomTabBarProps) {
+  const {
+    theme: { colors },
+  } = useAppTheme();
   const insets = useSafeAreaInsets();
   const visibleRoutes = state.routes.filter((route) => TAB_CONFIG[route.name]);
   const slotWidth = SCREEN_WIDTH / TAB_SLOT_COUNT;
@@ -69,10 +73,24 @@ function AnimatedTabBar({ state, navigation }: BottomTabBarProps) {
   }));
 
   return (
-    <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+    <View
+      style={[
+        styles.tabBar,
+        {
+          paddingBottom: Math.max(insets.bottom, 8),
+          backgroundColor: colors.surface,
+          borderTopWidth: 1,
+          borderTopColor: colors.border,
+        },
+      ]}
+    >
       {/* Sliding indicator — thin top-edge line */}
       <Animated.View
-        style={[styles.indicator, { width: slotWidth }, indicatorStyle]}
+        style={[
+          styles.indicator,
+          { width: slotWidth, backgroundColor: colors.primary },
+          indicatorStyle,
+        ]}
       />
 
       {visibleRoutes.map((route, visibleIdx) => {
@@ -112,6 +130,9 @@ type TabButtonProps = {
 };
 
 function AnimatedTabButton({ icon, label, isFocused, onPress }: TabButtonProps) {
+  const {
+    theme: { colors },
+  } = useAppTheme();
   const { animatedStyle, onPressIn, onPressOut } = usePressAnimation();
   const iconColor = useSharedValue(isFocused ? 1 : 0);
   const labelOpacity = useSharedValue(isFocused ? 1 : 0.5);
@@ -187,9 +208,6 @@ export default function TabLayout() {
 const styles = StyleSheet.create({
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
     position: 'relative',
   },
   indicator: {
@@ -197,7 +215,6 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     height: 2,
-    backgroundColor: colors.primary,
     borderRadius: 1,
   },
   tabButton: {

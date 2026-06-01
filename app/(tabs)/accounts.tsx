@@ -69,7 +69,7 @@ function applyAccountsCache(
 
 export default function AccountsScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ edit?: string }>();
+  const params = useLocalSearchParams<{ edit?: string; create?: string }>();
   const { listStyle, ScreenBackdrop } = useGlassScreen();
   const tabLayout = useTabScreenLayout({ listGap: true });
   const { confirm, alert } = useConfirmDialog();
@@ -140,6 +140,12 @@ export default function AccountsScreen() {
 
   // Deep link from details screen: / (tabs)/accounts?edit=<id>
   React.useEffect(() => {
+    if (params.create === '1') {
+      openCreate();
+      router.setParams({ create: undefined });
+      return;
+    }
+
     const raw = params.edit;
     if (!raw) return;
     const id = Number(raw);
@@ -150,7 +156,7 @@ export default function AccountsScreen() {
     }
     router.setParams({ edit: undefined });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.edit, accounts]);
+  }, [params.create, params.edit, accounts]);
 
   function handleClose() {
     Keyboard.dismiss();

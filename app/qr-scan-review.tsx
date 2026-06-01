@@ -503,7 +503,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.primary,
-    backgroundColor: 'rgba(139,147,255,0.08)',
+    backgroundColor: colors.primaryMuted,
   },
   suggestionText: { flex: 1, color: colors.text, fontSize: font.sm },
   fieldGroup: { gap: spacing.xs },
@@ -521,7 +521,7 @@ const styles = StyleSheet.create({
   },
   chipActive: {
     borderColor: colors.primary,
-    backgroundColor: 'rgba(139,147,255,0.12)',
+    backgroundColor: colors.primaryMuted,
   },
   chipLabel: { color: colors.textMuted, fontSize: font.sm },
   chipLabelActive: { color: colors.primary, fontWeight: '600' },

@@ -81,8 +81,8 @@ export function DailyAllowanceStrip({
                 styles.forecastIcon,
                 {
                   backgroundColor: forecastNegative
-                    ? 'rgba(217, 124, 124, 0.12)'
-                    : 'rgba(127, 165, 141, 0.12)',
+                    ? colors.expenseMuted
+                    : colors.incomeMuted,
                 },
               ]}
             >

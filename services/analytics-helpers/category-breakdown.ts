@@ -4,6 +4,7 @@ import {
   isOthersCategory,
   OTHERS_LABEL,
 } from '@/services/analytics-helpers/category-others';
+import { getThemeTokens } from '@/constants/theme';
 import { getMonthlySpendingByCategory, getMonthlyTotalSpending } from '@/services/analytics-helpers/monthly-spending';
 import { getCategoryMap } from '@/services/category-services';
 import type { CategoryExpense } from '@/types/analytics';
@@ -17,13 +18,9 @@ export const MAX_CHART_CATEGORIES = 5;
 export const MAX_TOP_CATEGORIES = 5;
 
 /** Paleta discreta alinhada ao dark mode. */
+const { charts } = getThemeTokens();
 export const CATEGORY_CHART_COLORS = [
-  '#8B93FF',
-  '#6E8F9C',
-  '#7FA58D',
-  '#9A8BB5',
-  '#A68B6B',
-  '#5F6672',
+  ...charts.category,
 ] as const;
 
 type RawCategoryRow = {

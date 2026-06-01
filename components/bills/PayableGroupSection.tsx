@@ -119,23 +119,23 @@ function PayableSwipeRow({
         renderRightActions={() =>
           isPaid ? (
             <Pressable style={styles.swipeUndo} onPress={onUndo}>
-              <MaterialIcons name="undo" size={22} color="#fff" />
+              <MaterialIcons name="undo" size={22} color={colors.inkOnDanger} />
               <Text style={styles.swipeUndoText}>Desfazer</Text>
             </Pressable>
           ) : canDeleteInstance ? (
             <View style={styles.swipeActionsRow}>
               <Pressable style={styles.swipeDelete} onPress={onDelete}>
-                <MaterialIcons name="delete-outline" size={22} color="#fff" />
+                <MaterialIcons name="delete-outline" size={22} color={colors.inkOnDanger} />
                 <Text style={styles.swipeDeleteText}>Excluir</Text>
               </Pressable>
               <Pressable style={styles.swipePay} onPress={onPay}>
-                <MaterialIcons name="check" size={22} color="#000" />
+                <MaterialIcons name="check" size={22} color={colors.inkOnPrimary} />
                 <Text style={styles.swipePayText}>Pagar</Text>
               </Pressable>
             </View>
           ) : (
             <Pressable style={styles.swipePay} onPress={onPay}>
-              <MaterialIcons name="check" size={22} color="#000" />
+              <MaterialIcons name="check" size={22} color={colors.inkOnPrimary} />
               <Text style={styles.swipePayText}>Pagar</Text>
             </Pressable>
           )
@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     gap: 4,
   },
-  swipePayText: { color: '#000', fontSize: font.sm, fontWeight: '600' },
+  swipePayText: { color: colors.inkOnPrimary, fontSize: font.sm, fontWeight: '600' },
   swipeDelete: {
     backgroundColor: colors.expense,
     justifyContent: 'center',
@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     gap: 4,
   },
-  swipeDeleteText: { color: '#fff', fontSize: font.sm, fontWeight: '600' },
+  swipeDeleteText: { color: colors.inkOnDanger, fontSize: font.sm, fontWeight: '600' },
   swipeUndo: {
     backgroundColor: colors.expense,
     justifyContent: 'center',
@@ -239,5 +239,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     gap: 4,
   },
-  swipeUndoText: { color: '#fff', fontSize: font.sm, fontWeight: '600' },
+  swipeUndoText: { color: colors.inkOnDanger, fontSize: font.sm, fontWeight: '600' },
 });

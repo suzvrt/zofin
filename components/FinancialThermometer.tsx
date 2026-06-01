@@ -26,7 +26,7 @@ const PERIOD_LABELS = {
 const PACE_COLORS: Record<SpendingPaceStatus, string> = {
   comfortable: colors.income,
   on_track: colors.primary,
-  above_pace: '#B89A6A',
+  above_pace: colors.warning,
   over_budget: colors.expense,
 };
 

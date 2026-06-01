@@ -71,8 +71,8 @@ export function Button({
               variant === 'ghost'
                 ? colors.primary
                 : variant === 'danger'
-                  ? '#fff'
-                  : '#000'
+                  ? colors.inkOnDanger
+                  : colors.inkOnPrimary
             }
             size="small"
           />
@@ -127,12 +127,12 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   primaryLabel: {
-    color: '#000',
+    color: colors.inkOnPrimary,
   },
   ghostLabel: {
     color: colors.text,
   },
   dangerLabel: {
-    color: '#fff',
+    color: colors.inkOnDanger,
   },
 });

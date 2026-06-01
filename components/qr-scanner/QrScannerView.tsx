@@ -83,7 +83,7 @@ const FRAME_SIZE = 240;
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#000',
+    backgroundColor: colors.black,
   },
   center: {
     flex: 1,
@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(0,0,0,0.35)',
+    backgroundColor: colors.overlaySoft,
   },
   frame: {
     width: FRAME_SIZE,
@@ -137,6 +137,6 @@ const styles = StyleSheet.create({
     right: spacing.lg,
     padding: spacing.sm,
     borderRadius: radius.xl,
-    backgroundColor: 'rgba(15,17,21,0.8)',
+    backgroundColor: colors.overlayScanner,
   },
 });

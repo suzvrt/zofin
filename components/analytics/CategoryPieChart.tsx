@@ -131,12 +131,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   labelPill: {
-    backgroundColor: 'rgba(15, 17, 21, 0.88)',
+    backgroundColor: colors.overlayScanner,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: radius.sm,
     borderWidth: 1,
-    borderColor: 'rgba(245, 247, 250, 0.12)',
+    borderColor: colors.primaryMuted,
   },
   labelText: {
     color: colors.text,

@@ -140,11 +140,27 @@ export default function WalletScreen() {
           </Pressable>
         </View>
 
+        <View style={styles.actionsRow}>
+          <Pressable
+            style={styles.actionBtn}
+            onPress={() =>
+              segment === 'accounts'
+                ? router.push('/(tabs)/accounts?create=1')
+                : router.push('/(tabs)/cards?create=1')
+            }
+          >
+            <MaterialIcons name="add-circle-outline" size={18} color={colors.primary} />
+            <Text style={styles.actionText}>
+              {segment === 'accounts' ? 'Nova conta' : 'Novo cartão'}
+            </Text>
+          </Pressable>
+        </View>
+
         {listEmpty ? (
           <EmptyState
             icon={segment === 'accounts' ? 'account-balance-wallet' : 'credit-card'}
             message={segment === 'accounts' ? 'Nenhuma conta' : 'Nenhum cartão'}
-            subtitle='Toque em "+" para adicionar.'
+            subtitle='Use os botões acima para adicionar.'
           />
         ) : segment === 'accounts' ? (
           accounts.map((account) => (
@@ -260,6 +276,24 @@ const styles = StyleSheet.create({
   },
   segmentText: { color: colors.textMuted, fontSize: font.md, fontWeight: '600' },
   segmentTextActive: { color: colors.primary },
+  actionsRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  actionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.sm + 2,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  actionText: { color: colors.primary, fontSize: font.sm, fontWeight: '600' },
   listItem: { marginBottom: spacing.sm },
   row: {
     flexDirection: 'row',

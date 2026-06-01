@@ -6,6 +6,9 @@
     "start": "expo start",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo run:android",
+    "android:rebuild": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/android-rebuild-install.ps1",
+    "theme:audit-colors": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/color-audit.ps1",
+    "theme:guardrail": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/color-audit.ps1 -FailOnMatches",
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint"

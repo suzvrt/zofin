@@ -23,7 +23,7 @@ export function GoalProgressBar({ progress, compact }: Props) {
     status === 'exceeded'
       ? colors.expense
       : status === 'warning'
-        ? '#B89A6A'
+        ? colors.warning
         : colors.primary;
 
   return (
@@ -95,6 +95,6 @@ const styles = StyleSheet.create({
   },
   amounts: { color: colors.textMuted, fontSize: font.sm },
   remaining: { color: colors.textSubtle, fontSize: font.sm },
-  warning: { color: '#B89A6A', fontSize: font.sm },
+  warning: { color: colors.warning, fontSize: font.sm },
   exceeded: { color: colors.expense, fontSize: font.sm, fontWeight: '500' },
 });

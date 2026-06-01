@@ -9,6 +9,7 @@ import React, {
 import { Pressable, StyleSheet } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { MaterialIcons } from '@expo/vector-icons';
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import {
   QuickTransactionSheet,
@@ -16,6 +17,7 @@ import {
 } from '@/components/QuickTransactionSheet';
 import { colors, radius, spacing } from '@/constants/theme';
 import { usePressAnimation } from '@/hooks/usePressAnimation';
+import { useAppTheme } from '@/providers/AppThemeProvider';
 import { haptic } from '@/utils/haptics';
 
 type TabQuickEntryContextValue = {
@@ -84,6 +86,9 @@ export function useTabQuickEntryOnCreated(fn: () => void) {
 export function TabBarQuickEntryButton() {
   const { open } = useTabQuickEntryContext();
   const { animatedStyle, onPressIn, onPressOut } = usePressAnimation();
+  const {
+    theme: { gradients },
+  } = useAppTheme();
 
   function handlePress() {
     haptic.medium();
@@ -100,7 +105,33 @@ export function TabBarQuickEntryButton() {
       accessibilityLabel="Nova transação"
     >
       <Animated.View style={[styles.centerBtn, animatedStyle]}>
-        <MaterialIcons name="add" size={26} color="#000" />
+        <Svg width="100%" height="100%" viewBox="0 0 100 100" style={styles.centerBtnFill}>
+          <Defs>
+            <RadialGradient id="cornerTl" cx="0%" cy="0%" r="90%">
+              <Stop offset="0%" stopColor={gradients.quickEntry[0]} stopOpacity="1" />
+              <Stop offset="100%" stopColor={gradients.quickEntry[0]} stopOpacity="0" />
+            </RadialGradient>
+            <RadialGradient id="cornerTr" cx="100%" cy="0%" r="90%">
+              <Stop offset="0%" stopColor={gradients.quickEntry[1]} stopOpacity="1" />
+              <Stop offset="100%" stopColor={gradients.quickEntry[1]} stopOpacity="0" />
+            </RadialGradient>
+            <RadialGradient id="cornerBl" cx="0%" cy="100%" r="90%">
+              <Stop offset="0%" stopColor={gradients.quickEntry[2]} stopOpacity="1" />
+              <Stop offset="100%" stopColor={gradients.quickEntry[2]} stopOpacity="0" />
+            </RadialGradient>
+            <RadialGradient id="cornerBr" cx="100%" cy="100%" r="90%">
+              <Stop offset="0%" stopColor={gradients.quickEntry[3]} stopOpacity="1" />
+              <Stop offset="100%" stopColor={gradients.quickEntry[3]} stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100" height="100" fill="url(#cornerTl)" />
+          <Rect x="0" y="0" width="100" height="100" fill="url(#cornerTr)" />
+          <Rect x="0" y="0" width="100" height="100" fill="url(#cornerBl)" />
+          <Rect x="0" y="0" width="100" height="100" fill="url(#cornerBr)" />
+        </Svg>
+        <Animated.View style={styles.centerBtnIconWrap}>
+          <MaterialIcons name="add" size={26} color={colors.inkOnPrimary} />
+        </Animated.View>
       </Animated.View>
     </Pressable>
   );
@@ -118,7 +149,16 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: radius.xl,
-    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  centerBtnFill: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  centerBtnIconWrap: {
+    width: '100%',
+    height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
   },

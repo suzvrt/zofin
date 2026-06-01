@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { AppBottomSheet } from '@/components/AppBottomSheet';
 import { Button } from '@/components/Button';
@@ -19,9 +19,12 @@ import { FormField } from '@/components/form/FormField';
 import { FormInput } from '@/components/form/FormInput';
 import { formStyles } from '@/components/form/form-styles';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
-import { useGlassUi } from '@/providers/InterfaceSettingsProvider';
-import { glassVariants } from '@/constants/glass';
 import { EmptyState } from '@/components/EmptyState';
+import { GroupedListCard } from '@/components/list/GroupedListCard';
+import { GroupedListItem } from '@/components/list/GroupedListItem';
+import { GroupedListRow } from '@/components/list/GroupedListRow';
+import { GroupedListSection } from '@/components/list/GroupedListSection';
+import { ListSectionHeader } from '@/components/list/ListSectionHeader';
 import {
   TabListSkeletonHeader,
   TabListSkeletonRow,
@@ -31,13 +34,13 @@ import { useTabScreenFocus } from '@/hooks/useTabScreenFocus';
 import { getTabCache, setTabCache } from '@/services/tab-data-cache';
 import { loadCardsTabCache, type CardsTabCache } from '@/services/tab-prefetch';
 import { FAB } from '@/components/FAB';
+import { DiscreetPercentBar } from '@/components/DiscreetPercentBar';
 import { CARD_COLORS } from '@/constants/cardColors';
 import { tabScreenTitleBlock } from '@/constants/tab-screen-layout';
 import { colors, font, radius, spacing } from '@/constants/theme';
 import { useTabScreenLayout } from '@/hooks/useTabScreenLayout';
 import { useFormValidation } from '@/hooks/useFormValidation';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
-import { PressableCard } from '@/components/PressableCard';
 import { haptic } from '@/utils/haptics';
 import { getAccounts } from '@/services/accounts';
 import {
@@ -52,6 +55,7 @@ import { centsToReais, reaisToCents } from '@/utils/currency';
 import { parseDay } from '@/utils/parse';
 
 export default function CardsScreen() {
+  const params = useLocalSearchParams<{ edit?: string; create?: string }>();
   const { listStyle, ScreenBackdrop } = useGlassScreen();
   const tabLayout = useTabScreenLayout();
   const router = useRouter();
@@ -117,6 +121,25 @@ export default function CardsScreen() {
     setSheetVisible(true);
   }
 
+  React.useEffect(() => {
+    if (params.create === '1') {
+      openCreate();
+      router.setParams({ create: undefined });
+      return;
+    }
+
+    const raw = params.edit;
+    if (!raw) return;
+    const id = Number(raw);
+    if (!Number.isFinite(id)) return;
+    const found = cards.find((c) => c.id === id);
+    if (found) {
+      openEdit(found);
+    }
+    router.setParams({ edit: undefined });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.create, params.edit, cards]);
+
   function handleClose() {
     Keyboard.dismiss();
     setSheetVisible(false);
@@ -153,6 +176,7 @@ export default function CardsScreen() {
   }, [name, limitCents, accounts.length, accountId, closingDay, dueDay]);
 
   const hasFormErrors = Object.keys(formErrors).length > 0;
+  const hasCards = cards.length > 0;
 
   function handleSave() {
     markAttempted();
@@ -222,7 +246,7 @@ export default function CardsScreen() {
       {ScreenBackdrop ? <ScreenBackdrop /> : null}
       <FlatList
         style={[tabLayout.listStyle, listStyle]}
-        data={listData}
+        data={isSkeleton ? listData : []}
         keyExtractor={(item) => (isSkeleton ? item : String((item as CreditCard).id))}
         contentContainerStyle={tabLayout.contentContainerStyle}
         {...tabLayout.flatListProps}
@@ -230,29 +254,46 @@ export default function CardsScreen() {
           isSkeleton ? (
             <TabListSkeletonHeader variant="cards" />
           ) : (
-            <Text style={styles.screenTitle}>Cartões</Text>
+            <>
+              <Text style={styles.screenTitle}>Cartões</Text>
+              {hasCards ? (
+                <GroupedListSection standalone>
+                  <ListSectionHeader
+                    title="Seus cartões"
+                    subtitle="Toque para detalhes · segure para editar"
+                  />
+                  <GroupedListCard>
+                    {cards.map((card, index) => (
+                      <GroupedListItem
+                        key={card.id}
+                        isFirst={index === 0}
+                        onPress={() => {
+                          haptic.select();
+                          router.push({
+                            pathname: '/card/[id]',
+                            params: { id: String(card.id) },
+                          });
+                        }}
+                        onLongPress={() => openEdit(card)}
+                        accessibilityHint="Mantenha pressionado para editar"
+                      >
+                        <CardGroupedRow card={card} />
+                      </GroupedListItem>
+                    ))}
+                  </GroupedListCard>
+                </GroupedListSection>
+              ) : null}
+            </>
           )
         }
         renderItem={({ item }) =>
           isSkeleton ? (
             <TabListSkeletonRow variant="card" />
-          ) : (
-            <CreditCardRow
-              card={item as CreditCard}
-              onPress={() => {
-                haptic.select();
-                router.push({
-                  pathname: '/card/[id]',
-                  params: { id: String((item as CreditCard).id) },
-                });
-              }}
-              onLongPress={() => openEdit(item as CreditCard)}
-            />
-          )
+          ) : null
         }
-        ItemSeparatorComponent={() => <View style={{ height: spacing.md }} />}
+        ItemSeparatorComponent={() => null}
         ListEmptyComponent={
-          isSkeleton ? null : (
+          isSkeleton || hasCards ? null : (
             <EmptyState
               icon="credit-card"
               message="Nenhum cartão cadastrado"
@@ -400,67 +441,33 @@ export default function CardsScreen() {
   );
 }
 
-function CreditCardRow({
-  card,
-  onPress,
-  onLongPress,
-}: {
-  card: CreditCard;
-  onPress: () => void;
-  onLongPress: () => void;
-}) {
-  const { glassEnabled } = useGlassUi();
+function CardGroupedRow({ card }: { card: CreditCard }) {
   const accent = card.color ?? colors.primary;
   const used = card.usedLimit ?? 0;
   const available = card.creditLimit - used;
   const usagePct = card.creditLimit > 0 ? Math.min(used / card.creditLimit, 1) : 0;
+  const status = card.active ? 'Ativo' : 'Inativo';
 
   return (
-    <PressableCard onPress={onPress} onLongPress={onLongPress}>
-        <View
-          style={[
-            styles.cardVisual,
-            glassEnabled
-              ? styles.cardVisualGlass
-              : { borderColor: `${accent}44` },
-          ]}
-        >
-          <View style={[styles.cardAccent, { backgroundColor: accent }]} />
-          <View style={styles.cardBody}>
-            <View style={styles.cardTop}>
-              <View>
-                <Text style={styles.cardName}>{card.name}</Text>
-                {card.brand ? (
-                  <Text style={styles.cardBrand}>{card.brand}</Text>
-                ) : null}
-              </View>
-              <MaterialIcons name="chevron-right" size={22} color={colors.textSubtle} />
-            </View>
-            <Text style={styles.cardLimit}>{formatCurrency(card.creditLimit)}</Text>
-            <View style={styles.usageBar}>
-              <View
-                style={[
-                  styles.usageFill,
-                  { width: `${usagePct * 100}%`, backgroundColor: accent },
-                ]}
-              />
-            </View>
-            <View style={styles.cardFooter}>
-              <Text style={styles.cardMeta}>
-                Usado {formatCurrency(used)} · Disp. {formatCurrency(available)}
-              </Text>
-              <Text style={styles.cardMeta}>
-                Fecha dia {card.closingDay} · Vence dia {card.dueDay}
-              </Text>
-            </View>
-            {!card.active && (
-              <View style={styles.inactiveBadge}>
-                <Text style={styles.inactiveText}>Inativo</Text>
-              </View>
-            )}
+    <View style={styles.groupedCardWrap}>
+      <GroupedListRow
+        showLeadingIcon
+        interactive
+        leadingIcon={
+          <View style={[styles.leadingIcon, { backgroundColor: `${accent}22` }]}>
+            <MaterialIcons name="credit-card" size={18} color={accent} />
           </View>
-        </View>
-    </PressableCard>
+        }
+        title={card.name}
+        meta={`${card.brand ?? 'Sem bandeira'} · ${status}`}
+        subtitle={`Fecha ${card.closingDay} · Vence ${card.dueDay}`}
+        amount={formatCurrency(card.creditLimit)}
+      />
+      <Text style={styles.cardMeta}>
+        Usado {formatCurrency(used)} · Disponível {formatCurrency(Math.max(0, available))}
+      </Text>
+      <DiscreetPercentBar progress={usagePct} color={accent} />
+    </View>
   );
 }
 
@@ -473,39 +480,15 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginBottom: spacing.lg,
   },
-  cardVisual: {
-    borderRadius: radius.lg,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    overflow: 'hidden',
+  groupedCardWrap: { gap: spacing.xs },
+  leadingIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  cardVisualGlass: {
-    backgroundColor: glassVariants.base.androidBackground,
-    borderColor: glassVariants.base.border,
-  },
-  cardAccent: { height: 4 },
-  cardBody: { padding: spacing.lg, gap: spacing.sm },
-  cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  cardName: { color: colors.text, fontSize: font.lg, fontWeight: '600' },
-  cardBrand: { color: colors.textMuted, fontSize: font.sm, marginTop: 2 },
-  cardLimit: { color: colors.text, fontSize: font.xl, fontWeight: '700', letterSpacing: -0.5 },
-  usageBar: {
-    height: 4,
-    backgroundColor: colors.border,
-    borderRadius: 2,
-    overflow: 'hidden',
-  },
-  usageFill: { height: '100%', borderRadius: 2 },
-  cardFooter: { gap: 2 },
   cardMeta: { color: colors.textMuted, fontSize: font.sm },
-  inactiveBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.border,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radius.sm,
-  },
-  inactiveText: { color: colors.textMuted, fontSize: font.sm },
   sheetContent: { padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
   sheetTitle: { color: colors.text, fontSize: font.xl, fontWeight: '700' },
   row: { flexDirection: 'row', gap: spacing.sm },

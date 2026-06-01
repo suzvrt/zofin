@@ -2,7 +2,8 @@ import React, { type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { mainTabScreenTitleBlock } from '@/constants/tab-screen-layout';
-import { colors, font, spacing } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useAppTheme } from '@/providers/AppThemeProvider';
 
 type Props = {
   title: string;
@@ -14,11 +15,14 @@ type Props = {
  * Cabeçalho unificado das abas principais (Plano, Compromissos, Carteira, Mais).
  */
 export function TabScreenHeader({ title, subtitle, trailing }: Props) {
+  const {
+    theme: { colors },
+  } = useAppTheme();
   return (
     <View style={styles.wrap}>
       <View style={styles.textCol}>
-        <Text style={styles.title}>{title}</Text>
-        {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+        <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+        {subtitle ? <Text style={[styles.subtitle, { color: colors.textMuted }]}>{subtitle}</Text> : null}
       </View>
       {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
     </View>
@@ -35,13 +39,11 @@ const styles = StyleSheet.create({
   },
   textCol: { flex: 1, gap: spacing.xs, justifyContent: 'center' },
   title: {
-    color: colors.text,
     fontSize: font.xxl,
     fontWeight: '700',
     letterSpacing: -0.3,
   },
   subtitle: {
-    color: colors.textMuted,
     fontSize: font.sm,
     lineHeight: 18,
   },

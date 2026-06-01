@@ -206,7 +206,7 @@ export function AppBottomSheet({ visible, onClose, children }: Props) {
 
 const styles = StyleSheet.create({
   backdrop: {
-    backgroundColor: '#000',
+    backgroundColor: colors.black,
   },
   container: {
     flex: 1,

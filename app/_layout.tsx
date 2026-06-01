@@ -11,14 +11,12 @@ import {
 
 import '@/database';
 import { seedDefaultCategories } from '@/services/category-services';
-
-seedDefaultCategories();
-import { AppNavigationTheme } from '@/constants/navigationTheme';
+import { buildAppNavigationTheme } from '@/constants/navigationTheme';
 import { jsStackPushOptions, jsStackTabsOptions } from '@/constants/js-stack';
-import { colors } from '@/constants/theme';
 import { AppStack } from '@/components/navigation/AppStack';
 import { AppLockGate } from '@/components/app-lock/AppLockGate';
 import { AppLockProvider } from '@/providers/AppLockProvider';
+import { AppThemeProvider, useAppTheme } from '@/providers/AppThemeProvider';
 import { ConfirmDialogProvider } from '@/providers/ConfirmDialogProvider';
 import { InterfaceSettingsProvider } from '@/providers/InterfaceSettingsProvider';
 import { isLocalNotificationsAvailable } from '@/notification-services/notification-capability';
@@ -26,11 +24,17 @@ import { ensureNotificationPermissions } from '@/notification-services/notificat
 import { syncPayables } from '@/services/payable-sync';
 import { ensureWealthHistoryInitialized } from '@/services/wealth';
 
+seedDefaultCategories();
+
 export const unstable_settings = {
   anchor: '(tabs)',
 };
 
-export default function RootLayout() {
+function RootLayoutBody() {
+  const { theme } = useAppTheme();
+  const { colors } = theme;
+  const navigationTheme = buildAppNavigationTheme(colors);
+
   useEffect(() => {
     void SystemUI.setBackgroundColorAsync(colors.background);
     void (async () => {
@@ -50,7 +54,7 @@ export default function RootLayout() {
       initialMetrics={initialWindowMetrics}
     >
       <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.background }}>
-        <ThemeProvider value={AppNavigationTheme}>
+        <ThemeProvider value={navigationTheme}>
           <AppLockProvider>
             <ConfirmDialogProvider>
               <InterfaceSettingsProvider>
@@ -90,5 +94,13 @@ export default function RootLayout() {
         </ThemeProvider>
       </GestureHandlerRootView>
     </SafeAreaProvider>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <AppThemeProvider>
+      <RootLayoutBody />
+    </AppThemeProvider>
   );
 }

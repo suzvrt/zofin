@@ -1,8 +1,12 @@
+import { getThemeTokens } from '@/constants/theme';
+
+const { charts, colors } = getThemeTokens();
+
 export const CARD_COLORS = [
-  '#8B93FF',
-  '#7FA58D',
-  '#D97C7C',
-  '#C9A86C',
-  '#6BA3C7',
-  '#B48BC9',
+  charts.category[0],
+  charts.category[2],
+  colors.expense,
+  charts.category[4],
+  charts.category[1],
+  charts.category[3],
 ] as const;

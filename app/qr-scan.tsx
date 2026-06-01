@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
   scannerWrap: { flex: 1, position: 'relative' },
   processingOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(15,17,21,0.75)',
+    backgroundColor: colors.overlayStrong,
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.md,

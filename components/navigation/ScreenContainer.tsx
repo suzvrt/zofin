@@ -1,12 +1,15 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { colors } from '@/constants/theme';
+import { useAppTheme } from '@/providers/AppThemeProvider';
 
 /** Content area below the stack header. */
 export function ScreenContainer({ children }: { children: React.ReactNode }) {
+  const {
+    theme: { colors },
+  } = useAppTheme();
   return (
-    <View style={styles.root} collapsable={false}>
+    <View style={[styles.root, { backgroundColor: colors.background }]} collapsable={false}>
       {children}
     </View>
   );
@@ -15,6 +18,5 @@ export function ScreenContainer({ children }: { children: React.ReactNode }) {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: colors.background,
   },
 });

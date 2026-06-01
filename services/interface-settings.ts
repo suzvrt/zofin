@@ -1,6 +1,7 @@
 import db from '@/database';
 
 const KEY_GLASS_UI = 'glass_ui_enabled';
+const KEY_APP_THEME = 'app_theme';
 
 function readKey(key: string): string | null {
   const row = db.getFirstSync<{ value: string }>(
@@ -29,4 +30,12 @@ export function getGlassUiEnabled(): boolean {
 
 export function setGlassUiEnabled(enabled: boolean): void {
   writeKey(KEY_GLASS_UI, enabled ? '1' : '0');
+}
+
+export function getAppThemeName(): string | null {
+  return readKey(KEY_APP_THEME);
+}
+
+export function setAppThemeName(themeName: string): void {
+  writeKey(KEY_APP_THEME, themeName);
 }
