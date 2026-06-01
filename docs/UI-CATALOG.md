@@ -56,6 +56,14 @@ Objetivo: uma única implementação por propósito. Não duplicar padrões visu
 | Provider + botão na tab bar | `components/navigation/TabQuickEntry.tsx` |
 | Layout das tabs | `app/(tabs)/_layout.tsx` |
 
+### Transição entre abas
+
+| Recurso | Path |
+|---------|------|
+| Fade + scale leve | `constants/tab-transition.ts` (`tabScreenTransitionOptions`) |
+
+Ao customizar `sceneStyleInterpolator`, **opacidade em `progress` ±1 deve ser 0** — valores altos (ex.: 0,95) fazem a aba intermediária aparecer ao pular índices (Plano → Carteira).
+
 ### Stack (fora das tabs)
 
 | Rota | Arquivo | Notas |

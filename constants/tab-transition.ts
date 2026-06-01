@@ -3,19 +3,27 @@ import type { BottomTabNavigationOptions } from '@react-navigation/bottom-tabs';
 
 import { colors } from '@/constants/theme';
 
-/** Subtle fade + scale when switching sibling tab screens (not stack push). */
+/**
+ * Fade + subtle scale on the focused tab only.
+ * Off-screen tabs must be fully transparent (opacity 0 at progress ±1), otherwise
+ * skipping tabs (e.g. Plano → Carteira) flashes intermediate screens.
+ */
 export function forFadeScale({ current }: Parameters<NonNullable<BottomTabNavigationOptions['sceneStyleInterpolator']>>[0]) {
+  const progress = current.progress;
+
   return {
     sceneStyle: {
-      opacity: current.progress.interpolate({
+      opacity: progress.interpolate({
         inputRange: [-1, 0, 1],
-        outputRange: [0.95, 1, 0.95],
+        outputRange: [0, 1, 0],
+        extrapolate: 'clamp',
       }),
       transform: [
         {
-          scale: current.progress.interpolate({
+          scale: progress.interpolate({
             inputRange: [-1, 0, 1],
             outputRange: [0.98, 1, 0.98],
+            extrapolate: 'clamp',
           }),
         },
       ],
