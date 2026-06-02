@@ -4,35 +4,68 @@ import { addMonths, splitInstallmentAmounts } from '@/utils/billing';
 import { getOrCreateInvoice } from '@/services/invoices';
 import { createStatementImportPurchase } from '@/services/statements/create-statement-import-purchase';
 import { getCreditCard } from '@/services/creditCards';
+import type { AnalyticsPeriod } from '@/services/financial/analytics';
+import { inclusivePeriodDateBounds } from '@/services/financial/period-bounds';
 
 function newGroupId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
-export function getCreditTransactionCountByCard(creditCardId: number): number {
+export type CreditTransactionsQuery = {
+  limit?: number;
+  period?: AnalyticsPeriod;
+};
+
+function creditPeriodClause(period?: AnalyticsPeriod): {
+  sql: string;
+  params: (string | number)[];
+} {
+  if (!period) return { sql: '', params: [] };
+
+  const [start, end] = inclusivePeriodDateBounds(period);
+
+  return {
+    sql: ' AND date(ct.purchaseDate) >= date(?) AND date(ct.purchaseDate) <= date(?)',
+    params: [start, end],
+  };
+}
+
+export function getCreditTransactionCountByCard(
+  creditCardId: number,
+  query: CreditTransactionsQuery = {}
+): number {
+  const period = creditPeriodClause(query.period);
   const row = db.getFirstSync<{ count: number }>(
-    `SELECT COUNT(*) AS count FROM credit_transactions WHERE creditCardId = ?`,
-    [creditCardId]
+    `SELECT COUNT(*) AS count
+     FROM credit_transactions ct
+     WHERE ct.creditCardId = ?${period.sql}`,
+    [creditCardId, ...period.params]
   );
   return row?.count ?? 0;
 }
 
 export function getCreditTransactionsByCard(
   creditCardId: number,
-  limit?: number
+  query: CreditTransactionsQuery = {}
 ): CreditTransaction[] {
+  const limit = query.limit;
+  const period = creditPeriodClause(query.period);
   const baseSql = `SELECT ct.*, i.competence, c.name AS categoryName
      FROM credit_transactions ct
      JOIN invoices i ON i.id = ct.invoiceId
      LEFT JOIN categories c ON c.id = ct.categoryId
-     WHERE ct.creditCardId = ?
+     WHERE ct.creditCardId = ?${period.sql}
      ORDER BY ct.purchaseDate DESC, ct.installmentNumber DESC`;
 
   if (limit != null && limit > 0) {
-    return db.getAllSync<CreditTransaction>(`${baseSql} LIMIT ?`, [creditCardId, limit]);
+    return db.getAllSync<CreditTransaction>(`${baseSql} LIMIT ?`, [
+      creditCardId,
+      ...period.params,
+      limit,
+    ]);
   }
 
-  return db.getAllSync<CreditTransaction>(baseSql, [creditCardId]);
+  return db.getAllSync<CreditTransaction>(baseSql, [creditCardId, ...period.params]);
 }
 
 export function getCreditTransactionCountByInvoice(invoiceId: number): number {

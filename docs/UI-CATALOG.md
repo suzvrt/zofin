@@ -18,6 +18,7 @@ Objetivo: uma única implementação por propósito. Não duplicar padrões visu
 | Bottom sheet de formulário | `AppBottomSheet` + `FormField` + `FormInput` + `Button` |
 | Confirmação destrutiva | `useConfirmDialog()` — não `Alert.alert` |
 | Feedback tátil em listas | `haptic` de `utils/haptics.ts` |
+| Filtro com carga SQLite pesada | Atualizar estado do chip **antes** da query — `runOptimisticFilterReload` ou `useOptimisticSelection` |
 | Container de tela (stack) | `ScreenContainer` + `useGlassScreen()` |
 | Abas principais | 4 abas + FAB central — ver Navegação |
 
@@ -28,7 +29,7 @@ Objetivo: uma única implementação por propósito. Não duplicar padrões visu
 - Botão de header sem inset (`Pressable` cru no `headerRight`)
 - Lista com estilos próprios de linha quando `GroupedListRow` serve
 - Segundo FAB flutuante fora da tab bar
-- Filtros de transações soltos (histórico ainda não usa — ver roadmap)
+- Filtros de transação fora de `TransactionPeriodFilter` / `TransactionFiltersSheet`
 
 ---
 
@@ -68,7 +69,7 @@ Ao customizar `sceneStyleInterpolator`, **opacidade em `progress` ±1 deve ser 0
 
 | Rota | Arquivo | Notas |
 |------|---------|-------|
-| `/history` | `app/history.tsx` | Histórico |
+| `/history` | `app/history.tsx` | Histórico — período padrão 7d, filtros SQL, cap 500 |
 | `/account/[id]` | `app/account/[id].tsx` | Detalhe conta |
 | `/card/[id]` | `app/card/[id].tsx` | Detalhe cartão |
 | `/card/invoice/[id]` | `app/card/invoice/[id].tsx` | Detalhe fatura |
@@ -116,6 +117,19 @@ GroupedListCard
 
 **Separador por data:** `components/TransactionDateSeparator.tsx`
 
+**Histórico / lista por dia (um card por dia):**
+
+```
+FlatList item = date-group (buildTransactionListRows)
+  └─ TransactionDateGroupSection
+       ├─ TransactionDateSeparator
+       └─ GroupedListCard
+            └─ GroupedListSwipeRow × N
+                 └─ FinancialActivityRow (layout="grouped")
+```
+
+Não usar `buildTransactionListWithDateSections` em telas com card agrupado — ela achata data + transação em itens separados (um card por linha).
+
 ---
 
 ## Headers e navegação UI
@@ -134,6 +148,7 @@ GroupedListCard
 | `useMainTabScreenLayout` | `hooks/useMainTabScreenLayout.ts` | Abas principais (Plano, Carteira…) |
 | `useTabScreenLayout` | `hooks/useTabScreenLayout.ts` | Abas secundárias / listas longas |
 | `useTabScreenFocus` | `hooks/useTabScreenFocus.ts` | Refresh + skeleton ao focar tab |
+| `runOptimisticFilterReload` / `useListFilterReload` / `useOptimisticSelection` | `hooks/useOptimisticSelection.ts` | Chips antes da query; `useListFilterReload` liga `isReloading` ao skeleton |
 | `useGlassScreen` | `hooks/useGlassScreen.ts` | Scroll/list + backdrop glass |
 
 Constantes de layout: `constants/tab-screen-layout.ts`
@@ -272,8 +287,35 @@ Constantes de layout: `constants/tab-screen-layout.ts`
 | `formatCompetenceLabel` | `utils/billing.ts` |
 | `parseDay` | `utils/parse.ts` |
 | `haptic` | `utils/haptics.ts` |
+| `buildTransactionsListQuery` | `utils/transactions-list-query.ts` |
+| Cap / período histórico | `constants/list-pagination.ts` |
 
-Paginação padrão: `constants/list-pagination.ts` (`LIST_PAGE_INITIAL`, `LIST_PAGE_MORE`)
+---
+
+## Histórico — filtros e lista (`components/transactions/`)
+
+| Componente | Path | Quando usar |
+|------------|------|-------------|
+| `TransactionPeriodFilter` | `TransactionPeriodFilter.tsx` | Chips de período no Histórico |
+| `TransactionListReloadIndicator` | `TransactionListReloadFeedback.tsx` | Spinner + texto abaixo da barra de filtros aplicados durante reload |
+| `TransactionFiltersSheet` | `TransactionFiltersSheet.tsx` | Sheet: direção, conta, categoria, busca |
+| `TransactionDateGroupSection` | `TransactionDateGroupSection.tsx` | Bloco de um dia: separador + `GroupedListCard` + swipe |
+
+**Dados:** `buildTransactionListRows` em `utils/transaction-list-sections.ts` — um item `date-group` por dia na `FlatList`.
+
+### Filtros com highlight imediato (optimistic UI)
+
+Chips e resumo do filtro devem refletir a escolha **antes** de `getRealizedEconomicTransactions` terminar. Se a query roda no mesmo tick do toque, o highlight parece travado.
+
+| Recurso | Path | Quando usar |
+|---------|------|-------------|
+| `runOptimisticFilterReload` | `hooks/useOptimisticSelection.ts` | Vários campos (período + direção + filtros): `applyCriteria()` síncrono + `loadData()` em `startTransition` |
+| `useListFilterReload` | `hooks/useOptimisticSelection.ts` | Igual ao anterior + `isReloading` para skeleton/`TransactionListReloadIndicator` |
+| `useOptimisticSelection` | `hooks/useOptimisticSelection.ts` | Um único valor controlado (`display` + `select(next, apply)`) quando o estado commitado só muda após o load |
+
+**Padrão (Histórico):** `useListFilterReload` + `runReload(applyCriteria, loadData)`; chips e barra de filtro no header real; corpo da lista com `TabListSkeletonRow` enquanto `isReloading`; `TransactionListReloadIndicator` abaixo da barra de filtros aplicados.
+
+**Referência:** `app/history.tsx` · compras (`setPeriodPreset` antes de `loadPurchases`) em `app/card/[id].tsx` · regras em `docs/PERFORMANCE-CATALOG.md`
 
 ---
 
@@ -293,6 +335,7 @@ Paginação padrão: `constants/list-pagination.ts` (`LIST_PAGE_INITIAL`, `LIST_
 
 | Doc | Conteúdo |
 |-----|----------|
+| `docs/PERFORMANCE-CATALOG.md` | Regras de performance (SQLite, listas, cache) |
 | `docs/produto/GUIA-TELAS.md` | O que cada tela faz (produto) |
 | `docs/produto/ROADMAP-V2-V3.md` | Status de features |
 | `AGENTS.md` | Expo v54 — ler docs oficiais antes de código Expo |

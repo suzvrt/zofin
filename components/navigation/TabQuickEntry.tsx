@@ -15,6 +15,7 @@ import {
   QuickTransactionSheet,
   type QuickEntryMode,
 } from '@/components/QuickTransactionSheet';
+import { glassVariants } from '@/constants/glass';
 import { colors, radius, spacing } from '@/constants/theme';
 import { usePressAnimation } from '@/hooks/usePressAnimation';
 import { useAppTheme } from '@/providers/AppThemeProvider';
@@ -104,7 +105,8 @@ export function TabBarQuickEntryButton() {
       accessibilityRole="button"
       accessibilityLabel="Nova transação"
     >
-      <Animated.View style={[styles.centerBtn, animatedStyle]}>
+      <Animated.View style={[styles.centerBtnShell, animatedStyle]}>
+        <Animated.View style={styles.centerBtn}>
         <Svg width="100%" height="100%" viewBox="0 0 100 100" style={styles.centerBtnFill}>
           <Defs>
             <RadialGradient id="cornerTl" cx="0%" cy="0%" r="90%">
@@ -130,7 +132,8 @@ export function TabBarQuickEntryButton() {
           <Rect x="0" y="0" width="100" height="100" fill="url(#cornerBr)" />
         </Svg>
         <Animated.View style={styles.centerBtnIconWrap}>
-          <MaterialIcons name="add" size={26} color={colors.inkOnPrimary} />
+          <MaterialIcons name="add" size={26} color={colors.white} />
+        </Animated.View>
         </Animated.View>
       </Animated.View>
     </Pressable>
@@ -145,6 +148,16 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     paddingBottom: spacing.xs,
   },
+  centerBtnShell: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.xl,
+    shadowColor: colors.black,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.32,
+    shadowRadius: 6,
+    elevation: 6,
+  },
   centerBtn: {
     width: 44,
     height: 44,
@@ -152,6 +165,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: glassVariants.base.shimmer,
   },
   centerBtnFill: {
     ...StyleSheet.absoluteFillObject,

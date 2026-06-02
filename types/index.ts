@@ -108,8 +108,12 @@ export type Invoice = {
   dueDate: string;
   paidAt: string | null;
   paymentTransactionId: number | null;
+  /** Total já liquidado em conta (pagamentos parciais acumulados). */
+  amountPaid?: number;
   createdAt: string;
   totalAmount?: number;
+  /** Saldo em aberto (total das compras − amountPaid). */
+  balanceDue?: number;
   displayStatus?: InvoiceStatus;
 };
 

@@ -1,9 +1,33 @@
 # Auditoria de performance — Finance App (React Native / Expo)
 
-Relatório técnico somente leitura, com base no código atual do repositório. Stack: **Expo Router**, **expo-sqlite** (SQL síncrono, sem Drizzle), estado via **Context + cache em módulo** (`tab-data-cache`), sem Zustand/React Query.
+Relatório técnico com base no código do repositório. Stack: **Expo Router**, **expo-sqlite** (SQL síncrono), estado via **Context + cache em módulo** (`tab-data-cache`).
+
+**Regras ativas para agentes:** [`docs/PERFORMANCE-CATALOG.md`](PERFORMANCE-CATALOG.md)
+
+**Última revisão:** jun/2026 — itens abaixo refletem estado pós-otimização de listas/SQLite.
 
 ---
 
+## Status consolidado (implementado)
+
+| Item | Status |
+|------|--------|
+| Índices secundários (`database/index.ts`) | ✅ |
+| `getEconomicTransactionCount` via SQL COUNT | ✅ |
+| Ledger paginado `UNION + LIMIT + filtros` | ✅ |
+| Histórico: período padrão 7d, sem load-more, cap 500 | ✅ |
+| Filtros SQL wired no Histórico | ✅ |
+| FlatList 1 item = 1 transação | ✅ |
+| `invalidateAfterTransactionWrite` + prefetch alinhado | ✅ |
+| `getSpendingAggregatesForPeriod` (analytics 1 passagem) | ✅ |
+| Compras cartão: filtro período no SQL | ✅ |
+| `syncPayablesDebounced` Home/Bills | ✅ |
+| `cycle-expenses` credit branch filtrado por competência | ✅ |
+| Comparação index-friendly em filtros de período | ✅ |
+
+**Backlog:** FlashList, cache stack analytics/cashflow, `freezeOnBlur: true` nas tabs, ledger denormalizado, split bills/investments.
+
+---
 ## 1. Resumo executivo
 
 O app já tem boas práticas pontuais (prefetch de abas na Home, `CurrencyInput` memoizado, validação oculta até submit). Os maiores riscos para **milhares de transações e anos de histórico** são:
@@ -491,7 +515,7 @@ Melhor referência: `renderItem` estável + header memoizado — replicar padrã
 | N3 | `syncPayables` por cartão + focus | **Importante** | Focus Home/Bills lento | Média |
 | P7 | Double load Analytics | **Importante** | 2× trabalho no open | Baixa |
 | P8 | Filters cashflow em render | **Importante** | Re-renders desnecessários | Baixa |
-| P9 | Load more refaz full ledger | **Importante** | “Carregar mais” custoso | Média |
+| P9 | Load more refaz full ledger | **Resolvido** | Histórico usa filtro de período + cap | — |
 | S1 | Providers re-render árvore | **Importante** | Micro-jank global | Média–Alta |
 | F1 | Form validation useMemo por tecla | **Importante** | Digitação em sheets | Baixa |
 | F2 | Import review atualiza lista inteira | **Importante** | Review CSV lento | Média |
@@ -518,13 +542,13 @@ Para validar otimizações com DB de teste (ex.: 10k `transactions`, 5k `credit_
 
 ## 11. Conclusão
 
-O aplicativo está **funcionalmente sólido** para volume atual (dezenas/centenas de transações), com prefetch inteligente na Home. Para **milhares de transações e anos de histórico**, o gargalo estrutural é o **modelo de ledger em memória** (`getEconomicTransactions`) e efeitos em cascata (count, recent, analytics, metas, prefetch).
+O gargalo estrutural principal — ledger unificado sem filtro na UI — foi endereçado no **Histórico** com modelo filtro-first (período + cap SQL). Analytics e cartão passaram a agregar/filtrar com menos passagens redundantes.
 
-Prioridade máxima recomendada (sem alterar código agora):
+Prioridades remanescentes:
 
-1. **P1 + P2 + R1** — maior ROI imediato.  
-2. **N1 + índices** — sustentação de cartões/faturas.  
-3. **P6 + debounce sync** — experiência de Analytics e focus.  
-4. Refactors de telas e FlashList — quando o volume de UI/negócio justificar.
+1. **Backlog escala:** ledger denormalizado ou view SQL unificada (milhares+ de linhas em analytics sem período).
+2. **Providers / re-renders globais** — portal para dialog/lock.
+3. **FlashList** — só se FlatList tunado não bastar em device real.
+4. Refactors de telas monolíticas (`bills`, `investments`).
 
-Posso, na próxima etapa, transformar a **Fase 0** em issues/tickets numerados ou começar a implementação item a item — indique por onde prefere começar.
+Consulte [`docs/PERFORMANCE-CATALOG.md`](PERFORMANCE-CATALOG.md) antes de novas listas ou queries.

@@ -43,6 +43,7 @@ import {
   type FinancialEntryMode,
 } from '@/services/financial/create-entry';
 import { getInstallmentPreview } from '@/services/financial/installment-preview';
+import { invalidateAfterTransactionWrite } from '@/services/transaction-cache-invalidation';
 import type { Account, Category, CreditCard, TransactionType } from '@/types';
 import type { CategoryIcon } from '@/types/categories';
 import { todayIso } from '@/utils/date-input';
@@ -300,6 +301,7 @@ export function QuickTransactionSheet({
       createFinancialEntry(input);
       Keyboard.dismiss();
       onClose();
+      invalidateAfterTransactionWrite();
       onCreated();
     } catch (e) {
       alert({

@@ -1,4 +1,5 @@
 import type { AnalyticsPeriod } from '@/services/financial/analytics';
+import { inclusivePeriodDateBounds } from '@/services/financial/period-bounds';
 
 export type TransactionDirectionFilter = 'all' | 'income' | 'expense';
 
@@ -48,10 +49,6 @@ export type LedgerFilterBuild = {
   includeCreditBranch: boolean;
   creditJoin: string;
 };
-
-function periodBounds(period: AnalyticsPeriod): [string, string] {
-  return [period.start.slice(0, 10), period.end.slice(0, 10)];
-}
 
 function appendAccountCategory(
   conditions: string[],
@@ -113,7 +110,7 @@ export function buildLedgerFilterClauses(
   let includeCreditBranch = direction !== 'income';
 
   if (effectivePeriod) {
-    const [start, end] = periodBounds(effectivePeriod);
+    const [start, end] = inclusivePeriodDateBounds(effectivePeriod);
     accountConditions.push(
       'date(t.createdAt) >= date(?)',
       'date(t.createdAt) <= date(?)'

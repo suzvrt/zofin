@@ -3,6 +3,7 @@ import {
   getCurrentMonthPeriod,
   type AnalyticsPeriod,
 } from '@/services/financial/analytics';
+import { localDateFromReference } from '@/services/financial/ledger-timing';
 import type { PeriodPreset, PeriodPresetId } from '@/types/analytics';
 
 export const PERIOD_PRESETS: PeriodPreset[] = [
@@ -34,9 +35,11 @@ export function resolvePeriodPreset(
     case 'current_month':
       return getCurrentMonthPeriod(reference);
     case 'last_7_days': {
-      const start = new Date(end);
-      start.setDate(start.getDate() - 6);
-      return { start: toIsoDate(start), end: toIsoDate(end) };
+      const endStr = localDateFromReference(reference);
+      const [y, m, d] = endStr.split('-').map(Number);
+      const startD = new Date(y, m - 1, d);
+      startD.setDate(startD.getDate() - 6);
+      return { start: toIsoDate(startD), end: endStr };
     }
     case 'last_3_months': {
       const start = new Date(end.getFullYear(), end.getMonth() - 2, 1);

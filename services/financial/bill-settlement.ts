@@ -16,6 +16,7 @@ export type SettleBillWithAccountInput = {
   description: string;
   categoryId?: number | null;
   settlementType?: Exclude<PaymentSettlementType, 'credit_card'>;
+  createdAt?: string;
 };
 
 export type SettleBillWithCreditCardInput = {
@@ -90,7 +91,9 @@ export function settleBillWithAccount(
     'expense',
     input.amount,
     input.description,
-    input.categoryId
+    input.categoryId,
+    undefined,
+    input.createdAt
   );
 
   return { transactionId: txnId, settlementType };
@@ -105,7 +108,7 @@ export function settleRecurringBillInstance(
   input: SettleRecurringBillInput
 ): BillSettlementResult {
   const description = `${input.templateName} · ${input.competence}`;
-  const paidAt = new Date().toISOString();
+  let paidAt = new Date().toISOString();
 
   if (input.settlementType === 'credit_card') {
     if (!input.creditCardId) {
@@ -150,6 +153,7 @@ export function settleRecurringBillInstance(
     throw new Error('Selecione uma conta para o pagamento.');
   }
 
+  paidAt = new Date().toISOString();
   const txnResult = settleBillWithAccount({
     accountId,
     amount: input.amount,
@@ -159,6 +163,7 @@ export function settleRecurringBillInstance(
       PaymentSettlementType,
       'credit_card'
     >,
+    createdAt: paidAt,
   });
 
   db.runSync(

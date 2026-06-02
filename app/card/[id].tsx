@@ -51,6 +51,7 @@ import {
   getCreditTransactionCountByCard,
   getCreditTransactionsByCard,
 } from '@/services/creditTransactions';
+import type { AnalyticsPeriod } from '@/services/financial/analytics';
 import { haptic } from '@/utils/haptics';
 import { useDeleteStatement } from '@/hooks/useDeleteStatement';
 import { useTransactionDelete } from '@/hooks/useTransactionDelete';
@@ -77,6 +78,29 @@ function animateListLayout() {
   LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
 }
 
+function cardPurchasePeriod(
+  preset: PurchasePeriodPreset,
+  reference = new Date()
+): AnalyticsPeriod | undefined {
+  if (preset === 'all') return undefined;
+
+  const end = new Date(reference);
+  end.setHours(12, 0, 0, 0);
+  const start = new Date(end);
+  const days =
+    preset === 'last_7_days' ? 7 : preset === 'last_30_days' ? 30 : 90;
+  start.setDate(start.getDate() - (days - 1));
+
+  const toIso = (d: Date) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+
+  return { start: toIso(start), end: toIso(end) };
+}
+
 export default function CardDetailScreen() {
   const { listStyle, ScreenBackdrop } = useGlassScreen();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -95,10 +119,12 @@ export default function CardDetailScreen() {
   const [categorizeTarget, setCategorizeTarget] = useState<CategorizeTarget | null>(null);
 
   const loadPurchases = useCallback(
-    (limit: number) => {
+    (limit: number, preset: PurchasePeriodPreset) => {
       if (!cardId || isNaN(cardId)) return;
-      setPurchases(getCreditTransactionsByCard(cardId, limit));
-      setPurchasesTotal(getCreditTransactionCountByCard(cardId));
+      const period = cardPurchasePeriod(preset);
+      const query = { limit, period };
+      setPurchases(getCreditTransactionsByCard(cardId, query));
+      setPurchasesTotal(getCreditTransactionCountByCard(cardId, { period }));
     },
     [cardId]
   );
@@ -108,44 +134,35 @@ export default function CardDetailScreen() {
     syncClosedInvoices(cardId);
     setCard(getCreditCard(cardId));
     setInvoices(getInvoicesByCard(cardId));
-    loadPurchases(purchaseLimit);
-  }, [cardId, purchaseLimit, loadPurchases]);
+    loadPurchases(purchaseLimit, periodPreset);
+  }, [cardId, purchaseLimit, periodPreset, loadPurchases]);
 
   useFocusEffect(
     useCallback(() => {
-      setPurchaseLimit(8);
+      setPurchaseLimit(LIST_PAGE_INITIAL);
       if (!cardId || isNaN(cardId)) return;
       syncClosedInvoices(cardId);
       setCard(getCreditCard(cardId));
       setInvoices(getInvoicesByCard(cardId));
-      loadPurchases(8);
-    }, [cardId, loadPurchases])
+      loadPurchases(LIST_PAGE_INITIAL, periodPreset);
+    }, [cardId, loadPurchases, periodPreset])
+  );
+
+  const handlePeriodChange = useCallback(
+    (preset: PurchasePeriodPreset) => {
+      haptic.select();
+      setPeriodPreset(preset);
+      setPurchaseLimit(LIST_PAGE_INITIAL);
+      loadPurchases(LIST_PAGE_INITIAL, preset);
+    },
+    [loadPurchases]
   );
 
   const canLoadMorePurchases = purchases.length < purchasesTotal;
-  const filteredPurchases = useMemo(() => {
-    if (periodPreset === 'all') return purchases;
-
-    const now = new Date();
-    const days =
-      periodPreset === 'last_7_days'
-        ? 7
-        : periodPreset === 'last_30_days'
-          ? 30
-          : 90;
-    const start = new Date(now);
-    start.setDate(now.getDate() - (days - 1));
-    start.setHours(0, 0, 0, 0);
-
-    return purchases.filter((item) => {
-      const date = new Date(`${item.purchaseDate.slice(0, 10)}T12:00:00`);
-      return date >= start;
-    });
-  }, [periodPreset, purchases]);
 
   const groupedPurchases = useMemo(() => {
     const byDate = new Map<string, CreditTransaction[]>();
-    for (const purchase of filteredPurchases) {
+    for (const purchase of purchases) {
       const key = purchase.purchaseDate.slice(0, 10);
       const list = byDate.get(key);
       if (list) {
@@ -157,7 +174,7 @@ export default function CardDetailScreen() {
     return Array.from(byDate.entries())
       .sort((a, b) => (a[0] > b[0] ? -1 : 1))
       .map(([date, items]) => ({ date, items }));
-  }, [filteredPurchases]);
+  }, [purchases]);
 
   const purchaseMoreBatch = useMemo(
     () => Math.min(LIST_PAGE_MORE, purchasesTotal - purchases.length),
@@ -189,8 +206,8 @@ export default function CardDetailScreen() {
     haptic.light();
     animateListLayout();
     setPurchaseLimit(nextLimit);
-    loadPurchases(nextLimit);
-  }, [purchaseLimit, purchases.length, purchasesTotal, loadPurchases]);
+    loadPurchases(nextLimit, periodPreset);
+  }, [purchaseLimit, purchases.length, purchasesTotal, loadPurchases, periodPreset]);
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -335,7 +352,7 @@ export default function CardDetailScreen() {
                 })}
               </GroupedListCard>
             )}
-            {filteredPurchases.length === 0 ? (
+            {purchases.length === 0 ? (
               <Text style={styles.emptyHint}>Nenhuma compra registrada.</Text>
             ) : null}
           </>
@@ -352,7 +369,7 @@ export default function CardDetailScreen() {
                 {PERIOD_FILTERS.map((filter) => (
                   <Pressable
                     key={filter.id}
-                    onPress={() => setPeriodPreset(filter.id)}
+                    onPress={() => handlePeriodChange(filter.id)}
                     style={[
                       styles.periodChip,
                       periodPreset === filter.id && styles.periodChipActive,
@@ -422,12 +439,12 @@ export default function CardDetailScreen() {
         visible={sheetVisible}
         onClose={() => setSheetVisible(false)}
         onCreated={() => {
-          setPurchaseLimit(8);
+          setPurchaseLimit(LIST_PAGE_INITIAL);
           if (!cardId || isNaN(cardId)) return;
           syncClosedInvoices(cardId);
           setCard(getCreditCard(cardId));
           setInvoices(getInvoicesByCard(cardId));
-          loadPurchases(8);
+          loadPurchases(LIST_PAGE_INITIAL, periodPreset);
         }}
         preset={{ creditCardId: cardId, lockCredit: true }}
       />

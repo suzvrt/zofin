@@ -10,6 +10,7 @@ import {
   getEconomicTransactionDeleteMessage,
 } from '@/services/financial';
 import type { CreditTransaction, EconomicTransaction, Transaction } from '@/types';
+import { invalidateAfterTransactionWrite } from '@/services/transaction-cache-invalidation';
 import { haptic } from '@/utils/haptics';
 
 export function useTransactionDelete(onSuccess: () => void) {
@@ -18,6 +19,7 @@ export function useTransactionDelete(onSuccess: () => void) {
   const runDelete = useCallback(
     (action: () => void) => {
       try {
+        invalidateAfterTransactionWrite();
         action();
         haptic.medium();
         onSuccess();

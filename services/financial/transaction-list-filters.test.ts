@@ -101,7 +101,35 @@ function testPeriodBounds() {
     }
   );
   assert.ok(built.account.sql.includes('date(t.createdAt) >= date(?)'));
+  assert.ok(built.account.sql.includes('date(t.createdAt) <= date(?)'));
   assert.ok(built.credit.sql.includes('date(ct.purchaseDate) >= date(?)'));
+  assert.ok(built.credit.sql.includes('date(ct.purchaseDate) <= date(?)'));
+}
+
+function testLast7DaysPeriodAtMonthBoundary() {
+  const built = buildLedgerFilterClauses(
+    {},
+    {
+      todaySql: '2026-06-01',
+      period: { start: '2026-05-26', end: '2026-06-01' },
+    }
+  );
+  assert.deepEqual(built.account.params.slice(0, 2), ['2026-05-26', '2026-06-01']);
+  assert.deepEqual(built.credit.params.slice(1, 3), ['2026-05-26', '2026-06-01']);
+}
+
+/** Pagamento efetuado hoje deve cair no filtro do Histórico (últimos 7 dias). */
+function testPaymentOnTodayIncludedInLast7Days() {
+  const todaySql = '2026-06-01';
+  const built = buildLedgerFilterClauses(
+    {},
+    {
+      todaySql,
+      period: { start: '2026-05-26', end: todaySql },
+    }
+  );
+  assert.ok(built.account.sql.includes('date(t.createdAt) <= date(?)'));
+  assert.equal(built.account.params[built.account.params.length - 1], todaySql);
 }
 
 function run() {
@@ -113,6 +141,8 @@ function run() {
   testAccountJoinsCreditCard();
   testSearchClause();
   testPeriodBounds();
+  testLast7DaysPeriodAtMonthBoundary();
+  testPaymentOnTodayIncludedInLast7Days();
   console.log('transaction-list-filters: PASS');
 }
 

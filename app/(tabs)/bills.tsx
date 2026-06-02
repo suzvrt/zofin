@@ -56,9 +56,11 @@ import {
   deleteRecurringBillTemplate,
   updateRecurringBillTemplate,
 } from '@/services/recurring-bill-templates';
+import { getInvoice } from '@/services/invoices';
 import { payPayableItem } from '@/services/payables';
 import type { PaymentSettlementType } from '@/constants/payment-settlement';
 import { formatBillPaymentLabel } from '@/constants/payment-settlement';
+import { syncPayablesDebounced } from '@/services/payable-sync-debounced';
 import { syncPayables } from '@/services/payable-sync';
 import { getSalaryCycleDashboard } from '@/services/salary-cycle';
 import type { SalaryCycleDashboard } from '@/types/salary-cycle';
@@ -168,7 +170,7 @@ export default function BillsScreen() {
       }
     };
     syncThenApply();
-    await syncPayables();
+    await syncPayablesDebounced();
     syncThenApply();
   }, [applyBillsCache, payAccountId, payCreditCardId]);
 
@@ -301,13 +303,22 @@ export default function BillsScreen() {
   const payFormErrors = useMemo(() => {
     const errors: { amount?: string; account?: string; creditCard?: string } =
       {};
+    const payingBillNeedsAmount =
+      payingPayable?.sourceType === 'recurring_bill' &&
+      payingInstance != null &&
+      payingInstance.status !== 'paid' &&
+      (payingInstance.billType === 'variable' || payingInstance.billType === 'fixed');
+
+    if (payingBillNeedsAmount && editAmountCents <= 0) {
+      errors.amount = 'Campo obrigatório';
+    }
+
     if (
-      payingInstance?.billType === 'variable' &&
-      payingInstance.status !== 'paid'
+      payingPayable?.sourceType === 'credit_card_invoice' &&
+      payingPayable.status !== 'paid' &&
+      editAmountCents <= 0
     ) {
-      if (editAmountCents <= 0) {
-        errors.amount = 'Campo obrigatório';
-      }
+      errors.amount = 'Campo obrigatório';
     }
     const payingRecurringBill =
       payingPayable?.sourceType === 'recurring_bill' &&
@@ -367,6 +378,9 @@ export default function BillsScreen() {
     setPayingPayable(payable);
 
     if (payable.sourceType === 'credit_card_invoice') {
+      const invoice = getInvoice(payable.sourceId);
+      const balance = invoice?.balanceDue ?? payable.amount;
+      setEditAmountCents(balance > 0 ? reaisToCents(balance) : 0);
       setPayAccountId(payable.accountId ?? accounts[0]?.id ?? null);
       setPaySheet(true);
       return;
@@ -422,7 +436,7 @@ export default function BillsScreen() {
       await updateInstanceDueDate(instance.id, parsedDue);
     }
 
-    if (instance.billType === 'variable') {
+    if (instance.billType === 'variable' || instance.billType === 'fixed') {
       const amount = centsToReaisOrNull(editAmountCents);
       if (amount == null || amount <= 0) {
         throw new Error('Informe um valor válido.');
@@ -509,6 +523,7 @@ export default function BillsScreen() {
       try {
         payPayableItem('credit_card_invoice', payingPayable.sourceId, {
           accountId: payAccountId ?? undefined,
+          paymentAmount: centsToReais(editAmountCents),
         });
         haptic.medium();
         Keyboard.dismiss();
@@ -528,11 +543,6 @@ export default function BillsScreen() {
     }
 
     if (!payingInstance) return;
-
-    const amount =
-      payingInstance.billType === 'fixed'
-        ? payingInstance.amount
-        : centsToReais(editAmountCents);
 
     setLoading(true);
     try {
@@ -859,12 +869,33 @@ export default function BillsScreen() {
 
           {payingPayable?.sourceType === 'credit_card_invoice' && payingPayable && (
             <>
-              <Text style={styles.fixedAmount}>{formatCurrency(payingPayable.amount)}</Text>
               <Text style={styles.readOnlyValue}>
                 Vence {formatFullDate(payingPayable.dueDate)}
               </Text>
+              {payingPayable.paymentDetail ? (
+                <Text style={styles.fieldHint}>{payingPayable.paymentDetail}</Text>
+              ) : null}
               {payingPayable.status !== 'paid' ? (
                 <>
+                  {(() => {
+                    const inv = getInvoice(payingPayable.sourceId);
+                    const total = inv?.totalAmount ?? payingPayable.amount;
+                    return total > 0 ? (
+                      <Text style={styles.fieldHint}>
+                        Total da fatura: {formatCurrency(total)}
+                      </Text>
+                    ) : null;
+                  })()}
+                  <FormField
+                    label="Valor a pagar agora"
+                    error={payValidation.fieldError(payFormErrors.amount)}
+                  >
+                    <CurrencyInput
+                      valueCents={editAmountCents}
+                      onChangeCents={setEditAmountCents}
+                      error={payValidation.fieldError(payFormErrors.amount)}
+                    />
+                  </FormField>
                   <FormField
                     label="Conta de débito"
                     error={payValidation.fieldError(payFormErrors.account)}
@@ -914,7 +945,10 @@ export default function BillsScreen() {
             </FormField>
           ) : null}
 
-          {payingPayable?.sourceType === 'recurring_bill' && payingInstance?.billType === 'variable' && (
+          {payingPayable?.sourceType === 'recurring_bill' &&
+            payingInstance &&
+            (payingInstance.billType === 'variable' || payingInstance.billType === 'fixed') &&
+            payingInstance.status !== 'paid' && (
             <FormField
               label="Valor desta conta"
               error={payValidation.fieldError(payFormErrors.amount)}
@@ -925,12 +959,6 @@ export default function BillsScreen() {
                 error={payValidation.fieldError(payFormErrors.amount)}
               />
             </FormField>
-          )}
-
-          {payingPayable?.sourceType === 'recurring_bill' && payingInstance?.billType === 'fixed' && (
-            <Text style={styles.fixedAmount}>
-              {formatCurrency(payingInstance.amount)}
-            </Text>
           )}
 
           {payingPayable?.sourceType === 'recurring_bill' && (

@@ -45,6 +45,7 @@ import {
   type FinancialEntryMode,
 } from '@/services/financial/create-entry';
 import { getInstallmentPreview } from '@/services/financial/installment-preview';
+import { invalidateAfterTransactionWrite } from '@/services/transaction-cache-invalidation';
 import type { Account, CreditCard, Investment, TransactionType } from '@/types';
 import { todayIso } from '@/utils/date-input';
 import { centsToReaisOrNull } from '@/utils/currency';
@@ -355,6 +356,7 @@ export function NewTransactionSheet({ visible, onClose, onCreated, preset }: Pro
       });
       Keyboard.dismiss();
       onClose();
+      invalidateAfterTransactionWrite();
       onCreated();
     } catch (e) {
       alert({

@@ -96,6 +96,16 @@ function withPercents(
   }));
 }
 
+/** Monta linhas de categoria a partir de totais já agregados. */
+export function buildCategoryExpensesFromTotals(
+  totals: Map<number | null, number>,
+  total: number
+): CategoryExpense[] {
+  const categoryMap = getCategoryMap();
+  const raw = buildRawRows(totals, categoryMap);
+  return withPercents(raw, total);
+}
+
 /**
  * Limita fatias do gráfico e agrupa o excedente em um único "Outros".
  * Nunca cria um segundo "Outros" se já existir (sem categoria + sistema + pequenas).
@@ -139,10 +149,8 @@ export function groupWithOthers(
 /** Gastos por categoria no período (sem agrupamento visual). */
 export function getExpensesByCategory(period: AnalyticsPeriod): CategoryExpense[] {
   const totals = getMonthlySpendingByCategory(period);
-  const categoryMap = getCategoryMap();
   const total = getMonthlyTotalSpending(period);
-  const raw = buildRawRows(totals, categoryMap);
-  return withPercents(raw, total);
+  return buildCategoryExpensesFromTotals(totals, total);
 }
 
 /** Top categorias para lista (limitada, sem reagrupar em Outros além do merge natural). */

@@ -11,6 +11,11 @@ import {
 } from '@/notification-services/notification-service';
 import { getCreditCard } from '@/services/creditCards';
 import { settleInvoicePayment } from '@/services/financial/invoice-payment';
+import {
+  getInvoiceAmountPaid,
+  getInvoiceBalanceDue,
+  isInvoiceFullyPaid,
+} from '@/services/financial/invoice-balance';
 import { createStatement } from '@/services/statements/create-statement';
 
 const INVOICE_REMINDER_DAYS = 3;
@@ -23,11 +28,18 @@ function enrichInvoice(row: InvoiceRow): Invoice {
      FROM credit_transactions WHERE invoiceId = ?`,
     [row.id]
   );
+  const totalAmount = totalRow?.total ?? 0;
+  const amountPaid = getInvoiceAmountPaid(row);
+  const enriched: Invoice = {
+    ...row,
+    amountPaid,
+    totalAmount,
+    balanceDue: getInvoiceBalanceDue({ totalAmount, amountPaid }),
+  };
   const displayStatus = resolveInvoiceStatus(row.status, row.dueDate);
   return {
-    ...row,
-    totalAmount: totalRow?.total ?? 0,
-    displayStatus,
+    ...enriched,
+    displayStatus: isInvoiceFullyPaid(enriched) ? 'paid' : displayStatus,
   };
 }
 
@@ -66,10 +78,11 @@ export function markInvoicePaidHistorically(invoiceId: number): void {
   if (invoice.status === 'paid') return;
 
   const paidAt = new Date().toISOString();
+  const total = invoice.totalAmount ?? 0;
   db.runSync(
-    `UPDATE invoices SET status = 'paid', paidAt = ?, paymentTransactionId = NULL
+    `UPDATE invoices SET status = 'paid', paidAt = ?, paymentTransactionId = NULL, amountPaid = ?
      WHERE id = ?`,
-    [paidAt, invoiceId]
+    [paidAt, total, invoiceId]
   );
   void cancelInvoiceDueReminder(invoiceId);
 }
@@ -124,10 +137,16 @@ export function getOrCreateInvoice(
   return invoice;
 }
 
-export function payInvoice(invoiceId: number, accountId?: number): void {
+export function payInvoice(
+  invoiceId: number,
+  accountId?: number,
+  paymentAmount?: number
+): void {
   const invoice = getInvoice(invoiceId);
   if (!invoice) throw new Error('Fatura não encontrada.');
-  if (invoice.status === 'paid') throw new Error('Fatura já está paga.');
+  if (invoice.status === 'paid' && isInvoiceFullyPaid(invoice)) {
+    throw new Error('Fatura já está paga.');
+  }
   if ((invoice.totalAmount ?? 0) <= 0) {
     throw new Error('Fatura sem valor para pagar.');
   }
@@ -140,7 +159,7 @@ export function payInvoice(invoiceId: number, accountId?: number): void {
     throw new Error('Selecione uma conta para o pagamento.');
   }
 
-  settleInvoicePayment(invoice, payAccountId, card.name);
+  settleInvoicePayment(invoice, payAccountId, card.name, paymentAmount);
 }
 
 export function syncClosedInvoices(creditCardId: number): void {

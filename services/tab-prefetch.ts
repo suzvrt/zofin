@@ -2,10 +2,9 @@ import { getAccounts, getTotalBalance, getTotalEstimatedMonthlyYield } from '@/s
 import { getCreditCards } from '@/services/creditCards';
 import {
   getCurrentMonthSpending,
-  getEconomicTransactionCount,
   getGoalProgressList,
+  getFilteredEconomicTransactionCount,
   getRealizedEconomicTransactions,
-  getRecentEconomicActivity,
   getUpcomingLedgerEntries,
   hasUpcomingLedgerEntries,
   type UpcomingLedgerEntry,
@@ -35,12 +34,19 @@ import type { RecurringBillTemplate } from '@/types/recurring-bills';
 
 import {
   LIST_PAGE_INITIAL,
-  LIST_PAGE_MORE,
+  TRANSACTION_LIST_DEFAULT_PERIOD,
+  TRANSACTION_LIST_HARD_CAP,
 } from '@/constants/list-pagination';
+import {
+  DEFAULT_TRANSACTION_LIST_FILTERS,
+  type TransactionDirectionFilter,
+  type TransactionListFilters,
+} from '@/services/financial/transaction-list-filters';
+import { buildTransactionsListQuery } from '@/utils/transactions-list-query';
+import type { PeriodPresetId } from '@/types/analytics';
+import type { TransactionPeriodPresetId } from '@/utils/transactions-list-query';
 
 export const TRANSACTIONS_PAGE_INITIAL = LIST_PAGE_INITIAL;
-export const TRANSACTIONS_PAGE_MORE = LIST_PAGE_MORE;
-const HOME_ACTIVITY_INITIAL = 5;
 const UPCOMING_HORIZON_DAYS = 90;
 
 export type AccountsTabCache = {
@@ -58,6 +64,15 @@ export type TransactionsTabCache = {
   transactions: EconomicTransaction[];
   transactionsTotal: number;
   hasUpcoming: boolean;
+  periodPreset: PeriodPresetId;
+  direction: TransactionDirectionFilter;
+  filters: TransactionListFilters;
+};
+
+export type TransactionsTabCacheOptions = {
+  periodPreset?: PeriodPresetId;
+  direction?: TransactionDirectionFilter;
+  filters?: TransactionListFilters;
 };
 
 export type InvestmentsTabCache = {
@@ -104,12 +119,25 @@ export function loadCardsTabCache(): CardsTabCache {
 }
 
 export function loadTransactionsTabCache(
-  limit = TRANSACTIONS_PAGE_INITIAL
+  options: TransactionsTabCacheOptions = {}
 ): TransactionsTabCache {
+  const periodPreset = options.periodPreset ?? TRANSACTION_LIST_DEFAULT_PERIOD;
+  const direction = options.direction ?? 'all';
+  const filters = options.filters ?? DEFAULT_TRANSACTION_LIST_FILTERS;
+  const query = buildTransactionsListQuery(
+    TRANSACTION_LIST_HARD_CAP,
+    direction,
+    periodPreset as TransactionPeriodPresetId,
+    filters
+  );
+
   return {
-    transactions: getRealizedEconomicTransactions({ limit }),
-    transactionsTotal: getEconomicTransactionCount(),
+    transactions: getRealizedEconomicTransactions(query),
+    transactionsTotal: getFilteredEconomicTransactionCount(query),
     hasUpcoming: hasUpcomingLedgerEntries(),
+    periodPreset,
+    direction,
+    filters,
   };
 }
 

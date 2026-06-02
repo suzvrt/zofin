@@ -90,5 +90,5 @@ export function formatTransactionFilterSummary(
     parts.push(`"${search}"`);
   }
 
-  return parts.length > 0 ? parts.join(' · ') : 'Filtrar';
+  return parts.length > 0 ? `Filtros: ${parts.join(' · ')}` : 'Filtrar';
 }

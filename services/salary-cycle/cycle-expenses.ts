@@ -33,7 +33,9 @@ export function getCycleExpensesTotal(period: AnalyticsPeriod): number {
   const creditRows = db.getAllSync<{ amount: number; competence: string }>(
     `SELECT ct.amount, i.competence
      FROM credit_transactions ct
-     JOIN invoices i ON i.id = ct.invoiceId`
+     JOIN invoices i ON i.id = ct.invoiceId
+     WHERE i.competence >= ? AND i.competence <= ?`,
+    [period.start.slice(0, 7), period.end.slice(0, 7)]
   );
 
   let creditTotal = 0;

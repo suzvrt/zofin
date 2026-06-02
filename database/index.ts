@@ -264,6 +264,35 @@ for (const sql of statementImportMigrations) {
   }
 }
 
+const invoicePartialPaymentMigrations = [
+  'ALTER TABLE invoices ADD COLUMN amountPaid REAL NOT NULL DEFAULT 0',
+];
+
+for (const sql of invoicePartialPaymentMigrations) {
+  try {
+    db.execSync(sql);
+  } catch {
+    // already migrated
+  }
+}
+
+try {
+  db.runSync(
+    `UPDATE invoices SET amountPaid = (
+       SELECT amount FROM transactions WHERE id = invoices.paymentTransactionId
+     )
+     WHERE paymentTransactionId IS NOT NULL AND COALESCE(amountPaid, 0) = 0`
+  );
+  db.runSync(
+    `UPDATE invoices SET amountPaid = (
+       SELECT COALESCE(SUM(amount), 0) FROM credit_transactions WHERE invoiceId = invoices.id
+     )
+     WHERE status = 'paid' AND paymentTransactionId IS NULL AND COALESCE(amountPaid, 0) = 0`
+  );
+} catch {
+  // coluna amountPaid ainda ausente
+}
+
 // Marca faturas que já têm compras importadas (inclui importações antes da coluna source).
 try {
   db.runSync(

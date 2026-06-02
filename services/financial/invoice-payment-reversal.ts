@@ -5,6 +5,7 @@ import {
 } from '@/notification-services/notification-service';
 import { getCreditCard } from '@/services/creditCards';
 import { getInvoice } from '@/services/invoices';
+import { roundMoney } from '@/services/financial/invoice-balance';
 import type { InvoiceStatus } from '@/types';
 import { resolveInvoiceStatus } from '@/utils/billing';
 
@@ -25,22 +26,37 @@ export function reverseInvoicePayment(transactionId: number): void {
     id: number;
     creditCardId: number;
     dueDate: string;
+    amountPaid: number;
   }>(
-    `SELECT id, creditCardId, dueDate FROM invoices WHERE paymentTransactionId = ?`,
+    `SELECT id, creditCardId, dueDate, amountPaid FROM invoices WHERE paymentTransactionId = ?`,
     [transactionId]
   );
   if (!invoice) {
     throw new Error('Fatura vinculada a este pagamento não foi encontrada.');
   }
 
+  const txn = db.getFirstSync<{ amount: number }>(
+    'SELECT amount FROM transactions WHERE id = ?',
+    [transactionId]
+  );
+  if (!txn) {
+    throw new Error('Transação de pagamento não encontrada.');
+  }
+
+  const newAmountPaid = roundMoney(
+    Math.max(0, (invoice.amountPaid ?? 0) - txn.amount)
+  );
   const newStatus = statusAfterReopen(invoice.dueDate);
 
   db.withTransactionSync(() => {
     db.runSync(
       `UPDATE invoices
-       SET status = ?, paidAt = NULL, paymentTransactionId = NULL
+       SET status = ?,
+           paidAt = NULL,
+           paymentTransactionId = NULL,
+           amountPaid = ?
        WHERE id = ?`,
-      [newStatus, invoice.id]
+      [newStatus, newAmountPaid, invoice.id]
     );
     db.runSync('DELETE FROM transactions WHERE id = ?', [transactionId]);
   });
@@ -58,8 +74,8 @@ export function reverseInvoicePayment(transactionId: number): void {
 export function revertInvoicePaymentByInvoiceId(invoiceId: number): void {
   const invoice = getInvoice(invoiceId);
   if (!invoice) throw new Error('Fatura não encontrada.');
-  if (invoice.status !== 'paid' || invoice.paymentTransactionId == null) {
-    throw new Error('Esta fatura não está paga.');
+  if (invoice.paymentTransactionId == null) {
+    throw new Error('Não há pagamento recente para desfazer nesta fatura.');
   }
   reverseInvoicePayment(invoice.paymentTransactionId);
 }

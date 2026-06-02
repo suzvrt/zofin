@@ -23,7 +23,11 @@ export type BuildTransactionListRowsOptions = {
   loadMoreBatch?: number;
 };
 
-/** Insere separadores de data entre transações já ordenadas por data (mais recente primeiro). */
+/**
+ * Achata grupos em itens alternados `date` + `transaction` (um item de lista por linha).
+ * Preferir `buildTransactionListRows` + `TransactionDateGroupSection` quando as linhas
+ * do mesmo dia compartilham um `GroupedListCard`.
+ */
 export function buildTransactionListWithDateSections(
   transactions: EconomicTransaction[]
 ): TransactionListItem[] {

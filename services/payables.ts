@@ -13,6 +13,13 @@ import {
 } from '@/services/recurring-bill-instances';
 import { syncClosedInvoices } from '@/services/invoices';
 import { getRecurringBillTemplate } from '@/services/recurring-bill-templates';
+import { invalidateAfterTransactionWrite } from '@/services/transaction-cache-invalidation';
+import {
+  getInvoiceAmountPaid,
+  getInvoiceBalanceDue,
+  isInvoiceFullyPaid,
+} from '@/services/financial/invoice-balance';
+import { getInvoice } from '@/services/invoices';
 import { formatCurrency } from '@/utils/format';
 import { formatBillCompetenceLabel } from '@/utils/recurrence-helpers';
 import type { Invoice } from '@/types';
@@ -63,6 +70,13 @@ function invoiceToPayableItem(
   const displayStatus = resolveInvoiceStatus(invoice.status, invoice.dueDate);
   const status = invoiceToPayableStatus(displayStatus, invoice.dueDate);
   const competenceLabel = formatCompetenceLabel(invoice.competence);
+  const total = invoice.totalAmount ?? 0;
+  const paid = getInvoiceAmountPaid(invoice);
+  const balance = getInvoiceBalanceDue(invoice);
+  const paymentDetail =
+    paid > 0 && balance > 0
+      ? `Pago ${formatCurrency(paid)} de ${formatCurrency(total)}`
+      : null;
 
   return {
     id: payableItemId('credit_card_invoice', invoice.id),
@@ -70,10 +84,11 @@ function invoiceToPayableItem(
     sourceType: 'credit_card_invoice',
     title: `Fatura ${cardName}`,
     subtitle: competenceLabel,
-    amount: invoice.totalAmount ?? 0,
+    amount: status === 'paid' ? total : balance,
     dueDate: invoice.dueDate,
     status,
     accountId,
+    paymentDetail,
   };
 }
 
@@ -219,6 +234,8 @@ export function getPayableItemById(id: string): PayableItem | null {
 
 export type PayPayableOptions = PayRecurringBillOptions & {
   accountId?: number;
+  /** Valor desta liquidação (faturas parciais ou ajuste pontual). */
+  paymentAmount?: number;
 };
 
 export function payPayableItem(
@@ -231,9 +248,11 @@ export function payPayableItem(
 
   if (sourceType === 'recurring_bill') {
     payRecurringBillInstance(sourceId, opts);
+    invalidateAfterTransactionWrite();
     return;
   }
-  payInvoice(sourceId, opts.accountId);
+  payInvoice(sourceId, opts.accountId, opts.paymentAmount);
+  invalidateAfterTransactionWrite();
 }
 
 export function payPayableItemById(id: string, options?: PayPayableOptions | number): void {
@@ -251,9 +270,11 @@ export function undoPayablePayment(
 ): void {
   if (sourceType === 'recurring_bill') {
     revertRecurringBillInstancePayment(sourceId);
+    invalidateAfterTransactionWrite();
     return;
   }
   revertInvoicePaymentByInvoiceId(sourceId);
+  invalidateAfterTransactionWrite();
 }
 
 export function undoPayablePaymentById(id: string): void {
@@ -322,9 +343,18 @@ export function getPayableUndoPaymentMessage(payable: PayableItem): string {
     );
   }
 
+  const invoice = getInvoice(payable.sourceId);
+  const partialHint =
+    invoice &&
+    getInvoiceAmountPaid(invoice) > 0 &&
+    !isInvoiceFullyPaid(invoice)
+      ? '\n\nSerá desfeito apenas o último pagamento registrado.'
+      : '';
+
   return (
     `Desfazer o pagamento de "${payable.title}" · ${amount}?\n\n` +
-    'A fatura será reaberta para pagamento. As compras no cartão e o cadastro do cartão não serão alterados. O saldo da conta será restaurado.'
+    'A fatura voltará a exibir saldo em aberto (se ainda houver). As compras no cartão e o cadastro do cartão não serão alterados. O saldo da conta será restaurado.' +
+    partialHint
   );
 }
 

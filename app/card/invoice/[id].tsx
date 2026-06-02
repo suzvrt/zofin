@@ -31,11 +31,8 @@ import {
   getCreditTransactionCountByInvoice,
   getCreditTransactionsByInvoice,
 } from '@/services/creditTransactions';
-import {
-  getInvoice,
-  getInvoiceStatusLabel,
-  payInvoice,
-} from '@/services/invoices';
+import { getInvoice, getInvoiceStatusLabel } from '@/services/invoices';
+import { payPayableItem } from '@/services/payables';
 import { getStatementDeletePreview } from '@/services/statements';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
 import { CreditTransaction, Invoice, InvoiceStatus } from '@/types';
@@ -188,7 +185,7 @@ export default function InvoiceDetailScreen() {
       confirmLabel: 'Pagar',
       onConfirm: () => {
         try {
-          payInvoice(invoice.id);
+          payPayableItem('credit_card_invoice', invoice.id);
           load();
         } catch (e) {
           alert({

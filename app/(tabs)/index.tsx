@@ -27,7 +27,7 @@ import { getCycleSavingsGoal } from '@/services/financial-settings';
 import { getPrimaryPlanNudge } from '@/services/plan-nudges';
 import type { PlanNudge } from '@/services/plan-nudges';
 import { TabScreenHeader } from '@/components/navigation/TabScreenHeader';
-import { syncPayables } from '@/services/payable-sync';
+import { syncPayablesDebounced } from '@/services/payable-sync-debounced';
 import { getCycleBudgetSnapshot } from '@/services/salary-cycle';
 import { getTabCache, setTabCache } from '@/services/tab-data-cache';
 import { loadHomeTabCache, type HomeTabCache } from '@/services/tab-prefetch';
@@ -76,7 +76,7 @@ export default function PlanHomeScreen() {
   }, []);
 
   const refresh = useCallback(async () => {
-    await syncPayables();
+    await syncPayablesDebounced();
     const next = loadHomeTabCache();
     setTabCache('index', next);
     applyHomeCache(next);

@@ -164,8 +164,8 @@ Roadmap futuro (V2/V3 do reposicionamento): [`ROADMAP-V2-V3.md`](./ROADMAP-V2-V3
 
 | Origem | Como aparece | Ao pagar |
 |--------|--------------|----------|
-| **Conta recorrente** | Template → uma linha por competência (ex.: aluguel de março) | **Conta bancária:** debita e registra despesa. **Cartão:** lança na fatura; saldo bancário só muda ao pagar a fatura. Conta **variável** exige informar o valor na hora. |
-| **Fatura de cartão** | Título com nome do cartão + competência | Debita a conta vinculada ao cartão; marca fatura como paga. |
+| **Conta recorrente** | Template → uma linha por competência (ex.: aluguel de março) | **Conta bancária:** debita e registra despesa no **dia do pagamento** (Histórico). **Cartão:** lança na fatura; saldo bancário só muda ao pagar a fatura. Antes de pagar, confirme ou ajuste o **valor desta competência** (fixa ou variável). |
+| **Fatura de cartão** | Título com nome do cartão + competência | Debita a conta vinculada; valor padrão = saldo em aberto (total das compras menos pagamentos parciais). Pode pagar **parcialmente**; a fatura só fecha quando o acumulado quitou o total. Cada pagamento gera `invoice_payment` no Histórico na data do pagamento. |
 
 **Interações**
 

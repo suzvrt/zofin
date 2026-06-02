@@ -1,10 +1,5 @@
 import { getGoalProgressList } from '@/services/analytics-helpers/goal-progress';
-import {
-  getChartCategories,
-  getExpensesByCategory,
-  getTopCategories,
-} from '@/services/analytics-helpers/category-breakdown';
-import { getTotalExpensesForPeriod } from '@/services/analytics-helpers/expenses';
+import { getSpendingAggregatesForPeriod } from '@/services/analytics-helpers/spending-aggregates';
 import { resolvePeriodPreset } from '@/services/analytics-helpers/period';
 import { getCurrentMonthPeriod } from '@/services/financial/analytics';
 import type { PeriodPresetId, SpendingDashboard } from '@/types/analytics';
@@ -19,10 +14,8 @@ export function getSpendingDashboard(
   reference = new Date()
 ): SpendingDashboard {
   const period = resolvePeriodPreset(preset, reference);
-  const totalSpent = getTotalExpensesForPeriod(period);
-  const byCategory = getExpensesByCategory(period);
-  const chartCategories = getChartCategories(period);
-  const topCategories = getTopCategories(period);
+  const { totalSpent, byCategory, chartCategories, topCategories } =
+    getSpendingAggregatesForPeriod(period);
   const goalsReferenceCurrentMonth = shouldGoalsUseCurrentMonth(preset);
   const goalsPeriod = goalsReferenceCurrentMonth
     ? getCurrentMonthPeriod(reference)

@@ -2,12 +2,16 @@ import { startOfDay } from '@/services/forecasting/horizon';
 import type { EconomicTransaction } from '@/types';
 
 /** Data local YYYY-MM-DD para filtros SQL. */
-export function todayDateSql(): string {
-  const d = new Date();
+export function localDateFromReference(reference = new Date()): string {
+  const d = new Date(reference);
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+export function todayDateSql(): string {
+  return localDateFromReference();
 }
 
 /** Parcelas de cartão com data de compra após hoje ainda não impactam o extrato. */
