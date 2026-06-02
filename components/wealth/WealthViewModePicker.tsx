@@ -1,7 +1,10 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import type { WealthViewMode } from '@/types/wealth';
 
 const MODES: { id: WealthViewMode; label: string }[] = [
@@ -15,7 +18,11 @@ type Props = {
   onChange: (mode: WealthViewMode) => void;
 };
 
-export function WealthViewModePicker({ value, onChange }: Props) {
+export function WealthViewModePicker({value, onChange }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   return (
     <View style={styles.row}>
       {MODES.map((mode) => {
@@ -36,15 +43,16 @@ export function WealthViewModePicker({ value, onChange }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   row: {
     flexDirection: 'row',
     gap: spacing.xs,
     padding: spacing.xs,
     borderRadius: radius.lg,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
   },
   segment: {
     flex: 1,
@@ -54,15 +62,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   segmentActive: {
-    backgroundColor: colors.primaryMuted,
+    backgroundColor: c.primaryMuted,
   },
   label: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
     textAlign: 'center',
   },
   labelActive: {
-    color: colors.primary,
+    color: c.primary,
   },
 });
+}
+
+

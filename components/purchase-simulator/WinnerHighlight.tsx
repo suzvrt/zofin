@@ -2,7 +2,10 @@ import { MaterialIcons } from '@expo/vector-icons';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import type { ScenarioId } from '@/services/purchase-simulator';
 
 import { SCENARIO_LABELS } from './labels';
@@ -12,7 +15,11 @@ type Props = {
   explanation: string;
 };
 
-export function WinnerHighlight({ winnerId, explanation }: Props) {
+export function WinnerHighlight({winnerId, explanation }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   return (
     <View style={styles.banner}>
       <View style={styles.iconWrap}>
@@ -26,18 +33,21 @@ export function WinnerHighlight({ winnerId, explanation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   banner: {
     flexDirection: 'row',
     gap: spacing.sm,
     padding: spacing.md,
     borderRadius: radius.lg,
-    backgroundColor: colors.primaryMuted,
+    backgroundColor: c.primaryMuted,
     borderWidth: 1,
-    borderColor: colors.primaryStrong,
+    borderColor: c.primaryStrong,
   },
   iconWrap: { paddingTop: 2 },
   content: { flex: 1, gap: spacing.xs },
-  title: { color: colors.primary, fontSize: font.lg, fontWeight: '800' },
-  explanation: { color: colors.text, fontSize: font.md, lineHeight: 21 },
+  title: { color: c.primary, fontSize: font.lg, fontWeight: '800' },
+  explanation: { color: c.text, fontSize: font.md, lineHeight: 21 },
 });
+}
+

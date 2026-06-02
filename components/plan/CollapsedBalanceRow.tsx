@@ -2,7 +2,10 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { formatCurrency } from '@/utils/format';
 
 type Props = {
@@ -10,7 +13,11 @@ type Props = {
   onPress: () => void;
 };
 
-export function CollapsedBalanceRow({ balance, onPress }: Props) {
+export function CollapsedBalanceRow({balance, onPress }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   const color = balance >= 0 ? colors.income : colors.expense;
 
   return (
@@ -28,17 +35,18 @@ export function CollapsedBalanceRow({ balance, onPress }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   row: {
     paddingVertical: spacing.md,
     gap: spacing.xs,
     marginBottom: spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: c.border,
   },
   pressed: { opacity: 0.88 },
   label: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
     textTransform: 'uppercase',
@@ -50,5 +58,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   value: { fontSize: font.lg, fontWeight: '700' },
-  hint: { color: colors.textSubtle, fontSize: font.sm },
+  hint: { color: c.textSubtle, fontSize: font.sm },
 });
+}
+
+

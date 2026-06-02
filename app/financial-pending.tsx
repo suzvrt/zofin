@@ -13,7 +13,10 @@ import { FormInput } from '@/components/form/FormInput';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { EmptyState } from '@/components/EmptyState';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { formatCurrency } from '@/utils/format';
 import { usePressAnimation } from '@/hooks/usePressAnimation';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
@@ -34,6 +37,9 @@ type PendingFormState = {
 };
 
 export default function FinancialPendingScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const router = useRouter();
   const { listStyle, ScreenBackdrop } = useGlassScreen();
   const { alert } = useConfirmDialog();
@@ -168,6 +174,9 @@ function PendingRow({
   onPress: () => void;
   onOpenDetails: (item: FinancialPendingItem) => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const { animatedStyle, onPressIn, onPressOut } = usePressAnimation('card');
 
   const indicatorColor =
@@ -277,6 +286,7 @@ function PendingConfirmSheet({
   onSubmit: () => void;
   submitting: boolean;
 }) {
+  const styles = useThemedStyles(createStyles);
   const estimatedLabel = useMemo(
     () => formatCurrency(state.pending.estimatedYield),
     [state.pending.estimatedYield]
@@ -362,10 +372,11 @@ function PendingConfirmSheet({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: c.background,
   },
   content: {
     padding: spacing.md,
@@ -378,12 +389,12 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   title: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.xl,
     fontWeight: '700',
   },
   subtitle: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
   },
   rowCard: {
@@ -414,12 +425,12 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   rowTitle: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.lg,
     fontWeight: '600',
   },
   rowType: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
   },
   rowMetrics: {
@@ -431,13 +442,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   metricLabel: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   metricValue: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.md,
     fontWeight: '600',
     marginTop: 2,
@@ -449,11 +460,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   lastUpdateLabel: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
   },
   lastUpdateValue: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
   },
   rowFooterCta: {
@@ -462,7 +473,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   rowFooterCtaText: {
-    color: colors.primary,
+    color: c.primary,
     fontSize: font.sm,
     fontWeight: '600',
   },
@@ -472,7 +483,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   rowFooterSecondaryCta: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
   },
@@ -482,35 +493,35 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   sheetTitle: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.xl,
     fontWeight: '700',
   },
   sheetSubtitle: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.md,
   },
   sheetType: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
   },
   sheetFieldGroup: {
     gap: spacing.xs,
   },
   sheetLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.4,
   },
   sheetEstimated: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.md,
     fontWeight: '600',
   },
   sheetHint: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     marginTop: 2,
   },
@@ -526,4 +537,7 @@ const styles = StyleSheet.create({
   },
   // (no home styles here; kept local to Home screen)
 });
+}
+
+
 

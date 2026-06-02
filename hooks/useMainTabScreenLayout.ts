@@ -6,7 +6,8 @@ import {
   mainTabContentPaddingTop,
   tabListContentBase,
 } from '@/constants/tab-screen-layout';
-import { colors, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
 
 type Options = {
   /** Espaço extra no fim do scroll (ex.: FAB na home). */
@@ -23,6 +24,7 @@ type Options = {
  */
 export function useMainTabScreenLayout(options?: Options) {
   const insets = useSafeAreaInsets();
+  const { colors, themeKey } = useTheme();
 
   return useMemo(
     () => ({
@@ -49,6 +51,13 @@ export function useMainTabScreenLayout(options?: Options) {
       },
       statusBarInset: insets.top,
     }),
-    [insets.top, options?.contentPaddingBottom, options?.listGap, options?.contentGap]
+    [
+      insets.top,
+      colors.background,
+      themeKey,
+      options?.contentPaddingBottom,
+      options?.listGap,
+      options?.contentGap,
+    ]
   );
 }

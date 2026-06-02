@@ -1,7 +1,10 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { colors, radius } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { radius } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 
 type Props = {
   /** 0–1 */
@@ -10,7 +13,12 @@ type Props = {
 };
 
 /** Barra de uso fina e discreta (cartões, limites). */
-export function DiscreetPercentBar({ progress, color = colors.primary }: Props) {
+export function DiscreetPercentBar({ progress, color }: Props) {
+  const { colors } = useTheme();
+  const fillColor = color ?? colors.primary;
+  const styles = useThemedStyles(createStyles);
+
+
   const pct = Math.min(Math.max(progress, 0), 1);
 
   return (
@@ -20,7 +28,7 @@ export function DiscreetPercentBar({ progress, color = colors.primary }: Props) 
           styles.fill,
           {
             width: `${pct * 100}%`,
-            backgroundColor: color,
+            backgroundColor: fillColor,
           },
         ]}
       />
@@ -28,10 +36,11 @@ export function DiscreetPercentBar({ progress, color = colors.primary }: Props) 
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   track: {
     height: 3,
-    backgroundColor: colors.border,
+    backgroundColor: c.border,
     borderRadius: radius.sm,
     overflow: 'hidden',
     opacity: 0.85,
@@ -42,3 +51,6 @@ const styles = StyleSheet.create({
     opacity: 0.75,
   },
 });
+}
+
+

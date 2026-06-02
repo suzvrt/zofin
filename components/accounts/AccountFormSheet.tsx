@@ -7,8 +7,11 @@ import { Button } from '@/components/Button';
 import { CurrencyInput } from '@/components/CurrencyInput';
 import { FormField } from '@/components/form/FormField';
 import { FormInput } from '@/components/form/FormInput';
-import { formStyles } from '@/components/form/form-styles';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import { useFormStyles } from '@/hooks/useFormStyles';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { useFormValidation } from '@/hooks/useFormValidation';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
 import {
@@ -28,13 +31,16 @@ type Props = {
   onDeleted?: () => void;
 };
 
-export function AccountFormSheet({
-  visible,
+export function AccountFormSheet({  visible,
   onClose,
   account,
   onSaved,
   onDeleted,
 }: Props) {
+  const formStyles = useFormStyles();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const { confirm, alert } = useConfirmDialog();
   const { markAttempted, resetAttempted, fieldError } = useFormValidation();
 
@@ -340,10 +346,11 @@ export function AccountFormSheet({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   sheetContent: { padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
   sheetTitle: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.xl,
     fontWeight: '700',
     marginBottom: spacing.xs,
@@ -351,11 +358,11 @@ const styles = StyleSheet.create({
   fieldGroup: { gap: spacing.xs },
   typeToggle: {
     flexDirection: 'row',
-    backgroundColor: colors.card,
+    backgroundColor: c.card,
     borderRadius: radius.md,
     padding: 4,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
   },
   typeBtn: {
     flex: 1,
@@ -363,9 +370,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: radius.sm,
   },
-  typeBtnActive: { backgroundColor: colors.primaryMuted },
-  typeBtnLabel: { color: colors.textMuted, fontSize: font.sm, fontWeight: '600' },
-  typeBtnLabelActive: { color: colors.primary },
+  typeBtnActive: { backgroundColor: c.primaryMuted },
+  typeBtnLabel: { color: c.textMuted, fontSize: font.sm, fontWeight: '600' },
+  typeBtnLabelActive: { color: c.primary },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   flex1: { flex: 1 },
   deleteBtn: {
@@ -375,5 +382,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     paddingVertical: spacing.sm,
   },
-  deleteBtnLabel: { color: colors.expense, fontSize: font.md, fontWeight: '500' },
+  deleteBtnLabel: { color: c.expense, fontSize: font.md, fontWeight: '500' },
 });
+}
+

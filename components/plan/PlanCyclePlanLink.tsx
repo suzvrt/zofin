@@ -2,7 +2,10 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import type { GoalProgress } from '@/types/budgeting';
 import { formatCurrency } from '@/utils/format';
 
@@ -13,12 +16,15 @@ type Props = {
   onPress: () => void;
 };
 
-export function PlanCyclePlanLink({
-  savingsReserved,
+export function PlanCyclePlanLink({savingsReserved,
   savingsGoal,
   spendingLimits,
   onPress,
 }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   const hints: string[] = [];
   if (savingsGoal > 0) {
     hints.push(
@@ -52,7 +58,8 @@ export function PlanCyclePlanLink({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   link: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -62,6 +69,9 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.85 },
   body: { flex: 1, gap: 2 },
-  label: { color: colors.text, fontSize: font.md, fontWeight: '600' },
-  hint: { color: colors.textSubtle, fontSize: font.sm },
+  label: { color: c.text, fontSize: font.md, fontWeight: '600' },
+  hint: { color: c.textSubtle, fontSize: font.sm },
 });
+}
+
+

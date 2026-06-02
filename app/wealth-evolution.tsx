@@ -13,13 +13,33 @@ import { PressableCard } from '@/components/PressableCard';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { useWealthScreenData } from '@/hooks/useWealthScreenData';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { formatCurrency } from '@/utils/format';
 import type { WealthPeriodId, WealthViewMode } from '@/types/wealth';
 
 function formatGrowthPct(value: number): string {
   const sign = value > 0 ? '+' : '';
   return `${sign}${value.toFixed(1).replace('.', ',')}%`;
+}
+
+function createMetricStyles(c: ThemeColors) {
+  return StyleSheet.create({
+    row: { gap: spacing.xs },
+    label: {
+      color: c.textMuted,
+      fontSize: font.sm,
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+    },
+    value: {
+      color: c.text,
+      fontSize: font.lg,
+      fontWeight: '700',
+    },
+  });
 }
 
 const GrowthMetric = React.memo(function GrowthMetric({
@@ -31,6 +51,7 @@ const GrowthMetric = React.memo(function GrowthMetric({
   text: string;
   valueColor?: string;
 }) {
+  const metricStyles = useThemedStyles(createMetricStyles);
   return (
     <View style={metricStyles.row}>
       <Text style={metricStyles.label}>{label}</Text>
@@ -41,22 +62,10 @@ const GrowthMetric = React.memo(function GrowthMetric({
   );
 });
 
-const metricStyles = StyleSheet.create({
-  row: { gap: spacing.xs },
-  label: {
-    color: colors.textMuted,
-    fontSize: font.sm,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  value: {
-    color: colors.text,
-    fontSize: font.lg,
-    fontWeight: '700',
-  },
-});
-
 export default function WealthEvolutionScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const router = useRouter();
   const { scrollStyle, dividerColor, ScreenBackdrop } = useGlassScreen();
   const [viewMode, setViewMode] = useState<WealthViewMode>('total');
@@ -96,8 +105,6 @@ export default function WealthEvolutionScreen() {
       <Stack.Screen
         options={{
           title: 'Evolução Patrimonial',
-          // Evita que arrastar no gráfico dispare o gesto de voltar (área ativa só na borda).
-          gestureResponseDistance: 28,
         }}
       />
       <ScreenContainer>
@@ -178,20 +185,21 @@ export default function WealthEvolutionScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   content: {
     padding: spacing.md,
     paddingBottom: spacing.xl * 2,
     gap: spacing.md,
   },
   subtitle: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     lineHeight: 18,
   },
   heroCard: { gap: spacing.md },
   heroLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
@@ -209,20 +217,23 @@ const styles = StyleSheet.create({
   },
   linkText: { flex: 1, gap: spacing.xs },
   linkTitle: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.lg,
     fontWeight: '600',
   },
   linkHint: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     lineHeight: 18,
   },
   footnote: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     lineHeight: 18,
     textAlign: 'center',
     marginTop: spacing.sm,
   },
 });
+}
+
+

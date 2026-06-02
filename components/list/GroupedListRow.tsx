@@ -3,11 +3,12 @@ import { StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 
 import {
-  groupedListStyles,
   LEADING_ICON_SIZE,
   TRAILING_ICON_SIZE,
 } from '@/components/list/grouped-list-styles';
-import { colors, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useGroupedListStyles } from '@/providers/GroupedListStylesProvider';
 
 export type GroupedListRowProps = {
   title: string;
@@ -38,6 +39,8 @@ export function GroupedListRow({
   amountStyle,
   subtitleStyle,
 }: GroupedListRowProps) {
+  const { colors } = useTheme();
+  const groupedListStyles = useGroupedListStyles();
   const showChevron = interactive;
   const showTrailingAccessory = trailing != null;
 

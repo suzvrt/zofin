@@ -14,7 +14,10 @@ import { GroupedListRow } from '@/components/list/GroupedListRow';
 import { GroupedListSection } from '@/components/list/GroupedListSection';
 import { ListSectionHeader } from '@/components/list/ListSectionHeader';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { formatCurrency, formatDateTime } from '@/utils/format';
 import { getYieldLastUpdateLabel } from '@/services/financial-pending';
 import {
@@ -24,6 +27,9 @@ import {
 import { haptic } from '@/utils/haptics';
 
 export default function AccountDetailsScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { scrollStyle, ScreenBackdrop } = useGlassScreen();
@@ -158,6 +164,9 @@ export default function AccountDetailsScreen() {
 }
 
 function Row({ label, value }: { label: string; value: string }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.row}>
       <Text style={styles.rowLabel}>{label}</Text>
@@ -166,8 +175,9 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
+  safe: { flex: 1, backgroundColor: c.background },
   content: {
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
@@ -181,18 +191,21 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  title: { flex: 1, color: colors.text, fontSize: font.xl, fontWeight: '700' },
+  title: { flex: 1, color: c.text, fontSize: font.xl, fontWeight: '700' },
   value: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.xxl,
     fontWeight: '700',
     letterSpacing: -0.5,
   },
-  subtitle: { color: colors.textMuted, fontSize: font.sm },
-  lastUpdate: { color: colors.textSubtle, fontSize: font.sm },
+  subtitle: { color: c.textMuted, fontSize: font.sm },
+  lastUpdate: { color: c.textSubtle, fontSize: font.sm },
   summary: { padding: spacing.md, gap: spacing.sm, borderRadius: radius.md },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
-  rowLabel: { color: colors.textMuted, fontSize: font.sm },
-  rowValue: { color: colors.text, fontSize: font.sm, fontWeight: '600' },
+  rowLabel: { color: c.textMuted, fontSize: font.sm },
+  rowValue: { color: c.text, fontSize: font.sm, fontWeight: '600' },
   actionsRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
 });
+}
+
+

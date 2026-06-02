@@ -1,7 +1,10 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import type { GoalProgress } from '@/types/budgeting';
 import { formatCurrency } from '@/utils/format';
 
@@ -10,7 +13,11 @@ type Props = {
   compact?: boolean;
 };
 
-export function GoalProgressBar({ progress, compact }: Props) {
+export function GoalProgressBar({progress, compact }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   const { goal, spent, limit, percentUsed, status, remaining } = progress;
   const label =
     goal.categoryId == null
@@ -57,7 +64,8 @@ export function GoalProgressBar({ progress, compact }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   wrap: { gap: spacing.xs },
   header: {
     flexDirection: 'row',
@@ -66,20 +74,20 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   label: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.md,
     fontWeight: '500',
     flex: 1,
   },
   pct: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
   },
-  pctExceeded: { color: colors.expense },
+  pctExceeded: { color: c.expense },
   track: {
     height: 6,
-    backgroundColor: colors.border,
+    backgroundColor: c.border,
     borderRadius: radius.sm,
     overflow: 'hidden',
   },
@@ -93,8 +101,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
-  amounts: { color: colors.textMuted, fontSize: font.sm },
-  remaining: { color: colors.textSubtle, fontSize: font.sm },
-  warning: { color: colors.warning, fontSize: font.sm },
-  exceeded: { color: colors.expense, fontSize: font.sm, fontWeight: '500' },
+  amounts: { color: c.textMuted, fontSize: font.sm },
+  remaining: { color: c.textSubtle, fontSize: font.sm },
+  warning: { color: c.warning, fontSize: font.sm },
+  exceeded: { color: c.expense, fontSize: font.sm, fontWeight: '500' },
 });
+}
+

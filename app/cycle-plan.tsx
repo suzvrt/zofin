@@ -7,7 +7,10 @@ import { Stack } from 'expo-router';
 import { ScreenContainer } from '@/components/navigation/ScreenContainer';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { getFinancialCycleDashboard } from '@/services/financial-cycle/dashboard';
 import { getCycleSavingsGoal } from '@/services/financial-settings';
 import { getCycleBudgetSnapshot } from '@/services/salary-cycle';
@@ -21,6 +24,9 @@ type PlanLink = {
 };
 
 export default function CyclePlanScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const router = useRouter();
   const { scrollStyle, ScreenBackdrop } = useGlassScreen();
   const [summary, setSummary] = useState({
@@ -137,36 +143,40 @@ export default function CyclePlanScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   content: { padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.md },
-  intro: { color: colors.textMuted, fontSize: font.md, lineHeight: 22 },
+  intro: { color: c.textMuted, fontSize: font.md, lineHeight: 22 },
   summaryCard: { padding: spacing.md, gap: spacing.md },
   summaryLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  summaryValue: { color: colors.text, fontSize: font.lg, fontWeight: '600' },
+  summaryValue: { color: c.text, fontSize: font.lg, fontWeight: '600' },
   metrics: { gap: spacing.sm },
   metric: { flexDirection: 'row', justifyContent: 'space-between' },
-  metricLabel: { color: colors.textMuted, fontSize: font.md },
-  metricValue: { color: colors.text, fontSize: font.md, fontWeight: '600' },
+  metricLabel: { color: c.textMuted, fontSize: font.md },
+  metricValue: { color: c.text, fontSize: font.md, fontWeight: '600' },
   setupCard: { padding: spacing.md },
-  setupText: { color: colors.textMuted, fontSize: font.md },
+  setupText: { color: c.textMuted, fontSize: font.md },
   linkCard: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: spacing.md,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
     gap: spacing.md,
   },
   linkPressed: { opacity: 0.88 },
   linkBody: { flex: 1, gap: spacing.xs },
-  linkTitle: { color: colors.text, fontSize: font.md, fontWeight: '600' },
-  linkSubtitle: { color: colors.textSubtle, fontSize: font.sm, lineHeight: 18 },
+  linkTitle: { color: c.text, fontSize: font.md, fontWeight: '600' },
+  linkSubtitle: { color: c.textSubtle, fontSize: font.sm, lineHeight: 18 },
 });
+}
+
+

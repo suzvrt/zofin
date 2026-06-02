@@ -22,13 +22,19 @@ import { useMainTabScreenLayout } from '@/hooks/useMainTabScreenLayout';
 import { useTabScreenFocus } from '@/hooks/useTabScreenFocus';
 import { getTabCache, setTabCache } from '@/services/tab-data-cache';
 import { loadWalletTabCache } from '@/services/tab-prefetch';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import type { Account, CreditCard } from '@/types';
 import { formatCurrency } from '@/utils/format';
 
 type Segment = 'accounts' | 'cards';
 
 export default function WalletScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const router = useRouter();
   const { scrollStyle, ScreenBackdrop } = useGlassScreen();
   const tabLayout = useMainTabScreenLayout({ listGap: true, contentGap: spacing.sm });
@@ -256,21 +262,22 @@ export default function WalletScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
+  safe: { flex: 1, backgroundColor: c.background },
   summaryCard: { padding: spacing.lg, gap: spacing.md, marginBottom: spacing.md },
   summaryRow: { flexDirection: 'row', gap: spacing.lg },
   summaryCol: { flex: 1, gap: spacing.xs },
   summaryLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.4,
   },
   summaryValue: { fontSize: font.xl, fontWeight: '700' },
-  summaryHint: { color: colors.textSubtle, fontSize: font.sm },
-  eduHint: { color: colors.textSubtle, fontSize: font.sm, lineHeight: 18 },
+  summaryHint: { color: c.textSubtle, fontSize: font.sm },
+  eduHint: { color: c.textSubtle, fontSize: font.sm, lineHeight: 18 },
   segmentRow: {
     flexDirection: 'row',
     gap: spacing.sm,
@@ -281,16 +288,16 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderRadius: radius.md,
     alignItems: 'center',
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
   },
   segmentActive: {
-    backgroundColor: colors.primaryMuted,
-    borderColor: colors.primary,
+    backgroundColor: c.primaryMuted,
+    borderColor: c.primary,
   },
-  segmentText: { color: colors.textMuted, fontSize: font.md, fontWeight: '600' },
-  segmentTextActive: { color: colors.primary },
+  segmentText: { color: c.textMuted, fontSize: font.md, fontWeight: '600' },
+  segmentTextActive: { color: c.primary },
   actionsRow: {
     flexDirection: 'row',
     gap: spacing.sm,
@@ -305,10 +312,10 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm + 2,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: c.border,
+    backgroundColor: c.surface,
   },
-  actionText: { color: colors.primary, fontSize: font.sm, fontWeight: '600' },
+  actionText: { color: c.primary, fontSize: font.sm, fontWeight: '600' },
   listItem: { marginBottom: spacing.sm },
   row: {
     flexDirection: 'row',
@@ -317,8 +324,8 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   rowBody: { flex: 1, gap: 2 },
-  rowTitle: { color: colors.text, fontSize: font.md, fontWeight: '600' },
-  rowMeta: { color: colors.textSubtle, fontSize: font.sm },
+  rowTitle: { color: c.text, fontSize: font.md, fontWeight: '600' },
+  rowMeta: { color: c.textSubtle, fontSize: font.sm },
   rowTrailing: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -327,3 +334,6 @@ const styles = StyleSheet.create({
   rowAmount: { fontSize: font.md, fontWeight: '700' },
   cardItem: { gap: spacing.sm },
 });
+}
+
+

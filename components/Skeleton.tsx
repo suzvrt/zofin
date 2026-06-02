@@ -12,7 +12,10 @@ import {
   mainTabScreenTitleBlock,
   tabScreenTitleBlock,
 } from '@/constants/tab-screen-layout';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 
 /** Stable keys for FlatList skeleton rows (same container as real data). */
 export const SKELETON_LIST_KEYS = ['__sk0__', '__sk1__', '__sk2__', '__sk3__', '__sk4__', '__sk5__'] as const;
@@ -34,6 +37,7 @@ export function Skeleton({
   style,
   borderRadius = radius.sm,
 }: SkeletonProps) {
+  const styles = useThemedStyles(createStyles);
   const pulse = useSharedValue(0.35);
 
   useEffect(() => {
@@ -68,6 +72,9 @@ export type TabSkeletonHeaderVariant =
   | 'investments';
 
 function TitleSkeleton({ width, marginBottom }: { width: `${number}%`; marginBottom?: number }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={[styles.titleBlock, marginBottom != null ? { marginBottom } : null]}>
       <Skeleton height={font.xxl} width={width} />
@@ -77,6 +84,7 @@ function TitleSkeleton({ width, marginBottom }: { width: `${number}%`; marginBot
 
 /** Header blocks aligned with each tab’s ListHeaderComponent spacing. */
 export function TabListSkeletonHeader({ variant }: { variant: TabSkeletonHeaderVariant }) {
+  const styles = useThemedStyles(createStyles);
   switch (variant) {
     case 'transactions':
       return <TitleSkeleton width="50%" />;
@@ -133,7 +141,11 @@ export function TabListSkeletonHeader({ variant }: { variant: TabSkeletonHeaderV
 export type TabSkeletonRowVariant = 'list' | 'card';
 
 /** Row placeholders sized like real list / card rows. */
-export function TabListSkeletonRow({ variant }: { variant: TabSkeletonRowVariant }) {
+export function TabListSkeletonRow({
+  variant,
+}: { variant: TabSkeletonRowVariant }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   if (variant === 'card') {
     return (
       <View style={styles.cardRow}>
@@ -161,9 +173,10 @@ export function TabListSkeletonRow({ variant }: { variant: TabSkeletonRowVariant
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   block: {
-    backgroundColor: colors.border,
+    backgroundColor: c.border,
   },
   titleBlock: {
     ...tabScreenTitleBlock,
@@ -182,9 +195,9 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     marginBottom: spacing.md,
     borderRadius: radius.lg,
-    backgroundColor: colors.card,
+    backgroundColor: c.card,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
   },
   summaryValue: {
     marginTop: spacing.xs,
@@ -206,9 +219,9 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginBottom: spacing.lg,
     borderRadius: radius.lg,
-    backgroundColor: colors.card,
+    backgroundColor: c.card,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
   },
   dashboardRow: {
     flexDirection: 'row',
@@ -234,9 +247,9 @@ const styles = StyleSheet.create({
   cardRow: {
     borderRadius: radius.lg,
     overflow: 'hidden',
-    backgroundColor: colors.card,
+    backgroundColor: c.card,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
   },
   cardRowBody: {
     padding: spacing.lg,
@@ -246,3 +259,5 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
 });
+}
+

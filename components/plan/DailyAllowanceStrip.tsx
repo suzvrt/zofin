@@ -4,7 +4,10 @@ import { MaterialIcons } from '@expo/vector-icons';
 
 import { FinancialThermometer } from '@/components/FinancialThermometer';
 import { SurfaceCard } from '@/components/SurfaceCard';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import type { CycleForecast } from '@/services/financial-cycle/forecast';
 import type { DynamicBudgetSnapshot } from '@/types/budgeting';
 import { formatCurrency } from '@/utils/format';
@@ -17,13 +20,16 @@ type Props = {
   onConfigure: () => void;
 };
 
-export function DailyAllowanceStrip({
-  snapshot,
+export function DailyAllowanceStrip({snapshot,
   forecast,
   onPressDetail,
   onPressForecast,
   onConfigure,
 }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   if (!snapshot) {
     return (
       <Pressable onPress={onConfigure}>
@@ -107,7 +113,8 @@ export function DailyAllowanceStrip({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   card: {
     padding: spacing.lg,
     gap: spacing.sm,
@@ -120,7 +127,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     marginBottom: spacing.md,
   },
-  emptyText: { color: colors.textMuted, fontSize: font.md, flex: 1 },
+  emptyText: { color: c.textMuted, fontSize: font.md, flex: 1 },
   topRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -129,31 +136,31 @@ const styles = StyleSheet.create({
   },
   topText: { flex: 1, gap: spacing.xs },
   todayLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   todayValue: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.xl,
     fontWeight: '700',
   },
   todaySuffix: {
     fontSize: font.md,
     fontWeight: '500',
-    color: colors.textMuted,
+    color: c.textMuted,
   },
   todayExceeded: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.md,
     lineHeight: 20,
     fontWeight: '500',
   },
   divider: {
     height: 1,
-    backgroundColor: colors.border,
+    backgroundColor: c.border,
     marginVertical: spacing.sm,
   },
   forecastRow: {
@@ -170,8 +177,11 @@ const styles = StyleSheet.create({
   },
   forecastText: {
     flex: 1,
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     lineHeight: 18,
   },
 });
+}
+
+

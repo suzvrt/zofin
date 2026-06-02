@@ -8,7 +8,10 @@ import {
 import { LineChart } from 'react-native-gifted-charts';
 
 import { SurfaceCard } from '@/components/SurfaceCard';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import type { ScenarioOutcome } from '@/services/purchase-simulator';
 import { formatCurrency } from '@/utils/format';
 
@@ -21,7 +24,11 @@ type Props = {
   scenarios: ScenarioOutcome[];
 };
 
-export function BalanceEvolutionChart({ scenarios }: Props) {
+export function BalanceEvolutionChart({scenarios }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   const [plotWidth, setPlotWidth] = useState(0);
 
   const onLayout = useCallback((event: LayoutChangeEvent) => {
@@ -101,6 +108,9 @@ export function BalanceEvolutionChart({ scenarios }: Props) {
 }
 
 function LegendItem({ color, label }: { color: string; label: string }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.legendItem}>
       <View style={[styles.legendDot, { backgroundColor: color }]} />
@@ -109,20 +119,23 @@ function LegendItem({ color, label }: { color: string; label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   card: { padding: spacing.md, gap: spacing.sm },
-  title: { color: colors.text, fontSize: font.lg, fontWeight: '700' },
+  title: { color: c.text, fontSize: font.lg, fontWeight: '700' },
   legend: { flexDirection: 'row', gap: spacing.md },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   legendDot: { width: 10, height: 10, borderRadius: 5 },
-  legendLabel: { color: colors.textMuted, fontSize: font.sm },
+  legendLabel: { color: c.textMuted, fontSize: font.sm },
   chartWrap: {
     width: '100%',
     overflow: 'hidden',
     borderRadius: radius.md,
     minHeight: CHART_HEIGHT,
   },
-  axis: { color: colors.textSubtle, fontSize: 10 },
-  caption: { color: colors.textSubtle, fontSize: font.sm, lineHeight: 18 },
-  empty: { color: colors.textMuted, fontSize: font.md, lineHeight: 20 },
+  axis: { color: c.textSubtle, fontSize: 10 },
+  caption: { color: c.textSubtle, fontSize: font.sm, lineHeight: 18 },
+  empty: { color: c.textMuted, fontSize: font.md, lineHeight: 20 },
 });
+}
+

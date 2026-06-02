@@ -2,7 +2,10 @@ import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { PieChart } from 'react-native-gifted-charts';
 
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import type { CategoryExpense } from '@/types/analytics';
 import { formatCurrency } from '@/utils/format';
 
@@ -19,7 +22,11 @@ const CHART_SIZE = RADIUS * 2;
 const LABEL_RADIUS = (RADIUS + INNER_RADIUS) / 2;
 const LABEL_BOX = 36;
 
-export function CategoryPieChart({ categories, total }: Props) {
+export function CategoryPieChart({categories, total }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   const pieData = useMemo(
     () =>
       categories.map((cat) => ({
@@ -111,7 +118,8 @@ export function CategoryPieChart({ categories, total }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   wrap: {
     alignItems: 'center',
     gap: spacing.lg,
@@ -131,15 +139,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   labelPill: {
-    backgroundColor: colors.overlayScanner,
+    backgroundColor: c.overlayScanner,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: radius.sm,
     borderWidth: 1,
-    borderColor: colors.primaryMuted,
+    borderColor: c.primaryMuted,
   },
   labelText: {
-    color: colors.text,
+    color: c.text,
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 0.2,
@@ -150,11 +158,11 @@ const styles = StyleSheet.create({
     maxWidth: INNER_RADIUS * 1.6,
   },
   centerLabel: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
   },
   centerValue: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.md,
     fontWeight: '700',
     marginTop: 2,
@@ -175,11 +183,11 @@ const styles = StyleSheet.create({
   },
   legendName: {
     flex: 1,
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
   },
   legendAmount: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.sm,
     fontWeight: '600',
   },
@@ -189,7 +197,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   emptyText: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.md,
   },
 });
+}
+

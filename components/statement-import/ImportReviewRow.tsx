@@ -6,7 +6,7 @@ import { CategoryPicker } from '@/components/CategoryPicker';
 import { CurrencyInput } from '@/components/CurrencyInput';
 import { DateField } from '@/components/form/DateField';
 import { FormField } from '@/components/form/FormField';
-import { formStyles } from '@/components/form/form-styles';
+import { useFormStyles } from '@/hooks/useFormStyles';
 import { GroupedListItem } from '@/components/list/GroupedListItem';
 import { GroupedListRow } from '@/components/list/GroupedListRow';
 import {
@@ -17,7 +17,10 @@ import type {
   ReviewImportItem,
   StatementEntryKind,
 } from '@/imports/statement-import/types';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { currencyToCents } from '@/utils/currency';
 import { formatCurrency, formatDate } from '@/utils/format';
 
@@ -36,13 +39,17 @@ type Props = {
   onRemove: () => void;
 };
 
-export function ImportReviewRow({
-  item,
+export function ImportReviewRow({item,
   invoiceCompetence,
   isFirst = false,
   onChange,
   onRemove,
 }: Props) {
+  const formStyles = useFormStyles();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   const [expanded, setExpanded] = useState(false);
 
   const parcelLabel =
@@ -191,43 +198,47 @@ export function ImportReviewRow({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   duplicateRow: {
-    backgroundColor: `${colors.expense}08`,
+    backgroundColor: `${c.expense}08`,
   },
   excludedRow: {
     opacity: 0.35,
   },
   duplicateSubtitle: {
-    color: colors.expense,
+    color: c.expense,
   },
   editBlock: {
     gap: spacing.md,
     paddingHorizontal: spacing.md,
     paddingBottom: spacing.md,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: c.border,
     marginTop: spacing.xs,
   },
   installmentRow: { flexDirection: 'row', gap: spacing.sm },
   flex1: { flex: 1 },
   scheduleBox: {
-    backgroundColor: `${colors.primary}11`,
+    backgroundColor: `${c.primary}11`,
     borderRadius: 8,
     padding: spacing.sm,
     gap: 4,
   },
   scheduleTitle: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
   },
-  scheduleLine: { color: colors.textSubtle, fontSize: font.sm },
+  scheduleLine: { color: c.textSubtle, fontSize: font.sm },
   removeBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
     paddingVertical: spacing.xs,
   },
-  removeLabel: { color: colors.expense, fontSize: font.sm, fontWeight: '500' },
+  removeLabel: { color: c.expense, fontSize: font.sm, fontWeight: '500' },
 });
+}
+
+

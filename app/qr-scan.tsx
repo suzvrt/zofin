@@ -23,7 +23,10 @@ import type { SefazDomExtractPayload } from '@/qr-capture/nfce-parser/sefaz-dom-
 import { identifyQrPayload, processQrPayload } from '@/qr-capture/qr-parsers';
 import { setQrCaptureDraft, clearQrCaptureDraft } from '@/qr-capture/session';
 import { QrCaptureError } from '@/qr-capture/types';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 
 type Phase = 'scanning' | 'processing' | 'sefaz_webview' | 'paste' | 'error';
 
@@ -32,6 +35,9 @@ function errorMessageForCode(error: QrCaptureError): string {
 }
 
 export default function QrScanScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>('scanning');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -225,18 +231,19 @@ export default function QrScanScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   root: { flex: 1 },
   scannerWrap: { flex: 1, position: 'relative' },
   processingOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: colors.overlayStrong,
+    backgroundColor: c.overlayStrong,
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.md,
   },
   processingText: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.md,
     fontWeight: '600',
   },
@@ -246,12 +253,12 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   pasteTitle: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.lg,
     fontWeight: '600',
   },
   pasteHint: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
   },
   pasteInput: {
@@ -259,38 +266,38 @@ const styles = StyleSheet.create({
     minHeight: 120,
     maxHeight: 200,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
     borderRadius: radius.md,
     padding: spacing.md,
-    color: colors.text,
+    color: c.text,
     fontSize: font.sm,
     textAlignVertical: 'top',
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
   },
   errorBar: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: spacing.sm,
     padding: spacing.md,
-    backgroundColor: colors.card,
+    backgroundColor: c.card,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: c.border,
   },
   errorText: {
     flex: 1,
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
   },
   retryLink: {
-    color: colors.primary,
+    color: c.primary,
     fontSize: font.sm,
     fontWeight: '600',
   },
   footer: {
     padding: spacing.md,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.background,
+    borderTopColor: c.border,
+    backgroundColor: c.background,
   },
   footerAction: {
     flexDirection: 'row',
@@ -300,8 +307,11 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   footerActionText: {
-    color: colors.primary,
+    color: c.primary,
     fontSize: font.md,
     fontWeight: '600',
   },
 });
+}
+
+

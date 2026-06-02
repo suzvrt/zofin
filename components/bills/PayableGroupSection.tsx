@@ -14,7 +14,10 @@ import {
   ListSwipeUndoAction,
 } from '@/components/list/list-swipe-actions';
 import { PayableGroupedRow } from '@/components/list/PayableGroupedRow';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import type { PayableItem } from '@/types/payables';
 
 const UPCOMING_ENTER_STAGGER_MS = 40;
@@ -44,8 +47,7 @@ type Props = PayableSwipeHandlers & {
   };
 };
 
-export function PayableGroupSection({
-  title,
+export function PayableGroupSection({title,
   count,
   payables,
   toggle,
@@ -54,6 +56,10 @@ export function PayableGroupSection({
   onUndo,
   onDelete,
 }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   return (
     <GroupedListSection standalone>
       <ListSectionHeader title={title} count={count} />
@@ -148,6 +154,9 @@ function UpcomingListToggle({
   hiddenCount: number;
   onPress: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <Pressable
       onPress={onPress}
@@ -171,10 +180,11 @@ function UpcomingListToggle({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   toggleWrap: {
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: c.border,
     paddingVertical: spacing.xs,
   },
   togglePress: {
@@ -185,8 +195,11 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   toggleText: {
-    color: colors.primary,
+    color: c.primary,
     fontSize: font.sm,
     fontWeight: '600',
   },
 });
+}
+
+

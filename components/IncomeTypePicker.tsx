@@ -1,21 +1,29 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { formStyles } from '@/components/form/form-styles';
+import { useFormStyles } from '@/hooks/useFormStyles';
 import {
   INCOME_TYPE_HINTS,
   INCOME_TYPE_LABELS,
   INCOME_TYPES,
   type IncomeType,
 } from '@/constants/income-type';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 
 type Props = {
   value: IncomeType;
   onChange: (type: IncomeType) => void;
 };
 
-export function IncomeTypePicker({ value, onChange }: Props) {
+export function IncomeTypePicker({value, onChange }: Props) {
+  const formStyles = useFormStyles();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   return (
     <View style={styles.wrap}>
       <Text style={formStyles.label}>Tipo de entrada</Text>
@@ -40,7 +48,8 @@ export function IncomeTypePicker({ value, onChange }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   wrap: { gap: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
@@ -48,13 +57,16 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: c.border,
+    backgroundColor: c.surface,
   },
   chipSelected: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primaryMuted,
+    borderColor: c.primary,
+    backgroundColor: c.primaryMuted,
   },
-  chipLabel: { color: colors.textMuted, fontSize: font.sm, fontWeight: '500' },
-  chipLabelSelected: { color: colors.primary, fontWeight: '600' },
+  chipLabel: { color: c.textMuted, fontSize: font.sm, fontWeight: '500' },
+  chipLabelSelected: { color: c.primary, fontWeight: '600' },
 });
+}
+
+

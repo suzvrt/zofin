@@ -11,7 +11,10 @@ import {
   type FinancialTransactionType,
 } from '@/constants/financial-transaction';
 import { INCOME_TYPE_LABELS, type IncomeType } from '@/constants/income-type';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import type { EconomicTransaction, Transaction } from '@/types';
 import { isFutureEconomicTransaction } from '@/services/financial/ledger-timing';
 import { formatCurrency, formatDate } from '@/utils/format';
@@ -53,6 +56,9 @@ type RowProps = {
 );
 
 export function FinancialActivityRow(props: RowProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const layout = props.layout ?? 'standalone';
   const transactionType =
     props.variant === 'account' ? props.item.transactionType : props.item.transactionType;
@@ -224,7 +230,8 @@ export function FinancialActivityRow(props: RowProps) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   txRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -245,10 +252,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   txInfo: { flex: 1, gap: 2 },
-  txDesc: { color: colors.text, fontSize: font.md, fontWeight: '500' },
-  txMeta: { color: colors.textMuted, fontSize: font.sm },
-  txTag: { color: colors.textSubtle, fontSize: font.sm },
-  uncategorized: { color: colors.primary, fontSize: font.sm, opacity: 0.85 },
-  uncategorizedGrouped: { color: colors.primary, opacity: 0.85 },
+  txDesc: { color: c.text, fontSize: font.md, fontWeight: '500' },
+  txMeta: { color: c.textMuted, fontSize: font.sm },
+  txTag: { color: c.textSubtle, fontSize: font.sm },
+  uncategorized: { color: c.primary, fontSize: font.sm, opacity: 0.85 },
+  uncategorizedGrouped: { color: c.primary, opacity: 0.85 },
   txAmount: { fontSize: font.md, fontWeight: '600' },
 });
+}
+

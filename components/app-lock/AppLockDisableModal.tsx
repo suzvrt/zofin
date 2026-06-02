@@ -10,7 +10,10 @@ import {
 
 import { AppLockPinPad } from '@/components/app-lock/AppLockPinPad';
 import { Button } from '@/components/Button';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { PIN_LENGTH } from '@/services/app-lock/constants';
 
 type Props = {
@@ -19,7 +22,11 @@ type Props = {
   onConfirm: (pin: string) => Promise<boolean>;
 };
 
-export function AppLockDisableModal({ visible, onClose, onConfirm }: Props) {
+export function AppLockDisableModal({visible, onClose, onConfirm }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -81,10 +88,11 @@ export function AppLockDisableModal({ visible, onClose, onConfirm }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: c.background,
   },
   scrollContent: {
     flexGrow: 1,
@@ -94,16 +102,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.xl,
     fontWeight: '700',
     textAlign: 'center',
   },
   subtitle: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.md,
     textAlign: 'center',
     lineHeight: 22,
     marginBottom: spacing.md,
   },
 });
+}
+

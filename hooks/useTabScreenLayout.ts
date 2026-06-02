@@ -3,7 +3,8 @@ import type { StyleProp, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tabListContentBase } from '@/constants/tab-screen-layout';
-import { colors, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
 
 type Options = {
   /** Matches FlatList contentContainerStyle gap on accounts / transactions. */
@@ -16,6 +17,7 @@ type Options = {
  */
 export function useTabScreenLayout(options?: Options) {
   const insets = useSafeAreaInsets();
+  const { colors, themeKey } = useTheme();
 
   return useMemo(
     () => ({
@@ -35,6 +37,6 @@ export function useTabScreenLayout(options?: Options) {
         scrollIndicatorInsets: { top: insets.top },
       },
     }),
-    [insets.top, options?.listGap]
+    [insets.top, colors.background, themeKey, options?.listGap]
   );
 }

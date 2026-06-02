@@ -2,8 +2,8 @@ import React from 'react';
 import { Pressable, View } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/Swipeable';
 
-import { groupedListStyles } from '@/components/list/grouped-list-styles';
 import { haptic } from '@/utils/haptics';
+import { useGroupedListStyles } from '@/providers/GroupedListStylesProvider';
 
 type Props = {
   children: React.ReactNode;
@@ -23,6 +23,7 @@ export function GroupedListSwipeRow({
   onLongPress,
   accessibilityHint,
 }: Props) {
+  const groupedListStyles = useGroupedListStyles();
   const wrapStyle = [
     groupedListStyles.itemWrap,
     !isFirst && groupedListStyles.itemBorder,

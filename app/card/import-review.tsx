@@ -20,7 +20,10 @@ import {
   clearStatementImportSession,
 } from '@/imports/statement-import/session';
 import type { ReviewImportItem } from '@/imports/statement-import/types';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { getCreditCard } from '@/services/creditCards';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
 import { formatCompetence } from '@/utils/billing';
@@ -50,6 +53,9 @@ function isoToCompetence(iso: string): string | null {
 }
 
 export default function CardImportReviewScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const router = useRouter();
   const { confirm, alert } = useConfirmDialog();
   const { cardId: cardIdParam } = useLocalSearchParams<{ cardId: string }>();
@@ -321,7 +327,8 @@ export default function CardImportReviewScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   scroll: {
     paddingHorizontal: spacing.md,
     paddingBottom: 152,
@@ -332,12 +339,12 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   summaryFile: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.md,
     fontWeight: '600',
   },
-  summaryMeta: { color: colors.textMuted, fontSize: font.sm },
-  summaryHint: { color: colors.textSubtle, fontSize: font.sm },
+  summaryMeta: { color: c.textMuted, fontSize: font.sm },
+  summaryHint: { color: c.textSubtle, fontSize: font.sm },
   coverageBanner: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -345,13 +352,13 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
     padding: spacing.sm,
     borderRadius: 8,
-    backgroundColor: `${colors.warning}18`,
+    backgroundColor: `${c.warning}18`,
     borderWidth: 1,
-    borderColor: `${colors.warning}44`,
+    borderColor: `${c.warning}44`,
   },
   coverageText: {
     flex: 1,
-    color: colors.text,
+    color: c.text,
     fontSize: font.sm,
   },
   transactionsSection: {
@@ -365,9 +372,9 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     paddingBottom: spacing.lg,
     gap: spacing.sm,
-    backgroundColor: colors.background,
+    backgroundColor: c.background,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: c.border,
   },
   empty: {
     flex: 1,
@@ -375,5 +382,8 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
   },
-  emptyText: { color: colors.textMuted, fontSize: font.md, textAlign: 'center' },
+  emptyText: { color: c.textMuted, fontSize: font.md, textAlign: 'center' },
 });
+}
+
+

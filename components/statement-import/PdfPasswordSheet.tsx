@@ -5,7 +5,10 @@ import { AppBottomSheet } from '@/components/AppBottomSheet';
 import { Button } from '@/components/Button';
 import { FormField } from '@/components/form/FormField';
 import { FormInput } from '@/components/form/FormInput';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 
 type Props = {
   visible: boolean;
@@ -22,6 +25,9 @@ export function PdfPasswordSheet({
   onSubmit,
   onClose,
 }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <AppBottomSheet visible={visible} onClose={onClose}>
       <View style={styles.sheetContent}>
@@ -53,19 +59,20 @@ export function PdfPasswordSheet({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   sheetContent: {
     padding: spacing.lg,
     paddingBottom: spacing.xl,
     gap: spacing.md,
   },
   sheetTitle: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.xl,
     fontWeight: '700',
   },
   sheetHint: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     lineHeight: 20,
   },
@@ -74,3 +81,5 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
 });
+}
+

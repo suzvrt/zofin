@@ -1,7 +1,10 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { PIN_LENGTH } from '@/services/app-lock/constants';
 
 type Props = {
@@ -26,6 +29,9 @@ export function AppLockPinPad({
   errorMessage,
   autoFocus = true,
 }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const inputRef = useRef<TextInput>(null);
 
   useEffect(() => {
@@ -91,7 +97,8 @@ export function AppLockPinPad({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   wrap: {
     width: '100%',
     maxWidth: 320,
@@ -118,12 +125,12 @@ const styles = StyleSheet.create({
     height: 14,
     borderRadius: 7,
     borderWidth: 1.5,
-    borderColor: colors.border,
+    borderColor: c.border,
     backgroundColor: 'transparent',
   },
   dotFilled: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: c.primary,
+    borderColor: c.primary,
   },
   pinInput: {
     ...StyleSheet.absoluteFillObject,
@@ -139,12 +146,12 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   hint: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     textAlign: 'center',
   },
   error: {
-    color: colors.expense,
+    color: c.expense,
     fontSize: font.sm,
     textAlign: 'center',
     minHeight: 18,
@@ -154,3 +161,5 @@ const styles = StyleSheet.create({
     minHeight: 18,
   },
 });
+}
+

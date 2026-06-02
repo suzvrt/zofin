@@ -1,7 +1,10 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import type { CategoryExpense } from '@/types/analytics';
 import { formatCurrency } from '@/utils/format';
 
@@ -10,7 +13,11 @@ type Props = {
   total: number;
 };
 
-export function TopCategoriesList({ categories, total }: Props) {
+export function TopCategoriesList({categories, total }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   if (categories.length === 0) return null;
 
   return (
@@ -49,7 +56,8 @@ export function TopCategoriesList({ categories, total }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   list: { gap: spacing.md },
   row: {
     flexDirection: 'row',
@@ -61,7 +69,7 @@ const styles = StyleSheet.create({
     paddingTop: 2,
   },
   rank: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     fontWeight: '600',
   },
@@ -78,18 +86,18 @@ const styles = StyleSheet.create({
   },
   name: {
     flex: 1,
-    color: colors.text,
+    color: c.text,
     fontSize: font.md,
     fontWeight: '500',
   },
   amount: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
   },
   track: {
     height: 4,
-    backgroundColor: colors.border,
+    backgroundColor: c.border,
     borderRadius: radius.sm,
     overflow: 'hidden',
   },
@@ -99,3 +107,5 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
 });
+}
+

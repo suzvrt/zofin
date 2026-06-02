@@ -46,7 +46,10 @@ import { invalidateAfterTransactionWrite } from '@/services/transaction-cache-in
 import { FAB } from '@/components/FAB';
 import { NewTransactionSheet } from '@/components/NewTransactionSheet';
 import { ScreenContainer } from '@/components/navigation/ScreenContainer';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { canCategorizeTransactionType } from '@/constants/financial-transaction';
 import type { PeriodPresetId } from '@/types/analytics';
@@ -73,6 +76,9 @@ type TransactionsNavCardProps = {
 };
 
 function TransactionsNavCard({ icon, title, onPress }: TransactionsNavCardProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <Pressable
       onPress={onPress}
@@ -108,6 +114,9 @@ function loadHistorySnapshot(
 }
 
 export default function HistoryScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const router = useRouter();
   const { listStyle, dividerColor, ScreenBackdrop } = useGlassScreen();
   const listContentStyle = {
@@ -424,8 +433,9 @@ export default function HistoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  list: { flex: 1, backgroundColor: colors.background },
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
+  list: { flex: 1, backgroundColor: c.background },
   headerBlock: {
     gap: spacing.md,
     marginBottom: spacing.sm,
@@ -470,12 +480,12 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: colors.primaryMuted,
+    backgroundColor: c.primaryMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
   navCardTitle: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.sm,
     fontWeight: '600',
     textAlign: 'center',
@@ -489,15 +499,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: c.border,
+    backgroundColor: c.surface,
   },
   filterBarPressed: {
     opacity: 0.9,
   },
   filterBarLabel: {
     flex: 1,
-    color: colors.text,
+    color: c.text,
     fontSize: font.sm,
     fontWeight: '600',
   },
@@ -505,23 +515,26 @@ const styles = StyleSheet.create({
     minWidth: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: colors.primary,
+    backgroundColor: c.primary,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.xs,
   },
   filterBadgeText: {
-    color: colors.inkOnPrimary,
+    color: c.inkOnPrimary,
     fontSize: font.sm,
     fontWeight: '700',
   },
   capBanner: {
     padding: spacing.md,
-    backgroundColor: colors.primaryMuted,
+    backgroundColor: c.primaryMuted,
   },
   capBannerText: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     lineHeight: 18,
   },
 });
+}
+
+

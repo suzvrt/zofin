@@ -2,7 +2,10 @@ import React from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { MaterialIcons } from '@expo/vector-icons';
-import { colors, radius } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { radius } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { usePressAnimation } from '@/hooks/usePressAnimation';
 import { haptic } from '@/utils/haptics';
 
@@ -12,7 +15,11 @@ type Props = {
   floating?: boolean;
 };
 
-export function FAB({ onPress, floating = true }: Props) {
+export function FAB({onPress, floating = true }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   const { animatedStyle, onPressIn, onPressOut } = usePressAnimation();
 
   function handlePress() {
@@ -34,7 +41,8 @@ export function FAB({ onPress, floating = true }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   pressable: {
     position: 'absolute',
     bottom: 24,
@@ -49,13 +57,15 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: radius.xl,
-    backgroundColor: colors.primary,
+    backgroundColor: c.primary,
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 4,
-    shadowColor: colors.primary,
+    shadowColor: c.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.4,
     shadowRadius: 8,
   },
 });
+}
+

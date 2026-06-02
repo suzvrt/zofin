@@ -1,8 +1,8 @@
 import React from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { groupedListStyles } from '@/components/list/grouped-list-styles';
 import { spacing } from '@/constants/theme';
+import { useGroupedListStyles } from '@/providers/GroupedListStylesProvider';
 
 type Props = {
   children: React.ReactNode;
@@ -20,6 +20,7 @@ export function GroupedListSection({
   standalone = false,
   loose = false,
 }: Props) {
+  const groupedListStyles = useGroupedListStyles();
   return (
     <View
       style={[

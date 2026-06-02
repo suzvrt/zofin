@@ -1,8 +1,8 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { groupedListStyles } from '@/components/list/grouped-list-styles';
 import { spacing } from '@/constants/theme';
+import { useGroupedListStyles } from '@/providers/GroupedListStylesProvider';
 
 type Props = {
   label: string;
@@ -12,6 +12,7 @@ type Props = {
 };
 
 export function TransactionDateSeparator({ label, lineColor, first }: Props) {
+  const groupedListStyles = useGroupedListStyles();
   return (
     <View style={[styles.root, first ? styles.first : styles.default]}>
       <Text style={[groupedListStyles.sectionTitle, styles.label]}>{label}</Text>

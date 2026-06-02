@@ -1,8 +1,6 @@
 import { Easing } from 'react-native';
 import type { BottomTabNavigationOptions } from '@react-navigation/bottom-tabs';
 
-import { colors } from '@/constants/theme';
-
 /**
  * Fade + subtle scale on the focused tab only.
  * Off-screen tabs must be fully transparent (opacity 0 at progress ±1), otherwise
@@ -41,7 +39,6 @@ export const tabScreenTransitionOptions: BottomTabNavigationOptions = {
     },
   },
   sceneStyleInterpolator: forFadeScale,
-  sceneStyle: { backgroundColor: colors.background },
   lazy: true,
   freezeOnBlur: false,
 };

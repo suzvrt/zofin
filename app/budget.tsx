@@ -20,13 +20,16 @@ import { CategoryPicker } from '@/components/CategoryPicker';
 import { CurrencyInput } from '@/components/CurrencyInput';
 import { FormField } from '@/components/form/FormField';
 import { FormInput } from '@/components/form/FormInput';
-import { formStyles } from '@/components/form/form-styles';
+import { useFormStyles } from '@/hooks/useFormStyles';
 import { ScreenContainer } from '@/components/navigation/ScreenContainer';
 import { StackHeaderButton } from '@/components/navigation/StackHeaderButton';
 import { EmptyState } from '@/components/EmptyState';
 import { FinancialThermometer } from '@/components/FinancialThermometer';
 import { GoalProgressBar } from '@/components/GoalProgressBar';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { useFormValidation } from '@/hooks/useFormValidation';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
 import { getRecurringFixedExpensesEstimate } from '@/services/budgeting-helpers';
@@ -54,6 +57,11 @@ import { centsToReais, reaisToCents } from '@/utils/currency';
 import { formatCurrency } from '@/utils/format';
 
 export default function BudgetScreen() {
+  const formStyles = useFormStyles();
+
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const { confirm, alert } = useConfirmDialog();
   const { listStyle, ScreenBackdrop } = useGlassScreen();
   const [goals, setGoals] = useState<SpendingGoal[]>([]);
@@ -542,7 +550,8 @@ export default function BudgetScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   content: { padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.sm },
   planCard: { padding: spacing.md, gap: spacing.md, marginBottom: spacing.md },
   planHeader: {
@@ -550,13 +559,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  planAction: { color: colors.primary, fontSize: font.sm, fontWeight: '600' },
-  planEmpty: { color: colors.textMuted, fontSize: font.md, lineHeight: 22 },
+  planAction: { color: c.primary, fontSize: font.sm, fontWeight: '600' },
+  planEmpty: { color: c.textMuted, fontSize: font.md, lineHeight: 22 },
   deactivateBtn: { alignSelf: 'flex-start', marginTop: spacing.xs },
-  deactivateText: { color: colors.textSubtle, fontSize: font.sm },
+  deactivateText: { color: c.textSubtle, fontSize: font.sm },
   progressCard: { padding: spacing.md, gap: spacing.md, marginBottom: spacing.md },
   sectionLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
     textTransform: 'uppercase',
@@ -569,20 +578,20 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   goalMain: { flex: 1, gap: 2 },
-  goalName: { color: colors.text, fontSize: font.md, fontWeight: '600' },
-  goalLimit: { color: colors.textMuted, fontSize: font.sm },
+  goalName: { color: c.text, fontSize: font.md, fontWeight: '600' },
+  goalLimit: { color: c.textMuted, fontSize: font.sm },
   hintBlock: { marginTop: spacing.lg },
-  hint: { color: colors.textSubtle, fontSize: font.sm, lineHeight: 18 },
+  hint: { color: c.textSubtle, fontSize: font.sm, lineHeight: 18 },
   sheet: { padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
-  sheetTitle: { color: colors.text, fontSize: font.xl, fontWeight: '700' },
-  sheetSubtitle: { color: colors.textMuted, fontSize: font.md, lineHeight: 20 },
+  sheetTitle: { color: c.text, fontSize: font.xl, fontWeight: '700' },
+  sheetSubtitle: { color: c.textMuted, fontSize: font.md, lineHeight: 20 },
   toggleRow: {
     flexDirection: 'row',
-    backgroundColor: colors.card,
+    backgroundColor: c.card,
     borderRadius: radius.md,
     padding: 4,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
   },
   toggleBtn: {
     flex: 1,
@@ -590,9 +599,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: radius.sm,
   },
-  toggleBtnActive: { backgroundColor: colors.primaryMuted },
-  toggleLabel: { color: colors.textMuted, fontSize: font.sm, fontWeight: '600' },
-  toggleLabelActive: { color: colors.primary },
+  toggleBtnActive: { backgroundColor: c.primaryMuted },
+  toggleLabel: { color: c.textMuted, fontSize: font.sm, fontWeight: '600' },
+  toggleLabelActive: { color: c.primary },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -604,15 +613,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  suggestLink: { color: colors.primary, fontSize: font.sm, fontWeight: '600' },
+  suggestLink: { color: c.primary, fontSize: font.sm, fontWeight: '600' },
   previewBox: {
-    backgroundColor: colors.primaryMuted,
+    backgroundColor: c.primaryMuted,
     borderRadius: radius.md,
     padding: spacing.md,
     gap: spacing.xs,
   },
-  previewLabel: { color: colors.textMuted, fontSize: font.sm },
-  previewValue: { color: colors.primary, fontSize: font.lg, fontWeight: '700' },
+  previewLabel: { color: c.textMuted, fontSize: font.sm },
+  previewValue: { color: c.primary, fontSize: font.lg, fontWeight: '700' },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   flex1: { flex: 1 },
 });
+}
+

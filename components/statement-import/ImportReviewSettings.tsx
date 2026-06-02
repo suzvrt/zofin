@@ -7,7 +7,10 @@ import { DateField } from '@/components/form/DateField';
 import { buildImportSummaryPreview } from '@/imports/statement-import/installment-preview';
 import { computeImportPreviewInvoiceTotal } from '@/imports/statement-import/preview-totals';
 import type { ReviewImportItem } from '@/imports/statement-import/types';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { formatCompetenceLabel, getStatementDueDateForCompetence } from '@/utils/billing';
 import { formatCurrency, formatFullDate } from '@/utils/format';
 
@@ -29,8 +32,7 @@ function isoToCompetence(iso: string): string | null {
   return `${year}-${String(month).padStart(2, '0')}`;
 }
 
-export function ImportReviewSettings({
-  invoiceCompetenceIso,
+export function ImportReviewSettings({invoiceCompetenceIso,
   onCompetenceChange,
   competenceError,
   invoiceAlreadyPaid,
@@ -38,6 +40,10 @@ export function ImportReviewSettings({
   items,
   dueDay,
 }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   const competence = isoToCompetence(invoiceCompetenceIso);
   const competenceLabel = competence
     ? formatCompetenceLabel(competence)
@@ -140,13 +146,14 @@ export function ImportReviewSettings({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   card: {
     marginBottom: spacing.md,
     gap: spacing.md,
   },
   sectionTitle: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.md,
     fontWeight: '600',
   },
@@ -157,12 +164,12 @@ const styles = StyleSheet.create({
   },
   paidTextWrap: { flex: 1, gap: 4 },
   paidLabel: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.sm,
     fontWeight: '600',
   },
   paidHint: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     lineHeight: 18,
   },
@@ -171,23 +178,26 @@ const styles = StyleSheet.create({
     marginTop: -spacing.xs,
   },
   invoiceMetaLine: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
   },
   previewBlock: {
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: c.border,
     paddingTop: spacing.md,
     gap: spacing.xs,
   },
   previewTitle: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
-  previewLine: { color: colors.text, fontSize: font.sm },
+  previewLine: { color: c.text, fontSize: font.sm },
   previewBold: { fontWeight: '600' },
-  previewSub: { color: colors.textSubtle, fontSize: font.sm, marginTop: 4 },
+  previewSub: { color: c.textSubtle, fontSize: font.sm, marginTop: 4 },
 });
+}
+
+

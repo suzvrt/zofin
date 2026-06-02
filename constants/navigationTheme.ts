@@ -1,13 +1,18 @@
-import { DarkTheme, type Theme } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, type Theme } from '@react-navigation/native';
 
-import { getThemeTokens, type ThemeColors } from '@/constants/theme';
+import type { ResolvedScheme, ThemeColors } from '@/constants/theme';
+import { getThemeTokens } from '@/constants/theme';
 
 /** Navigation theme aligned with app surfaces — avoids white flashes during stack transitions. */
-export function buildAppNavigationTheme(colors: ThemeColors): Theme {
+export function buildAppNavigationTheme(
+  colors: ThemeColors,
+  scheme: ResolvedScheme = 'dark'
+): Theme {
+  const base = scheme === 'light' ? DefaultTheme : DarkTheme;
   return {
-    ...DarkTheme,
+    ...base,
     colors: {
-      ...DarkTheme.colors,
+      ...base.colors,
       primary: colors.primary,
       background: colors.background,
       card: colors.background,
@@ -18,17 +23,6 @@ export function buildAppNavigationTheme(colors: ThemeColors): Theme {
   };
 }
 
-/** Backwards compatibility for modules importing a static theme object. */
+/** @deprecated Use buildAppNavigationTheme from useTheme colors. */
 const { colors } = getThemeTokens();
-export const AppNavigationTheme: Theme = {
-  ...DarkTheme,
-  colors: {
-    ...DarkTheme.colors,
-    primary: colors.primary,
-    background: colors.background,
-    card: colors.background,
-    text: colors.text,
-    border: colors.border,
-    notification: colors.expense,
-  },
-};
+export const AppNavigationTheme: Theme = buildAppNavigationTheme(colors, 'dark');

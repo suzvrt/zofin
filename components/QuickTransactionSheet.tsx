@@ -20,7 +20,7 @@ import { AnimatedFormSection, FormAnimatedLayout } from '@/components/form/Anima
 import { getTransactionFormSlotKey } from '@/components/form/transaction-form-slot';
 import { FormField } from '@/components/form/FormField';
 import { FormInput } from '@/components/form/FormInput';
-import { formStyles } from '@/components/form/form-styles';
+import { useFormStyles } from '@/hooks/useFormStyles';
 import {
   PAYMENT_METHOD_ICONS,
   PAYMENT_METHOD_LABELS,
@@ -30,7 +30,10 @@ import {
   requiresCreditCard,
 } from '@/constants/payment-method';
 import { INCOME_TYPE_PLACEHOLDERS, type IncomeType } from '@/constants/income-type';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { useFormValidation } from '@/hooks/useFormValidation';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
 import { getAccounts } from '@/services/accounts';
@@ -75,6 +78,7 @@ function ChipRow<T extends { id: number }>({
   renderLabel: (item: T) => string;
   emptyMessage: string;
 }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.fieldGroup}>
       <Text style={styles.fieldLabel}>{label}</Text>
@@ -101,12 +105,16 @@ function ChipRow<T extends { id: number }>({
   );
 }
 
-export function QuickTransactionSheet({
-  visible,
+export function QuickTransactionSheet({visible,
   onClose,
   onCreated,
   initialMode = 'expense',
 }: Props) {
+  const formStyles = useFormStyles();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   const { alert } = useConfirmDialog();
   const amountRef = useRef<TextInput>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -619,6 +627,9 @@ export function QuickTransactionSheet({
 }
 
 function CategoryIconBadge({ icon }: { icon: CategoryIcon | null }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.catIcon}>
       <MaterialIcons name={icon ?? 'category'} size={14} color={colors.textMuted} />
@@ -626,14 +637,15 @@ function CategoryIconBadge({ icon }: { icon: CategoryIcon | null }) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   content: {
     padding: spacing.lg,
     paddingBottom: spacing.xl,
     gap: spacing.md,
   },
   title: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.xl,
     fontWeight: '700',
   },
@@ -649,21 +661,21 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingVertical: spacing.sm,
     borderRadius: radius.xl,
-    backgroundColor: colors.card,
+    backgroundColor: c.card,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
   },
   modePillActive: {
-    backgroundColor: colors.primaryMuted,
-    borderColor: colors.primary,
+    backgroundColor: c.primaryMuted,
+    borderColor: c.primary,
   },
   modePillLabel: {
     fontSize: font.sm,
     fontWeight: '600',
-    color: colors.textMuted,
+    color: c.textMuted,
   },
   modePillLabelActive: {
-    color: colors.primary,
+    color: c.primary,
   },
   amountInput: {
     fontSize: font.xxl,
@@ -672,11 +684,11 @@ const styles = StyleSheet.create({
   },
   fieldGroup: { gap: spacing.xs },
   fieldLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '500',
   },
-  emptyHint: { color: colors.textSubtle, fontSize: font.sm },
+  emptyHint: { color: c.textSubtle, fontSize: font.sm },
   paymentRow: {
     flexDirection: 'row',
     gap: spacing.sm,
@@ -687,13 +699,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: spacing.sm,
     borderRadius: radius.md,
-    backgroundColor: colors.card,
+    backgroundColor: c.card,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
   },
   payBtnActive: {
-    backgroundColor: colors.primaryMuted,
-    borderColor: colors.primary,
+    backgroundColor: c.primaryMuted,
+    borderColor: c.primary,
   },
   catChip: {
     flexDirection: 'row',
@@ -702,31 +714,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.xl,
-    backgroundColor: colors.card,
+    backgroundColor: c.card,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
     marginRight: spacing.sm,
     maxWidth: 140,
   },
   catChipActive: {
-    backgroundColor: colors.primaryMuted,
-    borderColor: colors.primary,
+    backgroundColor: c.primaryMuted,
+    borderColor: c.primary,
   },
   catChipLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '500',
     flexShrink: 1,
   },
   catChipLabelActive: {
-    color: colors.primary,
+    color: c.primary,
     fontWeight: '600',
   },
   catIcon: {
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -734,21 +746,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.xl,
-    backgroundColor: colors.card,
+    backgroundColor: c.card,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
   },
   chipActive: {
-    backgroundColor: colors.primaryMuted,
-    borderColor: colors.primary,
+    backgroundColor: c.primaryMuted,
+    borderColor: c.primary,
   },
   chipText: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '500',
   },
   chipTextActive: {
-    color: colors.primary,
+    color: c.primary,
     fontWeight: '600',
   },
   moreToggle: {
@@ -759,7 +771,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   moreToggleLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '500',
   },
@@ -774,22 +786,25 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 6,
     borderWidth: 2,
-    borderColor: colors.border,
+    borderColor: c.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   checkboxOn: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: c.primary,
+    borderColor: c.primary,
   },
   installmentLabel: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.md,
     fontWeight: '500',
   },
   previewText: {
-    color: colors.primary,
+    color: c.primary,
     fontSize: font.sm,
     fontWeight: '500',
   },
 });
+}
+
+

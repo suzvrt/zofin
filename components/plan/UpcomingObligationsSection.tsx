@@ -3,7 +3,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 
 import { SurfaceCard } from '@/components/SurfaceCard';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import type { PayableItem } from '@/types/payables';
 import { formatCurrency, formatFullDate } from '@/utils/format';
 
@@ -15,11 +18,14 @@ type Props = {
   onPressSeeAll: () => void;
 };
 
-export function UpcomingObligationsSection({
-  items,
+export function UpcomingObligationsSection({items,
   onPressItem,
   onPressSeeAll,
 }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   const pending = items.filter((p) => p.status !== 'paid').slice(0, PREVIEW_MAX);
 
   if (pending.length === 0) {
@@ -72,7 +78,8 @@ export function UpcomingObligationsSection({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   section: { marginBottom: spacing.md, gap: spacing.sm },
   header: {
     flexDirection: 'row',
@@ -80,13 +87,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   title: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
-  seeAll: { color: colors.primary, fontSize: font.sm, fontWeight: '600' },
+  seeAll: { color: c.primary, fontSize: font.sm, fontWeight: '600' },
   card: { padding: 0, overflow: 'hidden' },
   row: {
     flexDirection: 'row',
@@ -97,10 +104,13 @@ const styles = StyleSheet.create({
   },
   rowBorder: {
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: c.border,
   },
   rowBody: { flex: 1, gap: 2 },
-  rowTitle: { color: colors.text, fontSize: font.md, fontWeight: '500' },
-  rowMeta: { color: colors.textSubtle, fontSize: font.sm },
-  rowAmount: { color: colors.expense, fontSize: font.md, fontWeight: '600' },
+  rowTitle: { color: c.text, fontSize: font.md, fontWeight: '500' },
+  rowMeta: { color: c.textSubtle, fontSize: font.sm },
+  rowAmount: { color: c.expense, fontSize: font.md, fontWeight: '600' },
 });
+}
+
+

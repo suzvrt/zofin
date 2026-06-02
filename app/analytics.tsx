@@ -18,13 +18,19 @@ import { SurfaceCard } from '@/components/SurfaceCard';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { EmptyState } from '@/components/EmptyState';
 import { GoalProgressBar } from '@/components/GoalProgressBar';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { formatPeriodRange } from '@/services/analytics-helpers/period';
 import { getSpendingDashboard } from '@/services/analytics-services';
 import type { PeriodPresetId, SpendingDashboard } from '@/types/analytics';
 import { formatCurrency } from '@/utils/format';
 
 export default function AnalyticsScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const router = useRouter();
   const { scrollStyle, ScreenBackdrop } = useGlassScreen();
   const [preset, setPreset] = useState<PeriodPresetId>('active_cycle');
@@ -142,7 +148,8 @@ export default function AnalyticsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   content: {
     padding: spacing.md,
     paddingBottom: spacing.xl,
@@ -153,20 +160,20 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
   },
   heroLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '500',
     letterSpacing: 0.4,
     textTransform: 'uppercase',
   },
   heroValue: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.xxxl,
     fontWeight: '700',
     letterSpacing: -1,
   },
   heroRange: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
   },
   section: {
@@ -175,7 +182,7 @@ const styles = StyleSheet.create({
   },
   block: { gap: spacing.md },
   sectionLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
     letterSpacing: 0.6,
@@ -187,7 +194,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   goalsNote: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
   },
   goalsCard: {
@@ -207,16 +214,18 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: spacing.md,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: c.border,
   },
   manageGoalsText: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.md,
   },
   footnote: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     lineHeight: 18,
     marginTop: spacing.sm,
   },
 });
+}
+

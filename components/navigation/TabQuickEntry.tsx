@@ -16,7 +16,10 @@ import {
   type QuickEntryMode,
 } from '@/components/QuickTransactionSheet';
 import { glassVariants } from '@/constants/glass';
-import { colors, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { usePressAnimation } from '@/hooks/usePressAnimation';
 import { useAppTheme } from '@/providers/AppThemeProvider';
 import { haptic } from '@/utils/haptics';
@@ -85,6 +88,9 @@ export function useTabQuickEntryOnCreated(fn: () => void) {
 }
 
 export function TabBarQuickEntryButton() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const { open } = useTabQuickEntryContext();
   const { animatedStyle, onPressIn, onPressOut } = usePressAnimation();
   const {
@@ -140,7 +146,8 @@ export function TabBarQuickEntryButton() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   centerSlot: {
     flex: 1,
     alignItems: 'center',
@@ -152,7 +159,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: radius.xl,
-    shadowColor: colors.black,
+    shadowColor: c.black,
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.32,
     shadowRadius: 6,
@@ -178,3 +185,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 });
+}
+
+

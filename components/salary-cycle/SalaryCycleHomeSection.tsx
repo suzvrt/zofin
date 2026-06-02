@@ -6,7 +6,10 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { RollingCurrencyCounter } from '@/components/RollingCurrencyCounter';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import type { SalaryCycleDashboard } from '@/types/salary-cycle';
 import { formatCurrency, formatFullDate } from '@/utils/format';
 
@@ -14,6 +17,20 @@ type Props = {
   dashboard: SalaryCycleDashboard;
   onConfigure: () => void;
 };
+
+function createMetricStyles(c: ThemeColors) {
+  return StyleSheet.create({
+    line: { gap: spacing.xs },
+    label: {
+      color: c.textMuted,
+      fontSize: font.sm,
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+    },
+    value: { color: c.text, fontSize: font.lg, fontWeight: '600' },
+    hint: { color: c.textSubtle, fontSize: font.sm, lineHeight: 18 },
+  });
+}
 
 function MetricLine({
   label,
@@ -26,6 +43,7 @@ function MetricLine({
   valueColor?: string;
   hint?: string;
 }) {
+  const metricStyles = useThemedStyles(createMetricStyles);
   return (
     <View style={metricStyles.line}>
       <Text style={metricStyles.label}>{label}</Text>
@@ -42,19 +60,11 @@ function pendingSummaryLabel(count: number): string {
   return `${count} pendentes`;
 }
 
-const metricStyles = StyleSheet.create({
-  line: { gap: spacing.xs },
-  label: {
-    color: colors.textMuted,
-    fontSize: font.sm,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  value: { color: colors.text, fontSize: font.lg, fontWeight: '600' },
-  hint: { color: colors.textSubtle, fontSize: font.sm, lineHeight: 18 },
-});
+export function SalaryCycleHomeSection({dashboard, onConfigure }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
-export function SalaryCycleHomeSection({ dashboard, onConfigure }: Props) {
+
   const router = useRouter();
   const { glassEnabled, dividerColor } = useGlassScreen();
   const appStateRef = useRef(AppState.currentState);
@@ -148,13 +158,12 @@ export function SalaryCycleHomeSection({ dashboard, onConfigure }: Props) {
             onPress={() => router.push('/(tabs)/bills')}
           >
             <View style={styles.accountsRow}>
-              <View style={metricStyles.line}>
-                <Text style={metricStyles.label}>Contas até o próximo salário</Text>
-                <Text style={[metricStyles.value, { color: colors.expense }]}>
-                  {pendingSummary}
-                </Text>
-                <Text style={metricStyles.hint}>Ver vencimentos, valores e status</Text>
-              </View>
+              <MetricLine
+                label="Contas até o próximo salário"
+                value={pendingSummary}
+                valueColor={colors.expense}
+                hint="Ver vencimentos, valores e status"
+              />
               <MaterialIcons name="chevron-right" size={22} color={colors.textSubtle} />
             </View>
           </Pressable>
@@ -165,7 +174,8 @@ export function SalaryCycleHomeSection({ dashboard, onConfigure }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   block: { gap: spacing.md, marginBottom: spacing.md },
   setupCard: {
     flexDirection: 'row',
@@ -175,15 +185,15 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   setupText: { flex: 1, gap: spacing.xs },
-  setupTitle: { color: colors.text, fontSize: font.lg, fontWeight: '600' },
-  setupHint: { color: colors.textMuted, fontSize: font.sm, lineHeight: 20 },
+  setupTitle: { color: c.text, fontSize: font.lg, fontWeight: '600' },
+  setupHint: { color: c.textMuted, fontSize: font.sm, lineHeight: 20 },
   heroCard: {
     padding: spacing.lg,
     gap: spacing.md,
   },
   heroCardSolid: {
-    borderColor: colors.primaryMuted,
-    backgroundColor: colors.surface,
+    borderColor: c.primaryMuted,
+    backgroundColor: c.surface,
   },
   heroHeader: {
     flexDirection: 'row',
@@ -193,19 +203,19 @@ const styles = StyleSheet.create({
   },
   heroHeaderText: { flex: 1, gap: spacing.xs },
   heroLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
-  cycleMeta: { color: colors.textSubtle, fontSize: font.sm, lineHeight: 18 },
+  cycleMeta: { color: c.textSubtle, fontSize: font.sm, lineHeight: 18 },
   breakdown: { gap: spacing.md },
   divider: {
     height: 1,
   },
   sectionTag: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
     textTransform: 'uppercase',
@@ -224,3 +234,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
 });
+}
+
+

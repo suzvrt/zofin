@@ -16,7 +16,10 @@ import { MaterialIcons } from '@expo/vector-icons';
 
 import { Button } from '@/components/Button';
 import { SPRING, TIMING } from '@/constants/animation';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 
 export type ConfirmDialogIcon = 'danger' | 'success' | 'error' | 'info' | 'import';
 
@@ -35,36 +38,40 @@ export type AppConfirmDialogProps = {
   onCancel: () => void;
 };
 
-const ICON_CONFIG: Record<
+function getIconConfig(
+  colors: ThemeColors
+): Record<
   ConfirmDialogIcon,
   { name: keyof typeof MaterialIcons.glyphMap; color: string; bg: string }
-> = {
-  danger: {
-    name: 'delete-outline',
-    color: colors.expense,
-    bg: `${colors.expense}22`,
-  },
-  success: {
-    name: 'check-circle-outline',
-    color: colors.income,
-    bg: `${colors.income}22`,
-  },
-  error: {
-    name: 'error-outline',
-    color: colors.expense,
-    bg: `${colors.expense}22`,
-  },
-  info: {
-    name: 'info-outline',
-    color: colors.primary,
-    bg: `${colors.primary}22`,
-  },
-  import: {
-    name: 'upload-file',
-    color: colors.primary,
-    bg: `${colors.primary}22`,
-  },
-};
+> {
+  return {
+    danger: {
+      name: 'delete-outline',
+      color: colors.expense,
+      bg: `${colors.expense}22`,
+    },
+    success: {
+      name: 'check-circle-outline',
+      color: colors.income,
+      bg: `${colors.income}22`,
+    },
+    error: {
+      name: 'error-outline',
+      color: colors.expense,
+      bg: `${colors.expense}22`,
+    },
+    info: {
+      name: 'info-outline',
+      color: colors.primary,
+      bg: `${colors.primary}22`,
+    },
+    import: {
+      name: 'upload-file',
+      color: colors.primary,
+      bg: `${colors.primary}22`,
+    },
+  };
+}
 
 export function AppConfirmDialog({
   visible,
@@ -78,6 +85,8 @@ export function AppConfirmDialog({
   onConfirm,
   onCancel,
 }: AppConfirmDialogProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const backdropOpacity = useSharedValue(0);
   const cardScale = useSharedValue(0.92);
   const cardOpacity = useSharedValue(0);
@@ -103,7 +112,7 @@ export function AppConfirmDialog({
     transform: [{ scale: cardScale.value }],
   }));
 
-  const iconCfg = ICON_CONFIG[icon];
+  const iconCfg = getIconConfig(colors)[icon];
 
   if (!visible) return null;
 
@@ -164,7 +173,8 @@ export function AppConfirmDialog({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   root: {
     flex: 1,
     justifyContent: 'center',
@@ -173,15 +183,15 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: colors.overlay,
+    backgroundColor: c.overlay,
   },
   card: {
     width: '100%',
     maxWidth: 340,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
     padding: spacing.lg,
     gap: spacing.md,
     alignItems: 'stretch',
@@ -197,13 +207,13 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   title: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.xl,
     fontWeight: '700',
     textAlign: 'center',
   },
   message: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.md,
     lineHeight: 22,
     textAlign: 'center',
@@ -227,3 +237,5 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
   },
 });
+}
+

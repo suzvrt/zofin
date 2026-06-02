@@ -1,13 +1,16 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { formStyles } from '@/components/form/form-styles';
+import { useFormStyles } from '@/hooks/useFormStyles';
 import {
   PROJECTION_TYPE_HINTS,
   PROJECTION_TYPE_LABELS,
   PROJECTION_TYPES,
 } from '@/constants/projection-type';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import type { ProjectionType } from '@/types/forecasting';
 
 type Props = {
@@ -15,7 +18,12 @@ type Props = {
   onChange: (type: ProjectionType) => void;
 };
 
-export function ProjectionTypePicker({ value, onChange }: Props) {
+export function ProjectionTypePicker({value, onChange }: Props) {
+  const formStyles = useFormStyles();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   return (
     <View style={styles.wrap}>
       <Text style={formStyles.label}>Confiabilidade da projeção</Text>
@@ -40,7 +48,8 @@ export function ProjectionTypePicker({ value, onChange }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   wrap: { gap: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
@@ -48,13 +57,16 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: c.border,
+    backgroundColor: c.surface,
   },
   chipSelected: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primaryMuted,
+    borderColor: c.primary,
+    backgroundColor: c.primaryMuted,
   },
-  chipLabel: { color: colors.textMuted, fontSize: font.sm, fontWeight: '500' },
-  chipLabelSelected: { color: colors.primary },
+  chipLabel: { color: c.textMuted, fontSize: font.sm, fontWeight: '500' },
+  chipLabelSelected: { color: c.primary },
 });
+}
+
+

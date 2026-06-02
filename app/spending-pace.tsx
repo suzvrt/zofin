@@ -19,7 +19,10 @@ import { CurrencyInput } from '@/components/CurrencyInput';
 import { EmptyState } from '@/components/EmptyState';
 import { FinancialThermometer } from '@/components/FinancialThermometer';
 import { FormField } from '@/components/form/FormField';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
 import { getFinancialCycleDashboard } from '@/services/financial-cycle';
 import {
@@ -31,6 +34,19 @@ import type { DynamicBudgetSnapshot, FinancialCycleDashboard } from '@/types';
 import { centsToReais, reaisToCents } from '@/utils/currency';
 import { formatCurrency, formatFullDate } from '@/utils/format';
 
+function createFlowStyles(c: ThemeColors) {
+  return StyleSheet.create({
+    row: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: spacing.md,
+    },
+    label: { color: c.textMuted, fontSize: font.md, flex: 1 },
+    value: { color: c.text, fontSize: font.md, fontWeight: '600' },
+  });
+}
+
 function FlowLine({
   label,
   value,
@@ -40,6 +56,7 @@ function FlowLine({
   value: string;
   valueColor?: string;
 }) {
+  const flowStyles = useThemedStyles(createFlowStyles);
   return (
     <View style={flowStyles.row}>
       <Text style={flowStyles.label}>{label}</Text>
@@ -50,18 +67,10 @@ function FlowLine({
   );
 }
 
-const flowStyles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  label: { color: colors.textMuted, fontSize: font.md, flex: 1 },
-  value: { color: colors.text, fontSize: font.md, fontWeight: '600' },
-});
-
 export default function SpendingPaceScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const router = useRouter();
   const { alert } = useConfirmDialog();
   const { scrollStyle, dividerColor, ScreenBackdrop } = useGlassScreen();
@@ -198,20 +207,21 @@ export default function SpendingPaceScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   content: {
     padding: spacing.md,
     paddingBottom: spacing.xl,
     gap: spacing.md,
   },
   subtitle: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     lineHeight: 20,
   },
   section: { padding: spacing.md, gap: spacing.md },
   sectionTag: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
     textTransform: 'uppercase',
@@ -219,7 +229,7 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: colors.border,
+    backgroundColor: c.border,
   },
   linkRow: {
     flexDirection: 'row',
@@ -227,6 +237,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: spacing.sm,
   },
-  linkText: { color: colors.textMuted, fontSize: font.md },
+  linkText: { color: c.textMuted, fontSize: font.md },
   footer: { padding: spacing.md },
 });
+}
+
+

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Text, View, type ViewStyle } from 'react-native';
 
-import { formStyles } from '@/components/form/form-styles';
+import { useFormStyles } from '@/hooks/useFormStyles';
 
 type Props = {
   label?: string;
@@ -12,6 +12,7 @@ type Props = {
 };
 
 export function FormField({ label, error, hint, children, style }: Props) {
+  const formStyles = useFormStyles();
   return (
     <View style={[formStyles.fieldGroup, style]}>
       {label ? <Text style={formStyles.label}>{label}</Text> : null}

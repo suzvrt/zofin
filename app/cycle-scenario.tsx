@@ -9,12 +9,18 @@ import { SurfaceCard } from '@/components/SurfaceCard';
 import { CurrencyInput } from '@/components/CurrencyInput';
 import { FormField } from '@/components/form/FormField';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { evaluateSpendingScenario } from '@/services/financial-cycle/scenario';
 import type { SpendingScenarioResult } from '@/services/financial-cycle/scenario';
 import { formatCurrency } from '@/utils/format';
 
 export default function CycleScenarioScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const { scrollStyle, ScreenBackdrop } = useGlassScreen();
   const [extraCents, setExtraCents] = useState(0);
   const [deferredCents, setDeferredCents] = useState(0);
@@ -96,13 +102,14 @@ export default function CycleScenarioScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   content: { padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.md },
-  intro: { color: colors.textMuted, fontSize: font.md, lineHeight: 22 },
+  intro: { color: c.textMuted, fontSize: font.md, lineHeight: 22 },
   card: { padding: spacing.md, gap: spacing.md },
   resultCard: { padding: spacing.md, gap: spacing.md },
   sectionLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
     textTransform: 'uppercase',
@@ -113,7 +120,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  baselineLabel: { color: colors.textMuted, fontSize: font.md },
-  baselineValue: { color: colors.text, fontSize: font.md, fontWeight: '700' },
-  resultMessage: { color: colors.text, fontSize: font.md, lineHeight: 22 },
+  baselineLabel: { color: c.textMuted, fontSize: font.md },
+  baselineValue: { color: c.text, fontSize: font.md, fontWeight: '700' },
+  resultMessage: { color: c.text, fontSize: font.md, lineHeight: 22 },
 });
+}
+
+

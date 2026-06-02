@@ -4,7 +4,10 @@ import { Keyboard, StyleSheet, Text, View } from 'react-native';
 import { AppBottomSheet } from '@/components/AppBottomSheet';
 import { Button } from '@/components/Button';
 import { CategoryPicker } from '@/components/CategoryPicker';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { updateInstallmentGroupCategory } from '@/services/creditTransactions';
 import { updateTransactionCategory } from '@/services/transactions';
 import { formatCurrency } from '@/utils/format';
@@ -38,6 +41,9 @@ export function CategorizeTransactionSheet({
   onClose,
   onSaved,
 }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -102,12 +108,15 @@ export function CategorizeTransactionSheet({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   content: { padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
-  title: { color: colors.text, fontSize: font.xl, fontWeight: '700' },
-  description: { color: colors.text, fontSize: font.md, fontWeight: '500' },
-  amount: { color: colors.expense, fontSize: font.lg, fontWeight: '600' },
-  hint: { color: colors.textSubtle, fontSize: font.sm, lineHeight: 18 },
+  title: { color: c.text, fontSize: font.xl, fontWeight: '700' },
+  description: { color: c.text, fontSize: font.md, fontWeight: '500' },
+  amount: { color: c.expense, fontSize: font.lg, fontWeight: '600' },
+  hint: { color: c.textSubtle, fontSize: font.sm, lineHeight: 18 },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   flex1: { flex: 1 },
 });
+}
+

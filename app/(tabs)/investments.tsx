@@ -18,7 +18,7 @@ import { DateField } from '@/components/form/DateField';
 import { CurrencyInput } from '@/components/CurrencyInput';
 import { FormField } from '@/components/form/FormField';
 import { FormInput } from '@/components/form/FormInput';
-import { formStyles } from '@/components/form/form-styles';
+import { useFormStyles } from '@/hooks/useFormStyles';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { EmptyState } from '@/components/EmptyState';
@@ -35,7 +35,10 @@ import {
 } from '@/services/tab-prefetch';
 import { FAB } from '@/components/FAB';
 import { tabScreenTitleBlock } from '@/constants/tab-screen-layout';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { useTabScreenLayout } from '@/hooks/useTabScreenLayout';
 import { useFormValidation } from '@/hooks/useFormValidation';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
@@ -77,6 +80,11 @@ type FixedIncomeSubtypeKey = FixedIncomeSubtype;
 type InvestKind = 'fixed_income' | 'fii';
 
 export default function InvestmentsScreen() {
+  const formStyles = useFormStyles();
+
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const router = useRouter();
   const params = useLocalSearchParams<{ edit?: string }>();
   const { listStyle, ScreenBackdrop } = useGlassScreen();
@@ -383,10 +391,10 @@ export default function InvestmentsScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={tabLayout.safeEdges}>
       {ScreenBackdrop ? <ScreenBackdrop /> : null}
-      <FlatList
+      <FlatList<Investment | string>
         style={[tabLayout.listStyle, listStyle]}
         data={listData}
-        keyExtractor={(item) => (isSkeleton ? item : String((item as Investment).id))}
+        keyExtractor={(item) => (typeof item === 'string' ? item : String(item.id))}
         contentContainerStyle={tabLayout.contentContainerStyle}
         {...tabLayout.flatListProps}
         ListHeaderComponent={
@@ -782,6 +790,8 @@ export default function InvestmentsScreen() {
 }
 
 function DashboardSummary({ data }: { data: InvestmentDashboard }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const total = data.totalInvested || 1;
   const fixedPct = (data.fixedIncomeTotal / total) * 100;
   const fiiPct = (data.fiiTotal / total) * 100;
@@ -855,6 +865,8 @@ function InvestmentRow({
   item: Investment;
   onPress: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { animatedStyle, onPressIn, onPressOut } = usePressAnimation('card');
   const cdi = getCdiAnnualRate();
   const annual =
@@ -933,8 +945,9 @@ function InvestmentRow({
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
+  safe: { flex: 1, backgroundColor: c.background },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -943,7 +956,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   screenTitle: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.xxl,
     fontWeight: '700',
     flex: 1,
@@ -955,14 +968,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     borderRadius: radius.md,
-    backgroundColor: colors.card,
+    backgroundColor: c.card,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
   },
-  cdiBtnLabel: { color: colors.textMuted, fontSize: font.sm, fontWeight: '500' },
+  cdiBtnLabel: { color: c.textMuted, fontSize: font.sm, fontWeight: '500' },
   dashboard: { padding: spacing.lg, gap: spacing.sm, marginBottom: spacing.lg },
-  dashboardLabel: { color: colors.textMuted, fontSize: font.sm },
-  dashboardValue: { color: colors.text, fontSize: font.xxl, fontWeight: '700', letterSpacing: -0.5 },
+  dashboardLabel: { color: c.textMuted, fontSize: font.sm },
+  dashboardValue: { color: c.text, fontSize: font.xxl, fontWeight: '700', letterSpacing: -0.5 },
   dashboardReturn: { fontSize: font.md, fontWeight: '600' },
   patrimonyRow: {
     flexDirection: 'row',
@@ -970,18 +983,18 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
     paddingTop: spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: c.border,
   },
   patrimonyItem: { flex: 1, gap: 2 },
-  patrimonyLabel: { color: colors.textSubtle, fontSize: font.sm },
-  patrimonyValue: { color: colors.text, fontSize: font.md, fontWeight: '600' },
+  patrimonyLabel: { color: c.textSubtle, fontSize: font.sm },
+  patrimonyValue: { color: c.text, fontSize: font.md, fontWeight: '600' },
   distRow: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.sm },
   distItem: { flex: 1, gap: 4 },
-  distLabel: { color: colors.textMuted, fontSize: font.sm },
-  distValue: { color: colors.text, fontSize: font.md, fontWeight: '600' },
+  distLabel: { color: c.textMuted, fontSize: font.sm },
+  distValue: { color: c.text, fontSize: font.md, fontWeight: '600' },
   distBar: {
     height: 3,
-    backgroundColor: colors.border,
+    backgroundColor: c.border,
     borderRadius: 2,
     overflow: 'hidden',
   },
@@ -992,10 +1005,10 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     marginTop: spacing.xs,
   },
-  passiveText: { color: colors.textMuted, fontSize: font.sm },
-  dashboardNote: { color: colors.textSubtle, fontSize: font.sm, marginTop: spacing.xs },
+  passiveText: { color: c.textMuted, fontSize: font.sm },
+  dashboardNote: { color: c.textSubtle, fontSize: font.sm, marginTop: spacing.xs },
   sectionTitle: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
     textTransform: 'uppercase',
@@ -1007,33 +1020,33 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: colors.primaryMuted,
+    backgroundColor: c.primaryMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
   invInfo: { flex: 1, gap: 2 },
-  invName: { color: colors.text, fontSize: font.md, fontWeight: '600' },
-  invMeta: { color: colors.textMuted, fontSize: font.sm },
-  invProj: { color: colors.textSubtle, fontSize: font.sm },
-  invRealized: { color: colors.income, fontSize: font.sm },
+  invName: { color: c.text, fontSize: font.md, fontWeight: '600' },
+  invMeta: { color: c.textMuted, fontSize: font.sm },
+  invProj: { color: c.textSubtle, fontSize: font.sm },
+  invRealized: { color: c.income, fontSize: font.sm },
   invRight: { alignItems: 'flex-end', gap: 2 },
-  invValue: { color: colors.text, fontSize: font.md, fontWeight: '600' },
+  invValue: { color: c.text, fontSize: font.md, fontWeight: '600' },
   invReturn: { fontSize: font.sm, fontWeight: '500' },
   sheetContent: { padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
-  sheetTitle: { color: colors.text, fontSize: font.xl, fontWeight: '700' },
-  hint: { color: colors.textSubtle, fontSize: font.sm, lineHeight: 18 },
+  sheetTitle: { color: c.text, fontSize: font.xl, fontWeight: '700' },
+  hint: { color: c.textSubtle, fontSize: font.sm, lineHeight: 18 },
   kindToggle: {
     flexDirection: 'row',
-    backgroundColor: colors.card,
+    backgroundColor: c.card,
     borderRadius: radius.md,
     padding: 4,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
   },
   kindBtn: { flex: 1, paddingVertical: spacing.sm, alignItems: 'center', borderRadius: radius.sm },
-  kindBtnActive: { backgroundColor: colors.primaryMuted },
-  kindLabel: { color: colors.textMuted, fontSize: font.sm, fontWeight: '600' },
-  kindLabelActive: { color: colors.primary },
+  kindBtnActive: { backgroundColor: c.primaryMuted },
+  kindLabel: { color: c.textMuted, fontSize: font.sm, fontWeight: '600' },
+  kindLabelActive: { color: c.primary },
   row: { flexDirection: 'row', gap: spacing.sm },
   flex1: { flex: 1 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
@@ -1041,13 +1054,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.xl,
-    backgroundColor: colors.card,
+    backgroundColor: c.card,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
   },
-  chipActive: { backgroundColor: colors.primaryMuted, borderColor: colors.primary },
-  chipLabel: { color: colors.textMuted, fontSize: font.md },
-  chipLabelActive: { color: colors.primary, fontWeight: '600' },
+  chipActive: { backgroundColor: c.primaryMuted, borderColor: c.primary },
+  chipLabel: { color: c.textMuted, fontSize: font.md },
+  chipLabelActive: { color: c.primary, fontWeight: '600' },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   deleteBtn: {
     flexDirection: 'row',
@@ -1056,5 +1069,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     paddingVertical: spacing.sm,
   },
-  deleteLabel: { color: colors.expense, fontSize: font.md, fontWeight: '500' },
+  deleteLabel: { color: c.expense, fontSize: font.md, fontWeight: '500' },
 });
+}
+

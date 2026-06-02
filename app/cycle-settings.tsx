@@ -18,7 +18,10 @@ import { CurrencyInput } from '@/components/CurrencyInput';
 import { DateField } from '@/components/form/DateField';
 import { FormField } from '@/components/form/FormField';
 import { FormInput } from '@/components/form/FormInput';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { useFormValidation } from '@/hooks/useFormValidation';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
 import {
@@ -50,6 +53,9 @@ const CYCLE_TYPES: { id: FinancialCycleType; label: string; hint: string }[] = [
 ];
 
 export default function CycleSettingsScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const router = useRouter();
   const { scrollStyle, ScreenBackdrop } = useGlassScreen();
   const { confirm, alert } = useConfirmDialog();
@@ -269,15 +275,16 @@ export default function CycleSettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   content: {
     padding: spacing.md,
     paddingBottom: spacing.xl,
     gap: spacing.md,
   },
-  intro: { color: colors.textMuted, fontSize: font.md, lineHeight: 22 },
+  intro: { color: c.textMuted, fontSize: font.md, lineHeight: 22 },
   sectionLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
     textTransform: 'uppercase',
@@ -288,27 +295,30 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: c.border,
+    backgroundColor: c.surface,
     gap: spacing.xs,
   },
   typeCardActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primaryMuted,
+    borderColor: c.primary,
+    backgroundColor: c.primaryMuted,
   },
-  typeTitle: { color: colors.text, fontSize: font.md, fontWeight: '600' },
-  typeTitleActive: { color: colors.primary },
-  typeHint: { color: colors.textSubtle, fontSize: font.sm, lineHeight: 18 },
+  typeTitle: { color: c.text, fontSize: font.md, fontWeight: '600' },
+  typeTitleActive: { color: c.primary },
+  typeHint: { color: c.textSubtle, fontSize: font.sm, lineHeight: 18 },
   formCard: { padding: spacing.md, gap: spacing.md },
   previewCard: { padding: spacing.md, gap: spacing.xs },
   previewLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  previewValue: { color: colors.text, fontSize: font.lg, fontWeight: '600' },
-  previewHint: { color: colors.textSubtle, fontSize: font.sm },
+  previewValue: { color: c.text, fontSize: font.lg, fontWeight: '600' },
+  previewHint: { color: c.textSubtle, fontSize: font.sm },
   clearBtn: { alignItems: 'center', padding: spacing.md },
-  clearText: { color: colors.expense, fontSize: font.md },
+  clearText: { color: c.expense, fontSize: font.md },
 });
+}
+
+

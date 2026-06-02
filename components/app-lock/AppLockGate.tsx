@@ -14,7 +14,10 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { AppLockPinPad } from '@/components/app-lock/AppLockPinPad';
 import { Button } from '@/components/Button';
 import { APP_LOCK_TITLE } from '@/constants/branding';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { PIN_LENGTH } from '@/services/app-lock/constants';
 import { useAppLock } from '@/hooks/useAppLock';
 
@@ -23,6 +26,9 @@ function formatLockoutSeconds(ms: number): number {
 }
 
 export function AppLockGate() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const {
     phase,
     biometricsAvailable,
@@ -170,10 +176,11 @@ export function AppLockGate() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: c.background,
   },
   scrollContent: {
     flexGrow: 1,
@@ -183,13 +190,13 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   title: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.xl,
     fontWeight: '700',
     textAlign: 'center',
   },
   subtitle: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.md,
     textAlign: 'center',
     lineHeight: 22,
@@ -200,3 +207,5 @@ const styles = StyleSheet.create({
     maxWidth: 320,
   },
 });
+}
+

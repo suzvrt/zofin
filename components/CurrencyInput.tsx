@@ -19,8 +19,11 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { formStyles } from '@/components/form/form-styles';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useFormStyles } from '@/hooks/useFormStyles';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import {
   MAX_CURRENCY_DIGITS,
   centsToDigits,
@@ -57,6 +60,9 @@ const CurrencyInputInner = forwardRef<TextInput, CurrencyInputProps>(
     },
     ref
   ) {
+    const formStyles = useFormStyles();
+    const { colors } = useTheme();
+    const styles = useThemedStyles(createCurrencyInputStyles);
     const inputRef = useRef<TextInput>(null);
     const [digits, setDigits] = useState(() => centsToDigits(valueCents));
     const [focused, setFocused] = useState(false);
@@ -231,53 +237,55 @@ export const CurrencyInput = memo(CurrencyInputInner, arePropsEqual);
 
 const PREFIX_WIDTH = 36;
 
-const styles = StyleSheet.create({
-  container: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  containerDisabled: {
-    opacity: 0.6,
-  },
-  prefix: {
-    width: PREFIX_WIDTH,
-    color: colors.text,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-  },
-  prefixIdle: {
-    color: colors.textMuted,
-  },
-  amountRow: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 2,
-  },
-  amountDisplay: {
-    color: colors.text,
-    fontSize: font.lg,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-    textAlign: 'right',
-  },
-  amountEmpty: {
-    color: colors.textSubtle,
-  },
-  cursor: {
-    width: 2,
-    borderRadius: 1,
-    backgroundColor: colors.primary,
-  },
-  hiddenInput: {
-    ...StyleSheet.absoluteFillObject,
-    opacity: 0,
-    color: 'transparent',
-    fontSize: 1,
-  },
-});
+function createCurrencyInputStyles(c: ThemeColors) {
+  return StyleSheet.create({
+    container: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+      position: 'relative',
+      overflow: 'hidden',
+    },
+    containerDisabled: {
+      opacity: 0.6,
+    },
+    prefix: {
+      width: PREFIX_WIDTH,
+      color: c.text,
+      fontWeight: '600',
+      fontVariant: ['tabular-nums'],
+    },
+    prefixIdle: {
+      color: c.textMuted,
+    },
+    amountRow: {
+      flex: 1,
+      minWidth: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      gap: 2,
+    },
+    amountDisplay: {
+      color: c.text,
+      fontSize: font.lg,
+      fontWeight: '600',
+      fontVariant: ['tabular-nums'],
+      textAlign: 'right',
+    },
+    amountEmpty: {
+      color: c.textSubtle,
+    },
+    cursor: {
+      width: 2,
+      borderRadius: 1,
+      backgroundColor: c.primary,
+    },
+    hiddenInput: {
+      ...StyleSheet.absoluteFillObject,
+      opacity: 0,
+      color: 'transparent',
+      fontSize: 1,
+    },
+  });
+}

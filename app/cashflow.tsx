@@ -28,7 +28,10 @@ import {
   CASHFLOW_OCCURRENCE_INITIAL,
   CASHFLOW_TIMELINE_INITIAL,
 } from '@/constants/list-pagination';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import {
   cancelFutureTransaction,
   getCashFlowDashboard,
@@ -39,6 +42,21 @@ import type { CashFlowDashboard, FutureTransactionOccurrence } from '@/types';
 import { formatCurrency, formatFullDate } from '@/utils/format';
 import { buildCashFlowListRows, type CashFlowListRow } from '@/utils/cashflow-list-rows';
 import { haptic } from '@/utils/haptics';
+
+function createMetricStyles(c: ThemeColors) {
+  return StyleSheet.create({
+    block: { gap: spacing.xs },
+    muted: { opacity: 0.85 },
+    label: {
+      color: c.textMuted,
+      fontSize: font.sm,
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+    },
+    value: { color: c.text, fontSize: font.xl, fontWeight: '700' },
+    hint: { color: c.textSubtle, fontSize: font.sm, lineHeight: 18 },
+  });
+}
 
 function MetricBlock({
   label,
@@ -53,6 +71,7 @@ function MetricBlock({
   hint?: string;
   muted?: boolean;
 }) {
+  const metricStyles = useThemedStyles(createMetricStyles);
   return (
     <View style={[metricStyles.block, muted && metricStyles.muted]}>
       <Text style={metricStyles.label}>{label}</Text>
@@ -64,24 +83,14 @@ function MetricBlock({
   );
 }
 
-const metricStyles = StyleSheet.create({
-  block: { gap: spacing.xs },
-  muted: { opacity: 0.85 },
-  label: {
-    color: colors.textMuted,
-    fontSize: font.sm,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  value: { color: colors.text, fontSize: font.xl, fontWeight: '700' },
-  hint: { color: colors.textSubtle, fontSize: font.sm, lineHeight: 18 },
-});
-
 function animateListLayout() {
   LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
 }
 
 export default function CashFlowScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const { confirm } = useConfirmDialog();
   const { listStyle, dividerColor, ScreenBackdrop } = useGlassScreen();
   const [dashboard, setDashboard] = useState<CashFlowDashboard>(() =>
@@ -386,16 +395,17 @@ export default function CashFlowScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   content: { padding: spacing.md, paddingBottom: 100, gap: spacing.sm },
   subtitle: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
   disclaimer: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     lineHeight: 18,
     marginBottom: spacing.sm,
@@ -403,7 +413,7 @@ const styles = StyleSheet.create({
   section: { gap: spacing.md, marginBottom: spacing.sm },
   projectedSection: { opacity: 0.92 },
   sectionTag: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     fontWeight: '600',
     letterSpacing: 0.6,
@@ -411,7 +421,7 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: colors.border,
+    backgroundColor: c.border,
   },
   alertCard: {
     flexDirection: 'row',
@@ -420,9 +430,9 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     marginBottom: spacing.sm,
   },
-  alertText: { flex: 1, color: colors.textMuted, fontSize: font.md, lineHeight: 22 },
+  alertText: { flex: 1, color: c.textMuted, fontSize: font.md, lineHeight: 22 },
   healthHint: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     lineHeight: 18,
     marginBottom: spacing.md,
@@ -437,8 +447,11 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: c.border,
+    backgroundColor: c.surface,
   },
-  actionChipText: { color: colors.textMuted, fontSize: font.sm, fontWeight: '500' },
+  actionChipText: { color: c.textMuted, fontSize: font.sm, fontWeight: '500' },
 });
+}
+
+

@@ -22,7 +22,10 @@ import { PressableCard } from '@/components/PressableCard';
 import { EmptyState } from '@/components/EmptyState';
 import { LoadMoreRow } from '@/components/list/LoadMoreRow';
 import { LIST_PAGE_INITIAL, LIST_PAGE_MORE } from '@/constants/list-pagination';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { haptic } from '@/utils/haptics';
 import { useDeleteStatement } from '@/hooks/useDeleteStatement';
 import { useTransactionDelete } from '@/hooks/useTransactionDelete';
@@ -53,6 +56,9 @@ function animateListLayout() {
 }
 
 export default function InvoiceDetailScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const { listStyle, ScreenBackdrop } = useGlassScreen();
   const { id, cardId } = useLocalSearchParams<{ id: string; cardId?: string }>();
   const router = useRouter();
@@ -293,6 +299,9 @@ function SummaryRow({
   value: string;
   highlight?: boolean;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.summaryRow}>
       <Text style={styles.summaryLabel}>{label}</Text>
@@ -310,6 +319,7 @@ function PurchaseRow({
   item: CreditTransaction;
   onLongPress: () => void;
 }) {
+  const styles = useThemedStyles(createStyles);
   const parcelLabel =
     item.totalInstallments > 1
       ? `${item.installmentNumber}/${item.totalInstallments}`
@@ -336,10 +346,11 @@ function PurchaseRow({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   content: { padding: spacing.md, paddingBottom: spacing.xl },
   cardName: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '500',
     marginBottom: spacing.xs,
@@ -350,11 +361,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  summaryLabel: { color: colors.textMuted, fontSize: font.sm },
-  summaryValue: { color: colors.text, fontSize: font.md, fontWeight: '500' },
+  summaryLabel: { color: c.textMuted, fontSize: font.sm },
+  summaryValue: { color: c.text, fontSize: font.md, fontWeight: '500' },
   summaryHighlight: { fontWeight: '700', fontSize: font.lg },
   importHint: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     marginTop: spacing.xs,
   },
@@ -368,16 +379,16 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: `${colors.expense}55`,
+    borderColor: `${c.expense}55`,
   },
   deleteBtnMuted: { opacity: 0.7 },
   deleteBtnLabel: {
-    color: colors.expense,
+    color: c.expense,
     fontSize: font.sm,
     fontWeight: '600',
   },
   deleteHint: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     textAlign: 'center',
     marginTop: -spacing.sm,
@@ -385,21 +396,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
   },
   sectionTitle: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.8,
     marginBottom: spacing.sm,
   },
-  emptyHint: { color: colors.textSubtle, fontSize: font.sm },
+  emptyHint: { color: c.textSubtle, fontSize: font.sm },
   purchaseRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
   },
   purchaseInfo: { flex: 1, gap: 2 },
-  purchaseDesc: { color: colors.text, fontSize: font.md, fontWeight: '500' },
-  purchaseMeta: { color: colors.textMuted, fontSize: font.sm },
-  purchaseAmount: { color: colors.expense, fontSize: font.md, fontWeight: '600' },
+  purchaseDesc: { color: c.text, fontSize: font.md, fontWeight: '500' },
+  purchaseMeta: { color: c.textMuted, fontSize: font.sm },
+  purchaseAmount: { color: c.expense, fontSize: font.md, fontWeight: '600' },
 });
+}
+
+

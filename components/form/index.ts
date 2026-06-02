@@ -10,4 +10,4 @@ export { CurrencyInput, type CurrencyInputProps } from '@/components/CurrencyInp
 export { DateField, type DateFieldMode } from '@/components/form/DateField';
 export { FormField } from '@/components/form/FormField';
 export { FormInput } from '@/components/form/FormInput';
-export { formStyles } from '@/components/form/form-styles';
+export { useFormStyles } from '@/hooks/useFormStyles';

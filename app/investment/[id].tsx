@@ -13,7 +13,10 @@ import { FormField } from '@/components/form/FormField';
 import { CurrencyInput } from '@/components/CurrencyInput';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { formatCurrency, formatDateOnlyYmd, formatDateTime } from '@/utils/format';
 import { todayIso } from '@/utils/date-input';
 import { reaisToCents, centsToReais } from '@/utils/currency';
@@ -29,6 +32,9 @@ type SheetState = {
 };
 
 export default function InvestmentDetailsScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { listStyle, ScreenBackdrop } = useGlassScreen();
@@ -218,6 +224,9 @@ export default function InvestmentDetailsScreen() {
 }
 
 function Row({ label, value }: { label: string; value: string }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.row}>
       <Text style={styles.rowLabel}>{label}</Text>
@@ -226,30 +235,34 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
+  safe: { flex: 1, backgroundColor: c.background },
   content: { padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.sm },
   header: { gap: spacing.xs, marginTop: spacing.sm, marginBottom: spacing.sm },
-  title: { color: colors.text, fontSize: font.xl, fontWeight: '700' },
-  value: { color: colors.text, fontSize: font.xxl, fontWeight: '700', letterSpacing: -0.5 },
-  subtitle: { color: colors.textMuted, fontSize: font.sm },
+  title: { color: c.text, fontSize: font.xl, fontWeight: '700' },
+  value: { color: c.text, fontSize: font.xxl, fontWeight: '700', letterSpacing: -0.5 },
+  subtitle: { color: c.textMuted, fontSize: font.sm },
   summary: { padding: spacing.md, gap: spacing.sm, borderRadius: radius.md },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
-  rowLabel: { color: colors.textMuted, fontSize: font.sm },
-  rowValue: { color: colors.text, fontSize: font.sm, fontWeight: '600' },
+  rowLabel: { color: c.textMuted, fontSize: font.sm },
+  rowValue: { color: c.text, fontSize: font.sm, fontWeight: '600' },
   actionsRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.md },
-  sectionTitle: { color: colors.textMuted, fontSize: font.sm, fontWeight: '600', letterSpacing: 0.8, textTransform: 'uppercase' },
-  sectionHint: { color: colors.textSubtle, fontSize: font.sm },
+  sectionTitle: { color: c.textMuted, fontSize: font.sm, fontWeight: '600', letterSpacing: 0.8, textTransform: 'uppercase' },
+  sectionHint: { color: c.textSubtle, fontSize: font.sm },
   snapshotRow: { padding: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   snapshotLeft: { gap: 2 },
-  snapshotValue: { color: colors.text, fontSize: font.md, fontWeight: '600' },
-  snapshotDate: { color: colors.textSubtle, fontSize: font.sm },
-  snapshotCreatedAt: { color: colors.textSubtle, fontSize: font.sm },
+  snapshotValue: { color: c.text, fontSize: font.md, fontWeight: '600' },
+  snapshotDate: { color: c.textSubtle, fontSize: font.sm },
+  snapshotCreatedAt: { color: c.textSubtle, fontSize: font.sm },
   sheetContent: { padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
-  sheetTitle: { color: colors.text, fontSize: font.xl, fontWeight: '700' },
-  sheetSubtitle: { color: colors.textMuted, fontSize: font.sm },
+  sheetTitle: { color: c.text, fontSize: font.xl, fontWeight: '700' },
+  sheetSubtitle: { color: c.textMuted, fontSize: font.sm },
   sheetActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   flex1: { flex: 1 },
 });
+}
+
+
 

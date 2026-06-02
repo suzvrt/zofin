@@ -3,7 +3,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 
 import { SurfaceCard } from '@/components/SurfaceCard';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import type { PlanNudge, PlanNudgeKind } from '@/services/plan-nudges';
 
 type NudgeTone = 'critical' | 'warning' | 'info';
@@ -19,7 +22,9 @@ const NUDGE_VISUAL: Record<
   cycle_start: { icon: 'info-outline', tone: 'info' },
 };
 
-const TONE_STYLE: Record<
+function toneStyle(
+  colors: ThemeColors
+): Record<
   NudgeTone,
   {
     borderColor: string;
@@ -27,35 +32,41 @@ const TONE_STYLE: Record<
     iconColor: string;
     titleColor: string;
   }
-> = {
-  critical: {
-    borderColor: colors.expenseStrong,
-    iconBg: colors.expenseMuted,
-    iconColor: colors.expense,
-    titleColor: colors.expense,
-  },
-  warning: {
-    borderColor: colors.warningStrong,
-    iconBg: colors.warningMuted,
-    iconColor: colors.warning,
-    titleColor: colors.warning,
-  },
-  info: {
-    borderColor: colors.border,
-    iconBg: colors.border,
-    iconColor: colors.textMuted,
-    titleColor: colors.text,
-  },
-};
+> {
+  return {
+    critical: {
+      borderColor: colors.expenseStrong,
+      iconBg: colors.expenseMuted,
+      iconColor: colors.expense,
+      titleColor: colors.expense,
+    },
+    warning: {
+      borderColor: colors.warningStrong,
+      iconBg: colors.warningMuted,
+      iconColor: colors.warning,
+      titleColor: colors.warning,
+    },
+    info: {
+      borderColor: colors.border,
+      iconBg: colors.border,
+      iconColor: colors.textMuted,
+      titleColor: colors.text,
+    },
+  };
+}
 
 type Props = {
   nudge: PlanNudge;
   onPress: () => void;
 };
 
-export function PlanNudgeBanner({ nudge, onPress }: Props) {
+export function PlanNudgeBanner({nudge, onPress }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   const visual = NUDGE_VISUAL[nudge.kind];
-  const tone = TONE_STYLE[visual.tone];
+  const tone = toneStyle(colors)[visual.tone];
 
   return (
     <Pressable onPress={onPress} accessibilityRole="button">
@@ -87,7 +98,8 @@ export function PlanNudgeBanner({ nudge, onPress }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   card: {
     padding: spacing.md,
     marginBottom: spacing.sm,
@@ -108,8 +120,11 @@ const styles = StyleSheet.create({
   body: { flex: 1, gap: spacing.xs },
   title: { fontSize: font.md, fontWeight: '600' },
   bodyText: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     lineHeight: 18,
   },
 });
+}
+
+

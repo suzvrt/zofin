@@ -5,7 +5,10 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { RollingCurrencyCounter } from '@/components/RollingCurrencyCounter';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import type { FinancialCycleDashboard } from '@/types/financial-cycle';
 import { formatFullDate } from '@/utils/format';
 
@@ -15,11 +18,14 @@ type Props = {
   onShowBreakdown: () => void;
 };
 
-export function PlanHeroSection({
-  dashboard,
+export function PlanHeroSection({dashboard,
   onConfigure,
   onShowBreakdown,
 }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   const { glassEnabled } = useGlassScreen();
   const appStateRef = useRef(AppState.currentState);
   const [counterAnimKey, setCounterAnimKey] = useState(1);
@@ -113,7 +119,8 @@ export function PlanHeroSection({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   setupCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -122,16 +129,16 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   setupText: { flex: 1, gap: spacing.xs },
-  setupTitle: { color: colors.text, fontSize: font.lg, fontWeight: '600' },
-  setupHint: { color: colors.textMuted, fontSize: font.sm, lineHeight: 20 },
+  setupTitle: { color: c.text, fontSize: font.lg, fontWeight: '600' },
+  setupHint: { color: c.textMuted, fontSize: font.sm, lineHeight: 20 },
   heroCard: {
     padding: spacing.lg,
     gap: spacing.sm,
     marginBottom: spacing.md,
   },
   heroCardSolid: {
-    borderColor: colors.primaryMuted,
-    backgroundColor: colors.surface,
+    borderColor: c.primaryMuted,
+    backgroundColor: c.surface,
   },
   heroHeader: {
     flexDirection: 'row',
@@ -141,14 +148,14 @@ const styles = StyleSheet.create({
   },
   heroHeaderText: { flex: 1, gap: spacing.xs },
   heroLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
-  cycleMeta: { color: colors.textSubtle, fontSize: font.sm, lineHeight: 18 },
-  subtitle: { color: colors.textMuted, fontSize: font.sm, lineHeight: 18 },
+  cycleMeta: { color: c.textSubtle, fontSize: font.sm, lineHeight: 18 },
+  subtitle: { color: c.textMuted, fontSize: font.sm, lineHeight: 18 },
   breakdownCta: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -156,8 +163,11 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   breakdownCtaText: {
-    color: colors.primary,
+    color: c.primary,
     fontSize: font.sm,
     fontWeight: '600',
   },
 });
+}
+
+

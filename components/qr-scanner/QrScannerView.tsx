@@ -3,14 +3,21 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { MaterialIcons } from '@expo/vector-icons';
 
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 
 type Props = {
   onScan: (data: string) => void;
   disabled?: boolean;
 };
 
-export function QrScannerView({ onScan, disabled }: Props) {
+export function QrScannerView({onScan, disabled }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   const [permission, requestPermission] = useCameraPermissions();
   const lastScanRef = useRef<string | null>(null);
   const [torch, setTorch] = useState(false);
@@ -80,10 +87,11 @@ export function QrScannerView({ onScan, disabled }: Props) {
 
 const FRAME_SIZE = 240;
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: colors.black,
+    backgroundColor: c.black,
   },
   center: {
     flex: 1,
@@ -91,21 +99,21 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: spacing.lg,
     gap: spacing.md,
-    backgroundColor: colors.background,
+    backgroundColor: c.background,
   },
   title: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.lg,
     fontWeight: '600',
     textAlign: 'center',
   },
   message: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     textAlign: 'center',
   },
   link: {
-    color: colors.primary,
+    color: c.primary,
     fontSize: font.md,
     fontWeight: '600',
     marginTop: spacing.sm,
@@ -114,19 +122,19 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.overlaySoft,
+    backgroundColor: c.overlaySoft,
   },
   frame: {
     width: FRAME_SIZE,
     height: FRAME_SIZE,
     borderWidth: 2,
-    borderColor: colors.primary,
+    borderColor: c.primary,
     borderRadius: radius.md,
     backgroundColor: 'transparent',
   },
   hint: {
     marginTop: spacing.lg,
-    color: colors.text,
+    color: c.text,
     fontSize: font.sm,
     textAlign: 'center',
     paddingHorizontal: spacing.lg,
@@ -137,6 +145,9 @@ const styles = StyleSheet.create({
     right: spacing.lg,
     padding: spacing.sm,
     borderRadius: radius.xl,
-    backgroundColor: colors.overlayScanner,
+    backgroundColor: c.overlayScanner,
   },
 });
+}
+
+

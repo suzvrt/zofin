@@ -1,7 +1,10 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 
 type Props = {
   label?: string;
@@ -11,6 +14,9 @@ type Props = {
 export function TransactionListReloadIndicator({
   label = 'Atualizando lista…',
 }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.row} accessibilityLiveRegion="polite" accessibilityRole="progressbar">
       <ActivityIndicator size="small" color={colors.primary} />
@@ -19,7 +25,8 @@ export function TransactionListReloadIndicator({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -28,8 +35,10 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   label: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '500',
   },
 });
+}
+

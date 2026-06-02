@@ -12,7 +12,9 @@ import Animated, {
 import * as SplashScreen from 'expo-splash-screen';
 
 import { SPLASH } from '@/constants/animation';
-import { colors } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { subscribeAppReady } from '@/services/app-bootstrap';
 
 // Espelha o plugin expo-splash-screen em app.json (mesmo asset + imageWidth).
@@ -26,6 +28,9 @@ const ICON_WIDTH = 180;
  * auto-desmonta. O conteúdo do app já está montado por baixo → sem tela vazia.
  */
 export function AnimatedSplash() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const [hidden, setHidden] = useState(false);
 
   const overlayOpacity = useSharedValue(1);
@@ -94,12 +99,15 @@ export function AnimatedSplash() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   overlay: {
-    backgroundColor: colors.background,
+    backgroundColor: c.background,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 999,
   },
   icon: { width: ICON_WIDTH, height: ICON_WIDTH },
 });
+}
+

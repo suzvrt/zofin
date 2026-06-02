@@ -10,8 +10,11 @@ import {
 import { MaterialIcons } from '@expo/vector-icons';
 
 import { AppBottomSheet } from '@/components/AppBottomSheet';
-import { formStyles } from '@/components/form/form-styles';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import { useFormStyles } from '@/hooks/useFormStyles';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { Button } from '@/components/Button';
 import { createCategory, getCategories } from '@/services/category-services';
 import type { Category, CategoryIcon } from '@/types/categories';
@@ -24,13 +27,16 @@ type Props = {
   error?: string;
 };
 
-export function CategoryPicker({
-  value,
+export function CategoryPicker({  value,
   onChange,
   label = 'Categoria',
   allowNone = true,
   error,
 }: Props) {
+  const formStyles = useFormStyles();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const [sheetOpen, setSheetOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
@@ -161,6 +167,9 @@ function CategoryRow({
   selected: boolean;
   onPress: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <Pressable
       onPress={onPress}
@@ -174,6 +183,9 @@ function CategoryRow({
 }
 
 function CategoryIconView({ icon }: { icon: CategoryIcon | null }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.iconBox}>
       <MaterialIcons
@@ -185,7 +197,8 @@ function CategoryIconView({ icon }: { icon: CategoryIcon | null }) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   wrap: { gap: spacing.xs },
   sheet: {
     padding: spacing.lg,
@@ -194,7 +207,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   sheetTitle: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.xl,
     fontWeight: '700',
   },
@@ -207,19 +220,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     borderRadius: radius.sm,
   },
-  rowSelected: { backgroundColor: colors.primaryMuted },
-  rowLabel: { flex: 1, color: colors.text, fontSize: font.md },
-  rowLabelSelected: { color: colors.primary, fontWeight: '600' },
+  rowSelected: { backgroundColor: c.primaryMuted },
+  rowLabel: { flex: 1, color: c.text, fontSize: font.md },
+  rowLabelSelected: { color: c.primary, fontWeight: '600' },
   iconBox: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   empty: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     textAlign: 'center',
     paddingVertical: spacing.lg,
@@ -229,8 +242,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: c.border,
     paddingTop: spacing.md,
   },
   createInput: { flex: 1 },
 });
+}
+

@@ -12,7 +12,10 @@ import { ScenarioResultCard } from '@/components/purchase-simulator/ScenarioResu
 import { WinnerHighlight } from '@/components/purchase-simulator/WinnerHighlight';
 import { CostComparisonBars } from '@/components/purchase-simulator/CostComparisonBars';
 import { BalanceEvolutionChart } from '@/components/purchase-simulator/BalanceEvolutionChart';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { getTotalBalance } from '@/services/accounts';
 import { getCdiAnnualRatePercent } from '@/services/investment-settings';
@@ -33,6 +36,9 @@ function buildInitialDraft(): SimulatorDraft {
 }
 
 export default function PurchaseSimulatorScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const { scrollStyle, ScreenBackdrop } = useGlassScreen();
   const [draft, setDraft] = useState<SimulatorDraft>(buildInitialDraft);
   const [showEvolution, setShowEvolution] = useState(false);
@@ -117,15 +123,18 @@ export default function PurchaseSimulatorScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   content: { padding: spacing.md, paddingBottom: spacing.xl * 2, gap: spacing.md },
-  intro: { color: colors.textMuted, fontSize: font.md, lineHeight: 21 },
+  intro: { color: c.textMuted, fontSize: font.md, lineHeight: 21 },
   cards: { gap: spacing.md },
   placeholder: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.md,
     lineHeight: 21,
     textAlign: 'center',
     paddingVertical: spacing.lg,
   },
 });
+}
+

@@ -2,7 +2,10 @@ import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { haptic } from '@/utils/haptics';
 
 type Props = {
@@ -13,7 +16,11 @@ type Props = {
 /**
  * Ação secundária para buscar valor/nome na consulta pública da nota.
  */
-export function SefazRefetchCta({ onPress, loading }: Props) {
+export function SefazRefetchCta({onPress, loading }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   function handlePress() {
     if (loading) return;
     haptic.light();
@@ -50,7 +57,8 @@ export function SefazRefetchCta({ onPress, loading }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   root: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -58,8 +66,8 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
+    borderColor: c.border,
+    backgroundColor: c.card,
   },
   pressed: { opacity: 0.88 },
   loading: { opacity: 0.7 },
@@ -67,18 +75,21 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: radius.md,
-    backgroundColor: colors.primaryMuted,
+    backgroundColor: c.primaryMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
   textWrap: { flex: 1, gap: 2 },
   title: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.sm,
     fontWeight: '600',
   },
   subtitle: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
   },
 });
+}
+
+

@@ -20,7 +20,7 @@ import { AnimatedFormSection, FormAnimatedLayout } from '@/components/form/Anima
 import { getTransactionFormSlotKey } from '@/components/form/transaction-form-slot';
 import { FormField } from '@/components/form/FormField';
 import { FormInput } from '@/components/form/FormInput';
-import { formStyles } from '@/components/form/form-styles';
+import { useFormStyles } from '@/hooks/useFormStyles';
 import {
   PAYMENT_METHOD_ICONS,
   PAYMENT_METHOD_LABELS,
@@ -34,7 +34,10 @@ import {
   incomeTypeSupportsInvestmentLink,
   type IncomeType,
 } from '@/constants/income-type';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { useFormValidation } from '@/hooks/useFormValidation';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
 import { getAccounts } from '@/services/accounts';
@@ -82,6 +85,7 @@ function ChipSelector<T extends { id: number }>({
   renderLabel: (item: T) => string;
   emptyMessage: string;
 }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.fieldGroup}>
       <Text style={styles.inputLabel}>{label}</Text>
@@ -108,7 +112,12 @@ function ChipSelector<T extends { id: number }>({
   );
 }
 
-export function NewTransactionSheet({ visible, onClose, onCreated, preset }: Props) {
+export function NewTransactionSheet({visible, onClose, onCreated, preset }: Props) {
+  const formStyles = useFormStyles();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   const { alert } = useConfirmDialog();
   const lockCredit = Boolean(preset?.lockCredit && preset.creditCardId);
 
@@ -748,22 +757,23 @@ export function NewTransactionSheet({ visible, onClose, onCreated, preset }: Pro
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   sheetContent: { padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
   modeSlotStack: { gap: spacing.md },
   sheetTitle: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.xl,
     fontWeight: '700',
     marginBottom: spacing.xs,
   },
   typeToggle: {
     flexDirection: 'row',
-    backgroundColor: colors.card,
+    backgroundColor: c.card,
     borderRadius: radius.md,
     padding: 4,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
   },
   typeBtn: {
     flex: 1,
@@ -774,22 +784,22 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderRadius: radius.sm,
   },
-  typeBtnIncome: { backgroundColor: colors.income },
-  typeBtnExpense: { backgroundColor: colors.expense },
-  typeBtnTransfer: { backgroundColor: colors.primaryMuted },
-  typeBtnLabel: { fontSize: font.sm, fontWeight: '600', color: colors.textMuted },
-  typeBtnLabelDark: { color: colors.inkOnPrimary },
-  typeBtnLabelLight: { color: colors.inkOnDanger },
-  typeBtnLabelTransfer: { color: colors.primary },
+  typeBtnIncome: { backgroundColor: c.income },
+  typeBtnExpense: { backgroundColor: c.expense },
+  typeBtnTransfer: { backgroundColor: c.primaryMuted },
+  typeBtnLabel: { fontSize: font.sm, fontWeight: '600', color: c.textMuted },
+  typeBtnLabelDark: { color: c.inkOnPrimary },
+  typeBtnLabelLight: { color: c.inkOnDanger },
+  typeBtnLabelTransfer: { color: c.primary },
   creditContext: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     padding: spacing.sm,
-    backgroundColor: colors.primaryMuted,
+    backgroundColor: c.primaryMuted,
     borderRadius: radius.md,
   },
-  creditContextText: { color: colors.primary, fontSize: font.md, fontWeight: '600' },
+  creditContextText: { color: c.primary, fontSize: font.md, fontWeight: '600' },
   paymentGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -804,39 +814,39 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.sm,
     borderRadius: radius.md,
-    backgroundColor: colors.card,
+    backgroundColor: c.card,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
   },
   paymentChipActive: {
-    backgroundColor: colors.primaryMuted,
-    borderColor: colors.primary,
+    backgroundColor: c.primaryMuted,
+    borderColor: c.primary,
   },
   paymentChipLabel: {
     flex: 1,
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '500',
   },
-  paymentChipLabelActive: { color: colors.primary, fontWeight: '600' },
+  paymentChipLabelActive: { color: c.primary, fontWeight: '600' },
   fieldGroup: { gap: spacing.xs },
-  inputLabel: { color: colors.textMuted, fontSize: font.sm, fontWeight: '500' },
-  emptyHint: { color: colors.expense, fontSize: font.sm },
-  warningHint: { color: colors.expense, fontSize: font.sm },
-  note: { color: colors.textSubtle, fontSize: font.sm, lineHeight: 18 },
+  inputLabel: { color: c.textMuted, fontSize: font.sm, fontWeight: '500' },
+  emptyHint: { color: c.expense, fontSize: font.sm },
+  warningHint: { color: c.expense, fontSize: font.sm },
+  note: { color: c.textSubtle, fontSize: font.sm, lineHeight: 18 },
   chipScroll: { flexGrow: 0 },
   chip: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.xl,
-    backgroundColor: colors.card,
+    backgroundColor: c.card,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
     marginRight: spacing.sm,
   },
-  chipActive: { backgroundColor: `${colors.primary}22`, borderColor: colors.primary },
-  chipLabel: { color: colors.textMuted, fontSize: font.md, fontWeight: '500' },
-  chipLabelActive: { color: colors.primary, fontWeight: '600' },
+  chipActive: { backgroundColor: `${c.primary}22`, borderColor: c.primary },
+  chipLabel: { color: c.textMuted, fontSize: font.md, fontWeight: '500' },
+  chipLabelActive: { color: c.primary, fontWeight: '600' },
   installmentToggle: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -848,31 +858,34 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 6,
     borderWidth: 2,
-    borderColor: colors.border,
+    borderColor: c.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   checkboxActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: c.primary,
+    borderColor: c.primary,
   },
   installmentToggleLabel: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.md,
     fontWeight: '500',
   },
   previewBox: {
-    backgroundColor: colors.primaryMuted,
+    backgroundColor: c.primaryMuted,
     borderRadius: radius.md,
     padding: spacing.md,
     gap: spacing.xs,
     borderWidth: 1,
-    borderColor: `${colors.primary}33`,
+    borderColor: `${c.primary}33`,
   },
-  previewMain: { color: colors.text, fontSize: font.md, fontWeight: '600' },
-  previewSub: { color: colors.primary, fontSize: font.sm, fontWeight: '500' },
-  previewNote: { color: colors.textSubtle, fontSize: font.sm, lineHeight: 18, marginTop: spacing.xs },
+  previewMain: { color: c.text, fontSize: font.md, fontWeight: '600' },
+  previewSub: { color: c.primary, fontSize: font.sm, fontWeight: '500' },
+  previewNote: { color: c.textSubtle, fontSize: font.sm, lineHeight: 18, marginTop: spacing.xs },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   flex1: { flex: 1 },
   row: { flexDirection: 'row', gap: spacing.sm },
 });
+}
+
+

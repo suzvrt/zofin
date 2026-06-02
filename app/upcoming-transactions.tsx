@@ -15,7 +15,10 @@ import { ScreenContainer } from '@/components/navigation/ScreenContainer';
 import { TransactionDateSeparator } from '@/components/TransactionDateSeparator';
 import { canCategorizeTransactionType } from '@/constants/financial-transaction';
 import { LIST_PAGE_INITIAL, LIST_PAGE_MORE } from '@/constants/list-pagination';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { useTransactionDelete } from '@/hooks/useTransactionDelete';
 import { MAX_PROJECTION_HORIZON_DAYS } from '@/services/forecasting/horizon';
@@ -41,6 +44,9 @@ function animateListLayout() {
 }
 
 export default function UpcomingTransactionsScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const router = useRouter();
   const { confirm } = useConfirmDialog();
   const { listStyle, dividerColor, ScreenBackdrop } = useGlassScreen();
@@ -213,13 +219,14 @@ export default function UpcomingTransactionsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   content: {
     padding: spacing.md,
     paddingBottom: spacing.xl,
   },
   disclaimer: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     lineHeight: 20,
     marginBottom: spacing.md,
@@ -236,8 +243,10 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   footerLinkText: {
-    color: colors.primary,
+    color: c.primary,
     fontSize: font.sm,
     fontWeight: '600',
   },
 });
+}
+

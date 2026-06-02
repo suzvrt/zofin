@@ -4,11 +4,11 @@ import { MaterialIcons } from '@expo/vector-icons';
 import type { MaterialIcons as MaterialIconsType } from '@expo/vector-icons';
 
 import {
-  groupedListStyles,
   MENU_LEADING_ICON_SIZE,
   TRAILING_ICON_SIZE,
 } from '@/components/list/grouped-list-styles';
-import { colors } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useGroupedListStyles } from '@/providers/GroupedListStylesProvider';
 
 type Props = {
   icon: keyof typeof MaterialIconsType.glyphMap;
@@ -17,6 +17,8 @@ type Props = {
 };
 
 export function MenuListRow({ icon, title, subtitle }: Props) {
+  const { colors } = useTheme();
+  const groupedListStyles = useGroupedListStyles();
   return (
     <View style={groupedListStyles.menuRow}>
       <View style={groupedListStyles.menuLeadingTile}>

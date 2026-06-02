@@ -39,7 +39,10 @@ import { ListSectionHeader } from '@/components/list/ListSectionHeader';
 import { TransactionDateSeparator } from '@/components/TransactionDateSeparator';
 import { NewTransactionSheet } from '@/components/NewTransactionSheet';
 import { LIST_PAGE_INITIAL, LIST_PAGE_MORE } from '@/constants/list-pagination';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { getCreditCard } from '@/services/creditCards';
 import {
   getInvoicesByCard,
@@ -102,6 +105,9 @@ function cardPurchasePeriod(
 }
 
 export default function CardDetailScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const { listStyle, ScreenBackdrop } = useGlassScreen();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -489,6 +495,9 @@ function InvoiceGroupedRow({
 }: {
   invoice: Invoice;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const status = (invoice.displayStatus ?? invoice.status) as InvoiceStatus;
   const statusColor =
     status === 'paid'
@@ -514,6 +523,8 @@ function InvoiceGroupedRow({
 }
 
 function CreditPurchaseGroupedRow({ item }: { item: CreditTransaction }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const parcelLabel =
     item.totalInstallments > 1
       ? `${item.installmentNumber}/${item.totalInstallments}`
@@ -538,11 +549,12 @@ function CreditPurchaseGroupedRow({ item }: { item: CreditTransaction }) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   content: { padding: spacing.md, paddingBottom: 100 },
   hero: {
     borderRadius: radius.lg,
-    backgroundColor: colors.card,
+    backgroundColor: c.card,
     borderWidth: 1,
     padding: spacing.lg,
     gap: spacing.xs,
@@ -551,12 +563,12 @@ const styles = StyleSheet.create({
   },
   heroAccent: { position: 'absolute', top: 0, left: 0, right: 0, height: 4 },
   heroLimit: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.xxl,
     fontWeight: '700',
     marginTop: spacing.sm,
   },
-  heroSub: { color: colors.textMuted, fontSize: font.sm },
+  heroSub: { color: c.textMuted, fontSize: font.sm },
   actionsRow: { marginBottom: spacing.md, gap: spacing.sm },
   actionBtn: {
     flexDirection: 'row',
@@ -567,33 +579,35 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: `${colors.primary}66`,
-    backgroundColor: colors.surface,
+    borderColor: `${c.primary}66`,
+    backgroundColor: c.surface,
     alignSelf: 'stretch',
   },
   actionBtnText: {
-    color: colors.primary,
+    color: c.primary,
     fontSize: font.sm,
     fontWeight: '600',
     flexShrink: 1,
   },
   invoiceListCard: { marginTop: spacing.sm + 2 },
-  emptyHint: { color: colors.textSubtle, fontSize: font.sm, marginBottom: spacing.md },
+  emptyHint: { color: c.textSubtle, fontSize: font.sm, marginBottom: spacing.md },
   periodRow: { flexDirection: 'row', gap: spacing.xs, marginBottom: spacing.sm },
   periodChip: {
     paddingHorizontal: spacing.sm,
     paddingVertical: 6,
     borderRadius: radius.sm,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: c.border,
+    backgroundColor: c.surface,
   },
   periodChipActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primaryMuted,
+    borderColor: c.primary,
+    backgroundColor: c.primaryMuted,
   },
-  periodChipLabel: { color: colors.textMuted, fontSize: font.sm, fontWeight: '500' },
-  periodChipLabelActive: { color: colors.primary, fontWeight: '600' },
+  periodChipLabel: { color: c.textMuted, fontSize: font.sm, fontWeight: '500' },
+  periodChipLabelActive: { color: c.primary, fontWeight: '600' },
   purchaseGroupGap: { gap: spacing.xs, marginBottom: spacing.sm },
-  uncategorizedSubtitle: { color: colors.primary, opacity: 0.85 },
+  uncategorizedSubtitle: { color: c.primary, opacity: 0.85 },
 });
+}
+

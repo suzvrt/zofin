@@ -1,7 +1,10 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import type { DynamicBudgetSnapshot, SpendingPaceStatus } from '@/types/budgeting';
 import { formatCurrency } from '@/utils/format';
 
@@ -23,15 +26,20 @@ const PERIOD_LABELS = {
   },
 } as const;
 
-const PACE_COLORS: Record<SpendingPaceStatus, string> = {
-  comfortable: colors.income,
-  on_track: colors.primary,
-  above_pace: colors.warning,
-  over_budget: colors.expense,
-};
+function paceColors(colors: ThemeColors): Record<SpendingPaceStatus, string> {
+  return {
+    comfortable: colors.income,
+    on_track: colors.primary,
+    above_pace: colors.warning,
+    over_budget: colors.expense,
+  };
+}
 
 function PaceIndicator({ status }: { status: SpendingPaceStatus }) {
-  const color = PACE_COLORS[status];
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+  const color = paceColors(colors)[status];
   const levels =
     status === 'comfortable'
       ? 1
@@ -65,6 +73,8 @@ export function FinancialThermometer({
   compact,
   period = 'month',
 }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const labels = PERIOD_LABELS[period];
   const {
     dynamicDailyBudget,
@@ -81,7 +91,7 @@ export function FinancialThermometer({
     () => `${Math.min(percentUsed * 100, 100)}%`,
     [percentUsed]
   );
-  const barColor = PACE_COLORS[paceStatus];
+  const barColor = paceColors(colors)[paceStatus];
   const overBudget = remainingMonthlyBudget < 0;
 
   return (
@@ -148,7 +158,8 @@ export function FinancialThermometer({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   wrap: { gap: spacing.md },
   topRow: {
     flexDirection: 'row',
@@ -158,7 +169,7 @@ const styles = StyleSheet.create({
   },
   dailyBlock: { flex: 1, gap: 2 },
   dailyLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '500',
   },
@@ -168,7 +179,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
   },
   dailyHint: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     marginTop: 2,
   },
@@ -184,7 +195,7 @@ const styles = StyleSheet.create({
   },
   track: {
     height: 6,
-    backgroundColor: colors.border,
+    backgroundColor: c.border,
     borderRadius: radius.sm,
     overflow: 'hidden',
   },
@@ -200,15 +211,15 @@ const styles = StyleSheet.create({
   statDivider: {
     width: 1,
     height: 32,
-    backgroundColor: colors.border,
+    backgroundColor: c.border,
     marginHorizontal: spacing.md,
   },
   statLabel: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
   },
   statValue: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.md,
     fontWeight: '600',
   },
@@ -217,7 +228,9 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   footerNote: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
   },
 });
+}
+

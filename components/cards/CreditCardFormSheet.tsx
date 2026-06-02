@@ -15,9 +15,12 @@ import { Button } from '@/components/Button';
 import { CurrencyInput } from '@/components/CurrencyInput';
 import { FormField } from '@/components/form/FormField';
 import { FormInput } from '@/components/form/FormInput';
-import { formStyles } from '@/components/form/form-styles';
+import { useFormStyles } from '@/hooks/useFormStyles';
 import { CARD_COLORS } from '@/constants/cardColors';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { useFormValidation } from '@/hooks/useFormValidation';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
 import { getAccounts } from '@/services/accounts';
@@ -38,13 +41,16 @@ type Props = {
   onDeleted?: () => void;
 };
 
-export function CreditCardFormSheet({
-  visible,
+export function CreditCardFormSheet({  visible,
   onClose,
   card,
   onSaved,
   onDeleted,
 }: Props) {
+  const formStyles = useFormStyles();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const { confirm, alert } = useConfirmDialog();
   const { markAttempted, resetAttempted, fieldError } = useFormValidation();
 
@@ -327,26 +333,27 @@ export function CreditCardFormSheet({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   sheetContent: { padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
-  sheetTitle: { color: colors.text, fontSize: font.xl, fontWeight: '700' },
+  sheetTitle: { color: c.text, fontSize: font.xl, fontWeight: '700' },
   row: { flexDirection: 'row', gap: spacing.sm },
   flex1: { flex: 1 },
   chip: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.xl,
-    backgroundColor: colors.card,
+    backgroundColor: c.card,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
     marginRight: spacing.sm,
   },
-  chipActive: { backgroundColor: colors.primaryMuted, borderColor: colors.primary },
-  chipLabel: { color: colors.textMuted, fontSize: font.md },
-  chipLabelActive: { color: colors.primary, fontWeight: '600' },
+  chipActive: { backgroundColor: c.primaryMuted, borderColor: c.primary },
+  chipLabel: { color: c.textMuted, fontSize: font.md },
+  chipLabelActive: { color: c.primary, fontWeight: '600' },
   colorRow: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
   colorDot: { width: 32, height: 32, borderRadius: 16 },
-  colorDotSelected: { borderWidth: 2, borderColor: colors.text },
+  colorDotSelected: { borderWidth: 2, borderColor: c.text },
   activeRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -360,5 +367,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     paddingVertical: spacing.sm,
   },
-  deleteLabel: { color: colors.expense, fontSize: font.md, fontWeight: '500' },
+  deleteLabel: { color: c.expense, fontSize: font.md, fontWeight: '500' },
 });
+}
+

@@ -7,7 +7,10 @@ import { GroupedListSection } from '@/components/list/GroupedListSection';
 import { ListSectionHeader } from '@/components/list/ListSectionHeader';
 import { CycleBillRow } from '@/components/salary-cycle/CycleBillRow';
 import { SurfaceCard } from '@/components/SurfaceCard';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import type { PayableItem } from '@/types/payables';
 import type { SalaryCycleDashboard } from '@/types/salary-cycle';
 import { formatCurrency, formatFullDate } from '@/utils/format';
@@ -24,11 +27,14 @@ type Props = {
   showOtherDivider?: boolean;
 };
 
-export function CycleObligationsSection({
-  dashboard,
+export function CycleObligationsSection({dashboard,
   onPressItem,
   showOtherDivider = true,
 }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   const { pending, paid } = useMemo(() => {
     const all = dashboard.obligationsUntilNextPay;
     return {
@@ -101,34 +107,38 @@ export function CycleObligationsSection({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   wrap: { gap: spacing.sm, marginBottom: spacing.md },
   blockTitle: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
   blockSubtitle: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     lineHeight: 18,
     marginTop: -spacing.xs,
   },
   summaryCard: { padding: spacing.md, gap: spacing.xs },
   summaryValue: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.xl,
     fontWeight: '700',
   },
-  summaryDot: { color: colors.textMuted, fontWeight: '400' },
-  summaryHint: { color: colors.textSubtle, fontSize: font.sm },
+  summaryDot: { color: c.textMuted, fontWeight: '400' },
+  summaryHint: { color: c.textSubtle, fontSize: font.sm },
   dividerLabel: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     fontWeight: '500',
     marginTop: spacing.sm,
     marginBottom: spacing.xs,
   },
 });
+}
+
+

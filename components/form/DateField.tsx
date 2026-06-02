@@ -12,8 +12,8 @@ import {
 } from 'react-native';
 
 import { FormField } from '@/components/form/FormField';
-import { formStyles } from '@/components/form/form-styles';
-import { colors } from '@/constants/theme';
+import { useFormStyles } from '@/hooks/useFormStyles';
+import { useTheme } from '@/hooks/useTheme';
 import {
   dateInputToIso,
   isoToDateInput,
@@ -39,8 +39,7 @@ type Props = {
   required?: boolean;
 };
 
-export function DateField({
-  label,
+export function DateField({  label,
   value,
   onChange,
   error,
@@ -50,6 +49,8 @@ export function DateField({
   touched = false,
   required = false,
 }: Props) {
+  const formStyles = useFormStyles();
+  const { colors } = useTheme();
   const [text, setText] = useState(() =>
     mode === 'month-year' ? monthYearToIso(value) : isoToDateInput(value)
   );

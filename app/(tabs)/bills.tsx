@@ -38,7 +38,10 @@ import { TemplateGroupSection } from '@/components/bills/TemplateGroupSection';
 import { FAB } from '@/components/FAB';
 import { TabScreenHeader } from '@/components/navigation/TabScreenHeader';
 import { tabScreenTitleBlock } from '@/constants/tab-screen-layout';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { useMainTabScreenLayout } from '@/hooks/useMainTabScreenLayout';
 import { useFormValidation } from '@/hooks/useFormValidation';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
@@ -103,6 +106,9 @@ const EMPTY_DASHBOARD: PayablesDashboard = {
 };
 
 export default function BillsScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const { focusPayableId } = useLocalSearchParams<{ focusPayableId?: string }>();
   const { listStyle, ScreenBackdrop } = useGlassScreen();
   const tabLayout = useMainTabScreenLayout();
@@ -1092,6 +1098,9 @@ function Chip({
   onPress: () => void;
   icon?: keyof typeof MaterialIcons.glyphMap;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <Pressable
       onPress={onPress}
@@ -1111,43 +1120,44 @@ function Chip({
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
+  safe: { flex: 1, backgroundColor: c.background },
   headerBlock: {
     marginTop: spacing.md,
     marginBottom: spacing.md,
     gap: spacing.xs,
   },
   screenTitle: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.xxl,
     fontWeight: '700',
   },
   screenSubtitle: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
   },
   sheetContent: { padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
-  sheetTitle: { color: colors.text, fontSize: font.xl, fontWeight: '700' },
-  sheetSubtitle: { color: colors.textMuted, fontSize: font.sm, marginTop: -spacing.sm },
+  sheetTitle: { color: c.text, fontSize: font.xl, fontWeight: '700' },
+  sheetSubtitle: { color: c.textMuted, fontSize: font.sm, marginTop: -spacing.sm },
   field: { gap: spacing.xs },
-  fieldLabel: { color: colors.textMuted, fontSize: font.sm },
+  fieldLabel: { color: c.textMuted, fontSize: font.sm },
   fieldHint: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     marginTop: spacing.xs,
   },
   readOnlyValue: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.md,
     paddingVertical: spacing.sm,
   },
   input: {
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
-    color: colors.text,
+    borderColor: c.border,
+    color: c.text,
     fontSize: font.md,
     padding: spacing.md,
   },
@@ -1160,24 +1170,26 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
   },
   chipSelected: {
-    backgroundColor: colors.primaryMuted,
-    borderColor: colors.primary,
+    backgroundColor: c.primaryMuted,
+    borderColor: c.primary,
   },
-  chipLabel: { color: colors.textMuted, fontSize: font.sm },
-  chipLabelSelected: { color: colors.primary, fontWeight: '600' },
+  chipLabel: { color: c.textMuted, fontSize: font.sm },
+  chipLabelSelected: { color: c.primary, fontWeight: '600' },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  switchLabel: { color: colors.text, fontSize: font.md },
+  switchLabel: { color: c.text, fontSize: font.md },
   fixedAmount: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.xxl,
     fontWeight: '700',
   },
   emptyFab: { padding: spacing.md, paddingBottom: spacing.xl },
 });
+}
+

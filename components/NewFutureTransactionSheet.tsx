@@ -8,9 +8,12 @@ import { DateField } from '@/components/form/DateField';
 import { CurrencyInput } from '@/components/CurrencyInput';
 import { FormField } from '@/components/form/FormField';
 import { FormInput } from '@/components/form/FormInput';
-import { formStyles } from '@/components/form/form-styles';
+import { useFormStyles } from '@/hooks/useFormStyles';
 import { ProjectionTypePicker } from '@/components/forecasting/ProjectionTypePicker';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { useFormValidation } from '@/hooks/useFormValidation';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
 import { createFutureTransaction } from '@/services/forecasting';
@@ -35,12 +38,16 @@ const RECURRENCE_OPTIONS: { id: FutureRecurrence; label: string }[] = [
   { id: 'yearly', label: 'Anual' },
 ];
 
-export function NewFutureTransactionSheet({
-  visible,
+export function NewFutureTransactionSheet({visible,
   onClose,
   onCreated,
   defaultDirection = 'expense',
 }: Props) {
+  const formStyles = useFormStyles();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   const { alert } = useConfirmDialog();
   const [direction, setDirection] = useState<FutureTransactionDirection>(defaultDirection);
   const [projectionType, setProjectionType] = useState<ProjectionType>('confirmed_future');
@@ -170,16 +177,17 @@ export function NewFutureTransactionSheet({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   sheetContent: { padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
   sheetTitle: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.xl,
     fontWeight: '700',
     marginBottom: spacing.xs,
   },
   disclaimer: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     lineHeight: 18,
   },
@@ -189,3 +197,6 @@ const styles = StyleSheet.create({
   recurrenceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   recurrenceBtn: { minWidth: 88 },
 });
+}
+
+

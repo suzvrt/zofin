@@ -1,49 +1,85 @@
-import React, { createContext, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { useColorScheme } from 'react-native';
 
 import {
-  getActiveThemeName,
-  getThemeTokens,
-  setActiveThemeName,
-  type ThemeName,
+  buildThemeTokens,
+  getActiveTheme,
+  resolveAppearance,
+  setActiveTheme,
+  type AccentId,
+  type AppearancePreference,
+  type ResolvedScheme,
   type ThemeTokens,
-  themes,
 } from '@/constants/theme';
-import { getAppThemeName, setAppThemeName } from '@/services/interface-settings';
+import {
+  getAppAccent,
+  getAppAppearance,
+  setAppAccent as persistAccent,
+  setAppAppearance as persistAppearance,
+} from '@/services/interface-settings';
 
 type AppThemeContextValue = {
-  themeName: ThemeName;
+  appearance: AppearancePreference;
+  accent: AccentId;
+  resolvedScheme: ResolvedScheme;
   theme: ThemeTokens;
-  setThemeName: (name: ThemeName) => void;
+  themeKey: string;
+  setAppearance: (appearance: AppearancePreference) => void;
+  setAccent: (accent: AccentId) => void;
 };
 
 const AppThemeContext = createContext<AppThemeContextValue | null>(null);
 
-function resolveInitialTheme(): ThemeName {
-  const persisted = getAppThemeName();
-  if (persisted && persisted in themes) {
-    const parsed = persisted as ThemeName;
-    setActiveThemeName(parsed);
-    return parsed;
-  }
-  return getActiveThemeName();
+function buildThemeKey(appearance: AppearancePreference, accent: AccentId, resolved: ResolvedScheme) {
+  return `${appearance}-${resolved}-${accent}`;
+}
+
+function resolveTheme(
+  appearance: AppearancePreference,
+  accent: AccentId,
+  systemScheme: ResolvedScheme | null | undefined
+): { theme: ThemeTokens; resolvedScheme: ResolvedScheme; themeKey: string } {
+  const resolvedScheme = resolveAppearance(appearance, systemScheme);
+  const theme = buildThemeTokens(resolvedScheme, accent);
+  setActiveTheme(theme);
+  return {
+    theme,
+    resolvedScheme,
+    themeKey: buildThemeKey(appearance, accent, resolvedScheme),
+  };
 }
 
 export function AppThemeProvider({ children }: { children: React.ReactNode }) {
-  const [themeName, setThemeNameState] = useState<ThemeName>(resolveInitialTheme);
+  const systemScheme = useColorScheme();
+  const [appearance, setAppearanceState] = useState<AppearancePreference>(getAppAppearance);
+  const [accent, setAccentState] = useState<AccentId>(getAppAccent);
 
-  function setThemeName(name: ThemeName) {
-    setAppThemeName(name);
-    setActiveThemeName(name);
-    setThemeNameState(name);
-  }
+  const { theme, resolvedScheme, themeKey } = useMemo(
+    () => resolveTheme(appearance, accent, systemScheme),
+    [appearance, accent, systemScheme]
+  );
+
+  const setAppearance = useCallback((next: AppearancePreference) => {
+    persistAppearance(next);
+    setAppearanceState(next);
+  }, []);
+
+  const setAccent = useCallback((next: AccentId) => {
+    persistAccent(next);
+    setAccentState(next);
+  }, []);
 
   const value = useMemo(
     () => ({
-      themeName,
-      theme: getThemeTokens(themeName),
-      setThemeName,
+      appearance,
+      accent,
+      resolvedScheme,
+      theme,
+      themeKey,
+      setAppearance,
+      setAccent,
     }),
-    [themeName]
+    [appearance, accent, resolvedScheme, theme, themeKey, setAppearance, setAccent]
   );
 
   return <AppThemeContext.Provider value={value}>{children}</AppThemeContext.Provider>;
@@ -55,4 +91,9 @@ export function useAppTheme(): AppThemeContextValue {
     throw new Error('useAppTheme must be used within AppThemeProvider');
   }
   return ctx;
+}
+
+/** Non-hook access for module init (prefer useTheme in components). */
+export function getAppThemeSnapshot(): ThemeTokens {
+  return getActiveTheme();
 }

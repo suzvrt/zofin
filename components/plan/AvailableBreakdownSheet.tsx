@@ -2,7 +2,10 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { AppBottomSheet } from '@/components/AppBottomSheet';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import type { FinancialCycleDashboard } from '@/types/financial-cycle';
 import { formatCurrency } from '@/utils/format';
 
@@ -11,6 +14,22 @@ type Props = {
   dashboard: FinancialCycleDashboard;
   onClose: () => void;
 };
+
+function createLineStyles(c: ThemeColors) {
+  return StyleSheet.create({
+    row: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      gap: spacing.md,
+      paddingVertical: spacing.sm,
+    },
+    labelCol: { flex: 1, gap: 2 },
+    label: { color: c.text, fontSize: font.md },
+    hint: { color: c.textSubtle, fontSize: font.sm, lineHeight: 18 },
+    value: { color: c.text, fontSize: font.md, fontWeight: '600' },
+  });
+}
 
 function Line({
   label,
@@ -23,6 +42,7 @@ function Line({
   valueColor?: string;
   hint?: string;
 }) {
+  const lineStyles = useThemedStyles(createLineStyles);
   return (
     <View style={lineStyles.row}>
       <View style={lineStyles.labelCol}>
@@ -36,28 +56,19 @@ function Line({
   );
 }
 
-const lineStyles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  labelCol: { flex: 1, gap: 2 },
-  label: { color: colors.text, fontSize: font.md },
-  hint: { color: colors.textSubtle, fontSize: font.sm, lineHeight: 18 },
-  value: { color: colors.text, fontSize: font.md, fontWeight: '600' },
-});
+export function AvailableBreakdownSheet({visible, dashboard, onClose }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
-export function AvailableBreakdownSheet({ visible, dashboard, onClose }: Props) {
+
   const incomeLabel = dashboard.settings?.incomeLabel ?? 'Receita do ciclo';
   const available = dashboard.availableToSpend;
   const availableColor = available >= 0 ? colors.income : colors.expense;
 
   return (
-    <AppBottomSheet visible={visible} onClose={onClose} title="Composição do disponível">
+    <AppBottomSheet visible={visible} onClose={onClose}>
       <View style={styles.body}>
+        <Text style={styles.sheetTitle}>Composição do disponível</Text>
         <Line
           label={incomeLabel}
           value={formatCurrency(dashboard.lastIncomeAmount)}
@@ -102,17 +113,27 @@ export function AvailableBreakdownSheet({ visible, dashboard, onClose }: Props) 
   );
 }
 
-const styles = StyleSheet.create({
-  body: { paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
+  body: { paddingHorizontal: spacing.md, paddingBottom: spacing.lg, gap: spacing.sm },
+  sheetTitle: {
+    color: c.text,
+    fontSize: font.xl,
+    fontWeight: '700',
+    marginBottom: spacing.xs,
+  },
   divider: {
     height: 1,
-    backgroundColor: colors.border,
+    backgroundColor: c.border,
     marginVertical: spacing.xs,
   },
   note: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     lineHeight: 20,
     marginTop: spacing.md,
   },
 });
+}
+
+

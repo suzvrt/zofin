@@ -2,12 +2,8 @@ import React from 'react';
 import { Platform, StyleSheet, View, type ViewProps } from 'react-native';
 import { BlurView } from 'expo-blur';
 
-import {
-  glassCardLayout,
-  glassShadow,
-  glassVariants,
-  type GlassVariant,
-} from '@/constants/glass';
+import { glassCardLayout, glassShadow, type GlassVariant } from '@/constants/glass';
+import { useAppTheme } from '@/providers/AppThemeProvider';
 
 type Props = ViewProps & {
   children: React.ReactNode;
@@ -23,7 +19,9 @@ export function GlassCard({
   style,
   ...rest
 }: Props) {
-  const tokens = glassVariants[variant];
+  const { theme, resolvedScheme } = useAppTheme();
+  const tokens = theme.glass[variant];
+  const blurTint = resolvedScheme === 'light' ? 'light' : 'dark';
 
   const inner = (
     <>
@@ -46,7 +44,7 @@ export function GlassCard({
     return (
       <BlurView
         intensity={tokens.iosBlurIntensity}
-        tint="dark"
+        tint={blurTint}
         style={cardStyle}
         {...rest}
       >

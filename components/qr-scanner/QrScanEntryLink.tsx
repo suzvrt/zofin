@@ -3,7 +3,10 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { haptic } from '@/utils/haptics';
 
 type Props = {
@@ -11,7 +14,11 @@ type Props = {
 };
 
 /** Atalho para o fluxo de escaneamento a partir dos formulários de transação. */
-export function QrScanEntryLink({ onBeforeNavigate }: Props) {
+export function QrScanEntryLink({onBeforeNavigate }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   const router = useRouter();
 
   function handlePress() {
@@ -34,7 +41,8 @@ export function QrScanEntryLink({ onBeforeNavigate }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   root: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -43,14 +51,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: c.border,
+    backgroundColor: c.surface,
   },
   pressed: { opacity: 0.85 },
   label: {
     flex: 1,
-    color: colors.text,
+    color: c.text,
     fontSize: font.sm,
     fontWeight: '600',
   },
 });
+}
+
+

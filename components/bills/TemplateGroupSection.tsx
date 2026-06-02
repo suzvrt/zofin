@@ -7,7 +7,9 @@ import { GroupedListItem } from '@/components/list/GroupedListItem';
 import { GroupedListRow } from '@/components/list/GroupedListRow';
 import { GroupedListSection } from '@/components/list/GroupedListSection';
 import { ListSectionHeader } from '@/components/list/ListSectionHeader';
-import { colors } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import type { RecurringBillTemplate } from '@/types/recurring-bills';
 
 type Props = {
@@ -16,7 +18,11 @@ type Props = {
   onDelete: (template: RecurringBillTemplate) => void;
 };
 
-export function TemplateGroupSection({ templates, onPress, onDelete }: Props) {
+export function TemplateGroupSection({templates, onPress, onDelete }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   if (templates.length === 0) return null;
 
   return (
@@ -71,6 +77,10 @@ function formatTemplateMeta(template: RecurringBillTemplate): string {
   return parts.join(' · ');
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   inactive: { opacity: 0.5 },
 });
+}
+
+

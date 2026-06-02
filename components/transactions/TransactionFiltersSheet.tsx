@@ -6,7 +6,10 @@ import { CategoryPicker } from '@/components/CategoryPicker';
 import { Button } from '@/components/Button';
 import { FormField } from '@/components/form/FormField';
 import { FormInput } from '@/components/form/FormInput';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { getAccounts } from '@/services/accounts';
 import {
   DEFAULT_TRANSACTION_LIST_FILTERS,
@@ -35,6 +38,9 @@ export function TransactionFiltersSheet({
   onClose,
   onApply,
 }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const [draftDirection, setDraftDirection] = useState(direction);
   const [draftFilters, setDraftFilters] = useState(filters);
 
@@ -180,14 +186,15 @@ export function TransactionFiltersSheet({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   content: {
     padding: spacing.md,
     paddingBottom: spacing.xl,
     gap: spacing.md,
   },
   title: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.lg,
     fontWeight: '700',
     marginBottom: spacing.xs,
@@ -202,20 +209,20 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: c.border,
+    backgroundColor: c.surface,
   },
   directionChipActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primaryMuted,
+    borderColor: c.primary,
+    backgroundColor: c.primaryMuted,
   },
   directionLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
   },
   directionLabelActive: {
-    color: colors.primary,
+    color: c.primary,
   },
   accountRow: {
     flexDirection: 'row',
@@ -228,32 +235,32 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: c.border,
+    backgroundColor: c.surface,
   },
   accountChipActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primaryMuted,
+    borderColor: c.primary,
+    backgroundColor: c.primaryMuted,
   },
   accountLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
   },
   accountLabelActive: {
-    color: colors.primary,
+    color: c.primary,
   },
   uncategorizedRow: {
     marginTop: spacing.sm,
     paddingVertical: spacing.xs,
   },
   uncategorizedLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '500',
   },
   uncategorizedLabelActive: {
-    color: colors.primary,
+    color: c.primary,
     fontWeight: '600',
   },
   actions: {
@@ -265,3 +272,5 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 });
+}
+

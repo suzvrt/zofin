@@ -14,7 +14,8 @@ Objetivo: uma única implementação por propósito. Não duplicar padrões visu
 | Swipe em linha | **Sempre** `GroupedListSwipeRow` + `list-swipe-actions` |
 | Botão no header da stack | **Sempre** `StackHeaderButton` com `edge="trailing"` ou `"leading"` |
 | Editar conta / cartão | Abrir `AccountFormSheet` / `CreditCardFormSheet` **na tela atual** — não criar tab oculta |
-| Cores, espaçamento, radius | Importar de `constants/theme.ts` — não hardcodar hex |
+| Cores na UI | `useTheme().colors` ou `useThemedStyles` — não hardcodar hex |
+| Espaçamento, radius, font | `constants/theme.ts` |
 | Bottom sheet de formulário | `AppBottomSheet` + conteúdo em `View` com `padding: spacing.lg` (ver abaixo) + `FormField` + `FormInput` + `Button` |
 | Confirmação / alerta | `useConfirmDialog()` — não `Alert.alert`; ver ícones abaixo |
 | Feedback tátil em listas | `haptic` de `utils/haptics.ts` |
@@ -312,17 +313,36 @@ confirm({
 
 | Recurso | Path |
 |---------|------|
-| Cores, spacing, font, radius | `constants/theme.ts` |
-| Cores de cartão | `constants/cardColors.ts` |
-| Glass variants | `constants/glass.ts` |
-| Tema navegação | `constants/navigationTheme.ts` |
+| Tokens (factory, accents, glass) | `constants/theme.ts` |
+| Hook de cores na UI | `hooks/useTheme.ts` |
+| Estilos derivados do tema | `utils/themed-styles.ts` (`useThemedStyles`) |
+| Provider de tema | `providers/AppThemeProvider.tsx` |
+| Estilos de listas agrupadas | `providers/GroupedListStylesProvider.tsx` + `useGroupedListStyles()` |
+| Formulários | `hooks/useFormStyles.ts` |
+| Cores de cartão | `getCardColors(theme)` em `constants/cardColors.ts` |
+| Glass | `theme.glass` / `getGlassVariants(theme)` |
+| Tema navegação | `buildAppNavigationTheme(colors, scheme)` |
+| Aparência em Configurações | `components/settings/AppearanceSettingsCard.tsx` |
 | Animações | `constants/animation.ts` (inclui `SPLASH`) |
 | Splash / inicialização | ver seção “Splash / inicialização” |
-| Provider de tema | `providers/AppThemeProvider.tsx` |
+
+**Preferências (SQLite `financial_settings`):** `app_appearance` (`light` \| `dark` \| `system`) · `app_accent` (`teal` \| `blue` \| `amber`). Padrão: escuro + turquesa (visual legado).
+
+**Regras:**
+
+| Situação | Ação |
+|----------|------|
+| Cor em componente / `StyleSheet` | `const { colors } = useTheme()` + `useThemedStyles(createStyles)` |
+| Espaçamento, radius, font | Pode importar estático de `constants/theme.ts` |
+| Lista agrupada | `useGroupedListStyles()` — não importar `groupedListStyles` estático |
+| Campo de formulário | `useFormStyles()` ou `FormField` / `FormInput` |
+| Hex novo | Só em `constants/theme.ts` (accents / superfícies) |
 
 **Tokens comuns:** `colors.primary`, `colors.income`, `colors.expense`, `colors.card`, `colors.border`, `colors.inkOnPrimary`, `colors.inkOnDanger`
 
 **Swipe:** Excluir = `colors.expense` · Pagar = `colors.income` · Ação primária (categorizar) = `colors.primary`
+
+**Switch (ex. Configurações):** `trackColor={{ false: colors.border, true: colors.primaryMuted }}` · `thumbColor={on ? colors.primary : colors.textSubtle}`
 
 ---
 

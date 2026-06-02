@@ -12,7 +12,10 @@ import { MenuListRow } from '@/components/list/MenuListRow';
 import { TabScreenHeader } from '@/components/navigation/TabScreenHeader';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { useMainTabScreenLayout } from '@/hooks/useMainTabScreenLayout';
-import { colors, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 
 type MenuItem = {
   icon: keyof typeof MaterialIconsType.glyphMap;
@@ -76,6 +79,9 @@ const TOOLS: MenuItem[] = [
 ];
 
 export default function MoreScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const router = useRouter();
   const { scrollStyle, ScreenBackdrop } = useGlassScreen();
   const tabLayout = useMainTabScreenLayout({
@@ -141,6 +147,10 @@ export default function MoreScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
+  safe: { flex: 1, backgroundColor: c.background },
 });
+}
+
+

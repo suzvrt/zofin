@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, View } from 'react-native';
 
-import { groupedListStyles } from '@/components/list/grouped-list-styles';
+import { useGroupedListStyles } from '@/providers/GroupedListStylesProvider';
 
 type Props = {
   children: React.ReactNode;
@@ -22,6 +22,7 @@ export function GroupedListItem({
   accessibilityRole,
   accessibilityHint,
 }: Props) {
+  const groupedListStyles = useGroupedListStyles();
   const wrapStyle = [
     variant === 'menu' ? groupedListStyles.menuItemWrap : groupedListStyles.itemWrap,
     !isFirst && groupedListStyles.itemBorder,

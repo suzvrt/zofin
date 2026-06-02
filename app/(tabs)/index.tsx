@@ -20,7 +20,10 @@ import { UpcomingObligationsSection } from '@/components/plan/UpcomingObligation
 import { useTabQuickEntryOnCreated } from '@/components/navigation/TabQuickEntry';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { getCycleForecast } from '@/services/financial-cycle/forecast';
 import { getFinancialCycleDashboard } from '@/services/financial-cycle/dashboard';
 import { getCycleSavingsGoal } from '@/services/financial-settings';
@@ -37,6 +40,9 @@ import type { DynamicBudgetSnapshot, FinancialCycleDashboard, GoalProgress } fro
 import type { CycleForecast } from '@/services/financial-cycle/forecast';
 
 export default function PlanHomeScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const router = useRouter();
   const { scrollStyle, ScreenBackdrop } = useGlassScreen();
   const tabLayout = useMainTabScreenLayout({ contentGap: spacing.xs });
@@ -233,8 +239,9 @@ export default function PlanHomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
+  safe: { flex: 1, backgroundColor: c.background },
   pendingIconWrapper: { flexDirection: 'row', alignItems: 'center' },
   pendingBadge: {
     position: 'absolute',
@@ -243,13 +250,13 @@ const styles = StyleSheet.create({
     minWidth: 16,
     height: 16,
     borderRadius: 8,
-    backgroundColor: colors.primary,
+    backgroundColor: c.primary,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 3,
   },
   pendingBadgeText: {
-    color: colors.background,
+    color: c.background,
     fontSize: 10,
     fontWeight: '700',
   },
@@ -258,8 +265,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
     gap: spacing.xs,
   },
-  pendingTitle: { color: colors.text, fontSize: font.md, fontWeight: '600' },
-  pendingSubtitle: { color: colors.textSubtle, fontSize: font.sm },
+  pendingTitle: { color: c.text, fontSize: font.md, fontWeight: '600' },
+  pendingSubtitle: { color: c.textSubtle, fontSize: font.sm },
   historyLink: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -268,8 +275,10 @@ const styles = StyleSheet.create({
   },
   historyLinkText: {
     flex: 1,
-    color: colors.primary,
+    color: c.primary,
     fontSize: font.md,
     fontWeight: '600',
   },
 });
+}
+

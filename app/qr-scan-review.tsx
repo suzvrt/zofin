@@ -18,7 +18,7 @@ import { CurrencyInput } from '@/components/CurrencyInput';
 import { DateField } from '@/components/form/DateField';
 import { FormField } from '@/components/form/FormField';
 import { FormInput } from '@/components/form/FormInput';
-import { formStyles } from '@/components/form/form-styles';
+import { useFormStyles } from '@/hooks/useFormStyles';
 import { ScreenContainer } from '@/components/navigation/ScreenContainer';
 import { StackHeaderButton } from '@/components/navigation/StackHeaderButton';
 import { SefazRefetchCta } from '@/components/qr-scanner/SefazRefetchCta';
@@ -29,7 +29,10 @@ import {
   type PaymentMethod,
   requiresAccount,
 } from '@/constants/payment-method';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { useFormValidation } from '@/hooks/useFormValidation';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
 import { getAccounts } from '@/services/accounts';
@@ -55,6 +58,11 @@ function sourceLabel(source: ScannedExpenseDraft['sourceType']): string {
 }
 
 export default function QrScanReviewScreen() {
+  const formStyles = useFormStyles();
+
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const router = useRouter();
   const { alert } = useConfirmDialog();
   const initialDraft = getQrCaptureDraft();
@@ -459,7 +467,8 @@ export default function QrScanReviewScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   flex: { flex: 1 },
   scroll: {
     padding: spacing.lg,
@@ -473,7 +482,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
   },
-  emptyText: { color: colors.textMuted, fontSize: font.md },
+  emptyText: { color: c.textMuted, fontSize: font.md },
   badgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -488,10 +497,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     borderRadius: radius.xl,
-    backgroundColor: colors.card,
+    backgroundColor: c.card,
   },
   badgeText: {
-    color: colors.primary,
+    color: c.primary,
     fontSize: font.sm,
     fontWeight: '600',
   },
@@ -502,10 +511,10 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.primary,
-    backgroundColor: colors.primaryMuted,
+    borderColor: c.primary,
+    backgroundColor: c.primaryMuted,
   },
-  suggestionText: { flex: 1, color: colors.text, fontSize: font.sm },
+  suggestionText: { flex: 1, color: c.text, fontSize: font.sm },
   fieldGroup: { gap: spacing.xs },
   chipRow: { flexDirection: 'row', gap: spacing.sm, paddingVertical: spacing.xs },
   chip: {
@@ -516,32 +525,35 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: c.border,
+    backgroundColor: c.surface,
   },
   chipActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primaryMuted,
+    borderColor: c.primary,
+    backgroundColor: c.primaryMuted,
   },
-  chipLabel: { color: colors.textMuted, fontSize: font.sm },
-  chipLabelActive: { color: colors.primary, fontWeight: '600' },
+  chipLabel: { color: c.textMuted, fontSize: font.sm },
+  chipLabelActive: { color: c.primary, fontWeight: '600' },
   notesInput: {
     minHeight: 88,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
     borderRadius: radius.md,
     padding: spacing.md,
-    color: colors.text,
+    color: c.text,
     fontSize: font.md,
     textAlignVertical: 'top',
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
   },
-  metaLine: { color: colors.textMuted, fontSize: font.sm },
-  hint: { color: colors.textMuted, fontSize: font.sm },
+  metaLine: { color: c.textMuted, fontSize: font.sm },
+  hint: { color: c.textMuted, fontSize: font.sm },
   footer: {
     padding: spacing.lg,
     gap: spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: c.border,
   },
 });
+}
+
+

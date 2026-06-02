@@ -1,8 +1,8 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { groupedListStyles } from '@/components/list/grouped-list-styles';
 import { spacing } from '@/constants/theme';
+import { useGroupedListStyles } from '@/providers/GroupedListStylesProvider';
 
 type Props = {
   title: string;
@@ -17,6 +17,7 @@ type Props = {
 };
 
 export function ListSectionHeader({ title, count, nested, omitTopMargin }: Props) {
+  const groupedListStyles = useGroupedListStyles();
   return (
     <View
       style={[

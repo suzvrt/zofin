@@ -13,10 +13,14 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
 import { Button } from '@/components/Button';
+import { AppearanceSettingsCard } from '@/components/settings/AppearanceSettingsCard';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { ScreenContainer } from '@/components/navigation/ScreenContainer';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { AppLockDisableModal } from '@/components/app-lock/AppLockDisableModal';
 import { AppLockSetupModal } from '@/components/app-lock/AppLockSetupModal';
 import { useAppLock } from '@/hooks/useAppLock';
@@ -37,6 +41,9 @@ import { syncPayables } from '@/services/payable-sync';
 type BackupPhase = 'idle' | 'exporting' | 'importing';
 
 export default function SettingsScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const router = useRouter();
   const { glassEnabled, setGlassEnabled, reloadFromDatabase } = useGlassUi();
   const {
@@ -234,7 +241,10 @@ export default function SettingsScreen() {
       <ScreenContainer>
         {ScreenBackdrop ? <ScreenBackdrop /> : null}
         <ScrollView style={scrollStyle} contentContainerStyle={styles.content}>
-          <Text style={styles.sectionLabel}>Interface</Text>
+          <Text style={styles.sectionLabel}>Aparência</Text>
+          <AppearanceSettingsCard disabled={busy} />
+
+          <Text style={[styles.sectionLabel, styles.sectionSpacing]}>Interface</Text>
           <SurfaceCard style={styles.optionCard}>
             <View style={styles.switchRow}>
               <View style={styles.switchCopy}>
@@ -339,14 +349,15 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   content: {
     padding: spacing.md,
     paddingBottom: spacing.xl,
     gap: spacing.sm,
   },
   sectionLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
     textTransform: 'uppercase',
@@ -371,17 +382,17 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   optionTitle: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.md,
     fontWeight: '600',
   },
   optionHint: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     lineHeight: 18,
   },
   backupHint: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     lineHeight: 20,
   },
@@ -399,7 +410,10 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   busyText: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
   },
 });
+}
+
+

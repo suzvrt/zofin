@@ -2,14 +2,15 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { glassScreenBackdrop } from '@/constants/glass';
+import { useTheme } from '@/hooks/useTheme';
 
 /**
  * Low-contrast backdrop so glass cards have something to read against.
  * Keeps the existing palette — no saturated blobs.
  */
 export function ScreenDepthBackground() {
-  const { gradient, blobPrimary, blobSecondary } = glassScreenBackdrop;
+  const { glass } = useTheme();
+  const { gradient, blobPrimary, blobSecondary } = glass.screenBackdrop;
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -40,7 +41,7 @@ const styles = StyleSheet.create({
     width: 220,
     height: 220,
     bottom: 120,
-    left: -90,
+    left: -60,
     opacity: 1,
   },
 });

@@ -1,7 +1,10 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 
 type Props = {
   icon: keyof typeof MaterialIcons.glyphMap;
@@ -9,7 +12,11 @@ type Props = {
   subtitle?: string;
 };
 
-export function EmptyState({ icon, message, subtitle }: Props) {
+export function EmptyState({icon, message, subtitle }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   return (
     <View style={styles.container}>
       <MaterialIcons name={icon} size={48} color={colors.textSubtle} />
@@ -19,7 +26,8 @@ export function EmptyState({ icon, message, subtitle }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   container: {
     flex: 1,
     alignItems: 'center',
@@ -28,14 +36,16 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xl * 2,
   },
   message: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.lg,
     fontWeight: '500',
     textAlign: 'center',
   },
   subtitle: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.md,
     textAlign: 'center',
   },
 });
+}
+

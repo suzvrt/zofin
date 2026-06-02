@@ -1,7 +1,10 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { PERIOD_PRESETS } from '@/services/analytics-helpers/period';
 import type { PeriodPresetId } from '@/types/analytics';
 
@@ -10,7 +13,11 @@ type Props = {
   onChange: (preset: PeriodPresetId) => void;
 };
 
-export function PeriodFilter({ value, onChange }: Props) {
+export function PeriodFilter({value, onChange }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   return (
     <ScrollView
       horizontal
@@ -35,7 +42,8 @@ export function PeriodFilter({ value, onChange }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   row: {
     flexDirection: 'row',
     gap: spacing.sm,
@@ -46,19 +54,21 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: c.border,
+    backgroundColor: c.surface,
   },
   chipActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primaryMuted,
+    borderColor: c.primary,
+    backgroundColor: c.primaryMuted,
   },
   chipLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
   },
   chipLabelActive: {
-    color: colors.primary,
+    color: c.primary,
   },
 });
+}
+

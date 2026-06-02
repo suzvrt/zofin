@@ -6,7 +6,10 @@ import { GroupedListRow } from '@/components/list/GroupedListRow';
 import { LEADING_ICON_SIZE } from '@/components/list/grouped-list-styles';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { PROJECTION_TYPE_LABELS } from '@/constants/projection-type';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import type { FutureTransactionOccurrence } from '@/types/forecasting';
 import { formatCurrency, formatFullDate } from '@/utils/format';
 
@@ -17,6 +20,9 @@ type Props = {
 };
 
 export function ForecastRow({ item, showRunningBalance, layout = 'standalone' }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const isIncome = item.direction === 'income';
   const amountColor = isIncome ? colors.income : colors.expense;
   const iconName = isIncome ? 'arrow-downward' : 'arrow-upward';
@@ -83,7 +89,12 @@ type TimelineRowProps = {
   runningBalance: number;
 };
 
-export function ForecastTimelineGroupedRow({ item, runningBalance }: TimelineRowProps) {
+export function ForecastTimelineGroupedRow({
+  item,
+  runningBalance,
+}: TimelineRowProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const isIncome = item.direction === 'income';
   const amountColor = isIncome ? colors.income : colors.expense;
   const iconName = isIncome ? 'arrow-downward' : 'arrow-upward';
@@ -106,7 +117,8 @@ export function ForecastTimelineGroupedRow({ item, runningBalance }: TimelineRow
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -127,10 +139,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   info: { flex: 1, gap: 2 },
-  title: { color: colors.text, fontSize: font.md, fontWeight: '500' },
-  meta: { color: colors.textMuted, fontSize: font.sm },
-  excludedHint: { color: colors.textSubtle, fontSize: font.sm, marginTop: 2 },
+  title: { color: c.text, fontSize: font.md, fontWeight: '500' },
+  meta: { color: c.textMuted, fontSize: font.sm },
+  excludedHint: { color: c.textSubtle, fontSize: font.sm, marginTop: 2 },
   amountCol: { alignItems: 'flex-end', gap: 2 },
   amount: { fontSize: font.md, fontWeight: '600' },
-  running: { color: colors.textSubtle, fontSize: font.sm },
+  running: { color: c.textSubtle, fontSize: font.sm },
 });
+}
+
+

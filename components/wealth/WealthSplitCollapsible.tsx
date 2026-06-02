@@ -7,7 +7,10 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 
 /** Altura fixa da seção (divider + linha de %) para animação de colapso. */
 const SECTION_HEIGHT = 72;
@@ -20,12 +23,15 @@ type Props = {
   dividerColor: string;
 };
 
-export function WealthSplitCollapsible({
-  visible,
+export function WealthSplitCollapsible({visible,
   liquidShare,
   investmentsShare,
   dividerColor,
 }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   const progress = useSharedValue(visible ? 1 : 0);
 
   useEffect(() => {
@@ -61,7 +67,8 @@ export function WealthSplitCollapsible({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   divider: { height: 1, marginBottom: spacing.md },
   splitRow: {
     flexDirection: 'row',
@@ -70,12 +77,15 @@ const styles = StyleSheet.create({
   splitCell: { flex: 1, gap: spacing.xs },
   splitDivider: { width: 1, height: 36, marginHorizontal: spacing.md },
   splitLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
   },
   splitValue: {
-    color: colors.income,
+    color: c.income,
     fontSize: font.xl,
     fontWeight: '700',
   },
 });
+}
+
+

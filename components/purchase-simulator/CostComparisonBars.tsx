@@ -2,7 +2,10 @@ import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { SurfaceCard } from '@/components/SurfaceCard';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import type { ScenarioId, ScenarioOutcome } from '@/services/purchase-simulator';
 import { formatCurrency } from '@/utils/format';
 
@@ -15,7 +18,11 @@ type Props = {
 
 const MIN_BAR_FRACTION = 0.08;
 
-export function CostComparisonBars({ scenarios, winnerId }: Props) {
+export function CostComparisonBars({scenarios, winnerId }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   const applicable = useMemo(
     () => scenarios.filter((s) => s.applicable),
     [scenarios]
@@ -62,9 +69,10 @@ export function CostComparisonBars({ scenarios, winnerId }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   card: { padding: spacing.md, gap: spacing.md },
-  title: { color: colors.text, fontSize: font.lg, fontWeight: '700' },
+  title: { color: c.text, fontSize: font.lg, fontWeight: '700' },
   bars: { gap: spacing.md },
   barRow: { gap: spacing.xs },
   barHeader: {
@@ -72,15 +80,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  barLabel: { color: colors.textMuted, fontSize: font.md },
-  barValue: { color: colors.text, fontSize: font.md, fontWeight: '700' },
-  barValueWinner: { color: colors.primary },
+  barLabel: { color: c.textMuted, fontSize: font.md },
+  barValue: { color: c.text, fontSize: font.md, fontWeight: '700' },
+  barValueWinner: { color: c.primary },
   track: {
     height: 14,
     borderRadius: radius.sm,
-    backgroundColor: colors.card,
+    backgroundColor: c.card,
     overflow: 'hidden',
   },
   fill: { height: '100%', borderRadius: radius.sm },
-  caption: { color: colors.textSubtle, fontSize: font.sm },
+  caption: { color: c.textSubtle, fontSize: font.sm },
 });
+}
+

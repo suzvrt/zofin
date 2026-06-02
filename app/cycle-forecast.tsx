@@ -7,7 +7,10 @@ import { ScreenContainer } from '@/components/navigation/ScreenContainer';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { FinancialThermometer } from '@/components/FinancialThermometer';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { getCycleForecast } from '@/services/financial-cycle/forecast';
 import { getCycleHistoricalInsights } from '@/services/financial-cycle/historical-insights';
 import { getCycleBudgetSnapshot } from '@/services/salary-cycle';
@@ -17,6 +20,9 @@ import type { DynamicBudgetSnapshot } from '@/types';
 import { formatCurrency } from '@/utils/format';
 
 export default function CycleForecastScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const { scrollStyle, ScreenBackdrop } = useGlassScreen();
   const [forecast, setForecast] = useState<CycleForecast>(() => getCycleForecast());
   const [insights, setInsights] = useState<CycleHistoricalInsight>(() =>
@@ -112,26 +118,30 @@ export default function CycleForecastScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   content: { padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.md },
   card: { padding: spacing.md, gap: spacing.md },
   sectionLabel: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  message: { color: colors.text, fontSize: font.md, lineHeight: 22 },
+  message: { color: c.text, fontSize: font.md, lineHeight: 22 },
   numbers: { gap: spacing.sm },
-  numberLine: { color: colors.text, fontSize: font.md },
+  numberLine: { color: c.text, fontSize: font.md },
   savingsLine: { fontSize: font.md, fontWeight: '600' },
-  insightText: { color: colors.text, fontSize: font.md, lineHeight: 22 },
-  insightMeta: { color: colors.textSubtle, fontSize: font.sm },
+  insightText: { color: c.text, fontSize: font.md, lineHeight: 22 },
+  insightMeta: { color: c.textSubtle, fontSize: font.sm },
   disclaimer: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     lineHeight: 20,
     marginTop: spacing.sm,
   },
 });
+}
+
+

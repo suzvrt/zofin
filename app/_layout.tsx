@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { InteractionManager, View } from 'react-native';
 import { ThemeProvider } from '@react-navigation/native';
 import * as SplashScreen from 'expo-splash-screen';
@@ -13,7 +13,8 @@ import {
 import '@/database';
 import { seedDefaultCategories } from '@/services/category-services';
 import { buildAppNavigationTheme } from '@/constants/navigationTheme';
-import { jsStackPushOptions, jsStackTabsOptions } from '@/constants/js-stack';
+import { getJsStackPushOptions, jsStackTabsOptions } from '@/constants/js-stack';
+import { GroupedListStylesProvider } from '@/providers/GroupedListStylesProvider';
 import { AppStack } from '@/components/navigation/AppStack';
 import { AnimatedSplash } from '@/components/splash/AnimatedSplash';
 import { AppLockGate } from '@/components/app-lock/AppLockGate';
@@ -39,12 +40,19 @@ export const unstable_settings = {
 };
 
 function RootLayoutBody() {
-  const { theme } = useAppTheme();
-  const { colors } = theme;
-  const navigationTheme = buildAppNavigationTheme(colors);
+  const { theme, resolvedScheme } = useAppTheme();
+  const colors = theme.colors;
+  const navigationTheme = buildAppNavigationTheme(colors, resolvedScheme);
+  const stackScreenOptions = useMemo(
+    () => getJsStackPushOptions(colors),
+    [colors.background, colors.text, colors.border]
+  );
 
   useEffect(() => {
     void SystemUI.setBackgroundColorAsync(colors.background);
+  }, [colors.background]);
+
+  useEffect(() => {
     void (async () => {
       InteractionManager.runAfterInteractions(() => {
         ensureWealthHistoryInitialized();
@@ -66,10 +74,11 @@ function RootLayoutBody() {
           <AppLockProvider>
             <ConfirmDialogProvider>
               <InterfaceSettingsProvider>
+                <GroupedListStylesProvider>
                 <View style={{ flex: 1, backgroundColor: colors.background }}>
                   <AppStack
                     detachInactiveScreens={false}
-                    screenOptions={jsStackPushOptions}
+                    screenOptions={stackScreenOptions}
                   >
                     <AppStack.Screen name="(tabs)" options={jsStackTabsOptions} />
                     <AppStack.Screen
@@ -98,7 +107,8 @@ function RootLayoutBody() {
                     />
                   </AppStack>
                 </View>
-                <StatusBar style="light" />
+                <StatusBar style={resolvedScheme === 'light' ? 'dark' : 'light'} />
+                </GroupedListStylesProvider>
               </InterfaceSettingsProvider>
             </ConfirmDialogProvider>
             <AppLockGate />

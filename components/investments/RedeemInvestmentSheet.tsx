@@ -4,7 +4,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppBottomSheet } from '@/components/AppBottomSheet';
 import { Button } from '@/components/Button';
 import { FormField } from '@/components/form/FormField';
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { getAccounts } from '@/services/accounts';
 import { redeemInvestment } from '@/services/investment-services';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
@@ -18,12 +21,15 @@ type Props = {
   onSuccess: () => void;
 };
 
-export function RedeemInvestmentSheet({
-  investment,
+export function RedeemInvestmentSheet({investment,
   visible,
   onClose,
   onSuccess,
 }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+
   const { confirm, alert } = useConfirmDialog();
   const accounts = useMemo(() => getAccounts(), [visible]);
   const [accountId, setAccountId] = useState<number | null>(null);
@@ -143,6 +149,9 @@ function Row({
   bold?: boolean;
   hint?: string;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.row}>
       <View style={styles.flex1}>
@@ -154,38 +163,42 @@ function Row({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   content: { padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
-  title: { color: colors.text, fontSize: font.xl, fontWeight: '700' },
-  subtitle: { color: colors.textMuted, fontSize: font.md },
+  title: { color: c.text, fontSize: font.xl, fontWeight: '700' },
+  subtitle: { color: c.textMuted, fontSize: font.md },
   summary: {
-    backgroundColor: colors.card,
+    backgroundColor: c.card,
     borderRadius: 12,
     padding: spacing.md,
     gap: spacing.sm,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
   },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  rowLabel: { color: colors.textMuted, fontSize: font.sm },
-  rowHint: { color: colors.textSubtle, fontSize: font.sm, marginTop: 2 },
-  rowValue: { color: colors.text, fontSize: font.md, fontWeight: '500' },
+  rowLabel: { color: c.textMuted, fontSize: font.sm },
+  rowHint: { color: c.textSubtle, fontSize: font.sm, marginTop: 2 },
+  rowValue: { color: c.text, fontSize: font.md, fontWeight: '500' },
   rowValueBold: { fontSize: font.lg, fontWeight: '700' },
   accountList: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   accountChip: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.xl,
-    backgroundColor: colors.card,
+    backgroundColor: c.card,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
   },
   accountChipActive: {
-    backgroundColor: colors.primaryMuted,
-    borderColor: colors.primary,
+    backgroundColor: c.primaryMuted,
+    borderColor: c.primary,
   },
-  accountChipLabel: { color: colors.textMuted, fontSize: font.md },
-  accountChipLabelActive: { color: colors.primary, fontWeight: '600' },
+  accountChipLabel: { color: c.textMuted, fontSize: font.md },
+  accountChipLabelActive: { color: c.primary, fontWeight: '600' },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   flex1: { flex: 1 },
 });
+}
+
+

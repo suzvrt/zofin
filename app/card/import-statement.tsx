@@ -22,7 +22,10 @@ import type { StatementBankId } from '@/imports/statement-import/types';
 import { parseItauStatementText } from '@/imports/statement-parsers/itau/itau-text-parser';
 import { readPdfUriAsBase64 } from '@/imports/pdf-extract/read-pdf-as-base64';
 import type { ExtractPdfTextErrorCode } from '@/imports/pdf-extract/types';
-import { colors, font, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 import { getCreditCard } from '@/services/creditCards';
 import { useConfirmDialog } from '@/providers/ConfirmDialogProvider';
 import { useAppLock } from '@/hooks/useAppLock';
@@ -63,6 +66,9 @@ function pdfExtractErrorMessage(code: ExtractPdfTextErrorCode, fallback: string)
 }
 
 export default function CardImportStatementScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const router = useRouter();
   const { confirm } = useConfirmDialog();
   const { pushLockSuspend } = useAppLock();
@@ -420,7 +426,8 @@ export default function CardImportStatementScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
   center: {
     flex: 1,
     justifyContent: 'center',
@@ -429,32 +436,34 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   statusTitle: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.lg,
     fontWeight: '600',
     textAlign: 'center',
   },
   statusSub: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     textAlign: 'center',
   },
   lockHint: {
-    color: colors.textSubtle,
+    color: c.textSubtle,
     fontSize: font.sm,
     textAlign: 'center',
     lineHeight: 20,
     maxWidth: 320,
   },
   errorTitle: {
-    color: colors.text,
+    color: c.text,
     fontSize: font.lg,
     fontWeight: '600',
   },
   errorText: {
-    color: colors.textMuted,
+    color: c.textMuted,
     fontSize: font.sm,
     textAlign: 'center',
   },
   actions: { width: '100%', gap: spacing.sm, marginTop: spacing.md },
 });
+}
+

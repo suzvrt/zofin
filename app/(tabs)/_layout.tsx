@@ -184,6 +184,10 @@ function AnimatedTabButton({ icon, label, isFocused, onPress }: TabButtonProps) 
 }
 
 export default function TabLayout() {
+  const {
+    theme: { colors },
+  } = useAppTheme();
+
   return (
     <TabQuickEntryProvider>
       <Tabs
@@ -191,6 +195,7 @@ export default function TabLayout() {
         screenOptions={{
           headerShown: false,
           ...tabScreenTransitionOptions,
+          sceneStyle: { backgroundColor: colors.background },
         }}
       >
       <Tabs.Screen name="index" />
