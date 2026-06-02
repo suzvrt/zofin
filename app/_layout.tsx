@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { InteractionManager, View } from 'react-native';
 import { ThemeProvider } from '@react-navigation/native';
+import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -14,6 +15,7 @@ import { seedDefaultCategories } from '@/services/category-services';
 import { buildAppNavigationTheme } from '@/constants/navigationTheme';
 import { jsStackPushOptions, jsStackTabsOptions } from '@/constants/js-stack';
 import { AppStack } from '@/components/navigation/AppStack';
+import { AnimatedSplash } from '@/components/splash/AnimatedSplash';
 import { AppLockGate } from '@/components/app-lock/AppLockGate';
 import { AppLockProvider } from '@/providers/AppLockProvider';
 import { AppThemeProvider, useAppTheme } from '@/providers/AppThemeProvider';
@@ -25,6 +27,12 @@ import { syncPayables } from '@/services/payable-sync';
 import { ensureWealthHistoryInitialized } from '@/services/wealth';
 
 seedDefaultCategories();
+
+// Mantém a splash nativa visível até o bootstrap terminar (ver AnimatedSplash + app-bootstrap).
+// Chamado em escopo de módulo conforme doc oficial (evita esconder cedo demais).
+void SplashScreen.preventAutoHideAsync();
+// `fade` é suportado apenas no iOS no SDK 54; no Android a saída suave vem do AnimatedSplash.
+SplashScreen.setOptions({ duration: 300, fade: true });
 
 export const unstable_settings = {
   anchor: '(tabs)',
@@ -84,6 +92,10 @@ function RootLayoutBody() {
                       name="history"
                       options={{ title: 'Histórico' }}
                     />
+                    <AppStack.Screen
+                      name="purchase-simulator"
+                      options={{ title: 'Simular compra' }}
+                    />
                   </AppStack>
                 </View>
                 <StatusBar style="light" />
@@ -101,6 +113,7 @@ export default function RootLayout() {
   return (
     <AppThemeProvider>
       <RootLayoutBody />
+      <AnimatedSplash />
     </AppThemeProvider>
   );
 }

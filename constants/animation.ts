@@ -27,3 +27,12 @@ export const PRESS = {
   cardScale:   0.975,
   cardOpacity: 0.80,
 };
+
+// Splash de saída (AnimatedSplash) — "respiro" no ícone + fade do overlay
+export const SPLASH = {
+  iconScaleUp:   1.06,
+  iconScaleDown: 0.92,
+  iconInMs:      180,
+  iconOutMs:     260,
+  overlayOutMs:  320,
+};

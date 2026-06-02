@@ -4,14 +4,12 @@ import { MaterialIcons } from '@expo/vector-icons';
 
 import { Card } from '@/components/Card';
 import { DateField } from '@/components/form/DateField';
-import {
-  buildImportSummaryPreview,
-  buildItemInstallmentSchedule,
-} from '@/imports/statement-import/installment-preview';
+import { buildImportSummaryPreview } from '@/imports/statement-import/installment-preview';
+import { computeImportPreviewInvoiceTotal } from '@/imports/statement-import/preview-totals';
 import type { ReviewImportItem } from '@/imports/statement-import/types';
 import { colors, font, spacing } from '@/constants/theme';
-import { formatCompetenceLabel } from '@/utils/billing';
-import { formatCurrency } from '@/utils/format';
+import { formatCompetenceLabel, getStatementDueDateForCompetence } from '@/utils/billing';
+import { formatCurrency, formatFullDate } from '@/utils/format';
 
 type Props = {
   invoiceCompetenceIso: string;
@@ -20,6 +18,7 @@ type Props = {
   invoiceAlreadyPaid: boolean;
   onInvoiceAlreadyPaidChange: (value: boolean) => void;
   items: ReviewImportItem[];
+  dueDay: number;
 };
 
 function isoToCompetence(iso: string): string | null {
@@ -37,26 +36,26 @@ export function ImportReviewSettings({
   invoiceAlreadyPaid,
   onInvoiceAlreadyPaidChange,
   items,
+  dueDay,
 }: Props) {
   const competence = isoToCompetence(invoiceCompetenceIso);
   const competenceLabel = competence
     ? formatCompetenceLabel(competence)
     : '—';
 
+  const dueDateLabel = useMemo(() => {
+    if (!competence || !dueDay) return null;
+    return formatFullDate(getStatementDueDateForCompetence(competence, dueDay));
+  }, [competence, dueDay]);
+
+  const invoiceTotal = useMemo(
+    () => computeImportPreviewInvoiceTotal(items),
+    [items]
+  );
+
   const summary = useMemo(() => {
     if (!competence) return null;
     return buildImportSummaryPreview(items, competence);
-  }, [competence, items]);
-
-  const sampleSchedules = useMemo(() => {
-    if (!competence) return [];
-    const active = items.filter((i) => !i.isDuplicate).slice(0, 3);
-    return active
-      .filter((i) => i.totalInstallments > 1)
-      .map((item) => ({
-        item,
-        schedule: buildItemInstallmentSchedule(item, competence),
-      }));
   }, [competence, items]);
 
   return (
@@ -73,6 +72,19 @@ export function ImportReviewSettings({
         required
         hint="Mês da fatura que você está importando (ex.: Abril/2026)"
       />
+
+      {competence ? (
+        <View style={styles.invoiceMeta}>
+          {dueDateLabel ? (
+            <Text style={styles.invoiceMetaLine}>Vencimento: {dueDateLabel}</Text>
+          ) : null}
+          {invoiceTotal != null ? (
+            <Text style={styles.invoiceMetaLine}>
+              Total da fatura: {formatCurrency(invoiceTotal)}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
 
       <Pressable
         style={styles.paidRow}
@@ -122,26 +134,6 @@ export function ImportReviewSettings({
               Faturas afetadas: {summary.competenceLabels.join(' · ')}
             </Text>
           )}
-
-          {sampleSchedules.length > 0 && (
-            <View style={styles.samples}>
-              <Text style={styles.samplesTitle}>Exemplo de parcelamento</Text>
-              {sampleSchedules.map(({ item, schedule }) => (
-                <View key={item.id} style={styles.sampleItem}>
-                  <Text style={styles.sampleDesc} numberOfLines={1}>
-                    {item.description}
-                  </Text>
-                  {schedule.map((line) => (
-                    <Text key={line.installmentNumber} style={styles.sampleLine}>
-                      {line.installmentNumber}/{item.totalInstallments} ·{' '}
-                      {line.competenceLabel} · {formatCurrency(line.amount)}
-                      {line.isCurrent ? ' (esta fatura)' : line.isFuture ? ' (futura)' : ''}
-                    </Text>
-                  ))}
-                </View>
-              ))}
-            </View>
-          )}
         </View>
       ) : null}
     </Card>
@@ -150,7 +142,6 @@ export function ImportReviewSettings({
 
 const styles = StyleSheet.create({
   card: {
-    marginHorizontal: spacing.md,
     marginBottom: spacing.md,
     gap: spacing.md,
   },
@@ -175,6 +166,14 @@ const styles = StyleSheet.create({
     fontSize: font.sm,
     lineHeight: 18,
   },
+  invoiceMeta: {
+    gap: 2,
+    marginTop: -spacing.xs,
+  },
+  invoiceMetaLine: {
+    color: colors.textMuted,
+    fontSize: font.sm,
+  },
   previewBlock: {
     borderTopWidth: 1,
     borderTopColor: colors.border,
@@ -191,17 +190,4 @@ const styles = StyleSheet.create({
   previewLine: { color: colors.text, fontSize: font.sm },
   previewBold: { fontWeight: '600' },
   previewSub: { color: colors.textSubtle, fontSize: font.sm, marginTop: 4 },
-  samples: { marginTop: spacing.sm, gap: spacing.sm },
-  samplesTitle: {
-    color: colors.textMuted,
-    fontSize: font.sm,
-    fontWeight: '600',
-  },
-  sampleItem: { gap: 2 },
-  sampleDesc: {
-    color: colors.text,
-    fontSize: font.sm,
-    fontWeight: '500',
-  },
-  sampleLine: { color: colors.textSubtle, fontSize: font.sm, paddingLeft: spacing.xs },
 });

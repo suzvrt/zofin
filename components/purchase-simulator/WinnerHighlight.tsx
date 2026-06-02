@@ -1,0 +1,43 @@
+import { MaterialIcons } from '@expo/vector-icons';
+import React from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ScenarioId } from '@/services/purchase-simulator';
+
+import { SCENARIO_LABELS } from './labels';
+
+type Props = {
+  winnerId: ScenarioId;
+  explanation: string;
+};
+
+export function WinnerHighlight({ winnerId, explanation }: Props) {
+  return (
+    <View style={styles.banner}>
+      <View style={styles.iconWrap}>
+        <MaterialIcons name="emoji-events" size={20} color={colors.primary} />
+      </View>
+      <View style={styles.content}>
+        <Text style={styles.title}>{SCENARIO_LABELS[winnerId]}</Text>
+        <Text style={styles.explanation}>{explanation}</Text>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  banner: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.primaryMuted,
+    borderWidth: 1,
+    borderColor: colors.primaryStrong,
+  },
+  iconWrap: { paddingTop: 2 },
+  content: { flex: 1, gap: spacing.xs },
+  title: { color: colors.primary, fontSize: font.lg, fontWeight: '800' },
+  explanation: { color: colors.text, fontSize: font.md, lineHeight: 21 },
+});

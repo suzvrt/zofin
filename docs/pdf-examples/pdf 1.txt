@@ -1,0 +1,150 @@
+Local de Pagamento
+Nome do Beneficiário / CNPJ / CPF / Endereço
+Data do Documento
+Uso do Banco
+Instruções de responsabilidade do beneficiário
+Número do Documento
+Carteira Espécie
+Espécie DOC.
+Quantidade
+Aceite Data do Processamento
+Valor
+Data de Vencimento
+Agência/Código Beneficiário
+Nosso Número
+(=) Valor do Documento
+(-) Descontos/ Abatimentos
+(+) Juros/Multa
+(=) Valor Pago
+Nome do Pagador / CPF / CNPJ / Endereço / Cidade / UF / CEP
+Sacador Avalista:
+Autenticação Mecânica - Ficha de Compensação05/06/2026
+2525/0004842-5
+175/66176511-0
+R$ 122,29
+29/05/2026
+JOÃO DA SILVA SOUZA - 098.765.432-10
+RUA JOAO SIMOES, 93 CASA 8 BRAGUINHA 21752-140 RIO DE JANEIRO RJR$
+05/06/2026
+Esse boleto pode ser pago uma vez, total ou parcialmente, até a próxima fatura. Se você precisar pagar o restante após um
+pagamento parcial, gere um novo boleto pelo App ou Central de Atendimento. O n
+ATE O VENCIMENTO PAGUE EM QUALQUER BANCO OU CORRESPONDENTE NAO BANCARIO. APOS O VENCIMENTO, ACESSE
+ITAU.COM.BR/BOLETOS E PAGUE EM QUALQUER BANCO OU CORRESPONDENTE NAO BANCARIO.
+175
+00295435726/00000000001336457312 DSN
+34191756601765130252750484150003214680000012229341-7Banco Itaú S.A.Nosso Número
+Valor do Documento
+Vencimento
+Autenticação Mecânica
+ITAU UNIBANCO HOLDING S.A. - 60.872.504/0001-23
+PC ALFREDO EGYDIO DE SOUZA ARANúmero do Documento
+Nome do Pagador/CPF/CNPJ
+Nome do Beneficiário/CPF/CNPJ
+Endereço do Beneficiário
+00295435726/00000000001336457312
+JOÃO DA SILVA SOUZA - 098.765.432-10
+ITAU UNIBANCO HOLDING S.A. - 60.872.504/0001-23
+PC ALFREDO EGYDIO DE SOUZA ARA
+66176513
+R$ 122,29
+05/06/2026
+Banco Itaú S.A. 341-7 34191756601765130252750489370003214680000012229recibo do pagador
+JOÃO DA SILVA SOUZA
+RUA JOAO PINHEIRO, 93
+CASA 8 PIEDADE
+20756-100 RIO DE JANEIRO RJSL=
+Resumo da fatura em R$
+Total da fatura anterior 121,58
+Pagamento efetuado em 04/05/2026 -121,58
+Saldo financiado 0,00
+Lançamentos atuais 122,29
+Total desta fatura 122,29Pagamento mínimo:
+R$ 13,42
+Valor em reais % do total financiado
+Valor total financiado R$108,87 100,00%
+Encargos R$ 16,44 -
+IOF R$ 0,68 -
+Total a pagar R$ 125,99 -
+Juros: 15,10% am - 192,20% aa CET: 15,73% am - 491,21% aa
+Parcelas fixas:
+Não disponível
+Com vencimento em:
+05/06/2026
+O total da sua fatura é:
+R$ 122,29Preparamos outra opção de pagamento abaixo, válida até a data de vencimento:
+Limite total de crédito:
+R$ 10.899,00
+Titular JOÃO DA SILVA SOUZA
+Cartão 4705.XXXX.XXXX.7214
+Postagem: 29/05/2026
+Vencimento: 05/06/2026
+Emissão: 29/05/2026
+Previsão próx. Fechamento: 28/06/2026
+Platinum1
+4004 4828
+0800 970 4828PL
+Pagamentos efetuados
+DATA VALOR EM R$
+04/05 PAGAMENTO -121,58
+Total dos pagamentos -121,58
+Lançamentos: compras e saques
+JOÃO DA SILVA SOUZA
+DATA ESTABELECIMENTO VALOR EM R$
+11/11 MP*MERCADOLIVR 07/12 53,36
+01/05 URENTCAR 9,99
+07/05 AmazonPrimeBR 19,90
+Lançamentos no cartão 83,25
+Lançamentos internacionais
+JOÃO DA SILVA SOUZA
+DATA ESTABELECIMENTO US$ R$
+14/05 WWW.MUBI.COM 37,72
+34,90 BRL 7,13
+Dólar de Conversão R$ 5,29
+Total transações inter. em R$ 37,72
+Repasse de IOF em R$ 1,32
+Total lançamentos inter. em R$ 39,04
+Total dos lançamentos atuais 122,29
+Compras parceladas - próximas faturas
+DATA ESTABELECIMENTO VALOR EM R$
+11/11 MP*MERCADOLIVR 08/12 53,36
+Próxima fatura 53,36
+Demais faturas 213,44
+Total para próximas faturas 266,80
+Limites de crédito Valor em R$
+Limite total de crédito 10.899,00
+Limite disponível 10.509,91
+Limite total utilizado 389,09
+Esses são os seus limites na data de fechamento dessa fatura.
+Caso queira consultar informações atualizadas sobre o seu
+limite, consulte nossos canais.
+.
+Encargos cobrados nesta fatura
+Juros do rotativo 15,10 % 0,00
+Juros de mora 1,00 % am 0,00
+Multa por atraso 2,00 % 0,00
+IOF de financiamento (0,38 % + 0,00820 % a.d.) 0,00
+Novo teto de juros do cartão de crédito
+Valor em R$
+Credito Rotativo / Atraso
+Limite máximo de juros 0,00
+Juros e encargos financeiros até o momento 0,00
+% sobre o limite máximo de juros 0,00%
+Os juros e encargos que você irá pagar são os apresentados na
+contratação, e caso ultrapassem o limite máximo, a diferença não
+será cobrada ou será devolvida em fatura. Válido por cada operação
+de parcelamento ou rotativo.
+Fique atento aos encargos para o próximo
+período (05/06 a 04/07)
+Juros Máximos do contrato 15,10 % am 192,20 % aa
+Caso você pague um valor entre o mínimo e o total de sua fatura, o saldo restante será cobrado na próxima fatura com juros e impostos. O
+pagamento do valor total é sempre a melhor opção porque não há cobranças de juros.
+O pagamento obrigatório é composto pelo saldo do crédito rotativo e respectivos encargos incidentes no período (R$0,00), prestações referentes
+a parcelamentos do saldo devedor de períodos anteriores (R$ 0,00) e valor mínimo de novas transações (R$ 13,42). Para entender mais sobre o
+pagamento obrigatório e o pagamento mínimo, acesse seu contrato e a aba “Serviços” no site Itaú Cartões.
+Previsão para o próximo fechamento: 28/06/2026.
+Simulação de Compras parc. c/ juros e
+Crediário (próximo período)
+Limite de crédito 10.899,00
+Juros da compra parcelada 5,99 % am 82,88 % aa
+Ao contratar esse produto, você declara que o pagamento dos
+valores devidos não compromete sua renda mínima existencial.1

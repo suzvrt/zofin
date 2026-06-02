@@ -1,12 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import {
-  FlatList,
-  ListRenderItem,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Stack } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -14,6 +7,9 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { ScreenContainer } from '@/components/navigation/ScreenContainer';
 import { StackHeaderButton } from '@/components/navigation/StackHeaderButton';
 import { Button } from '@/components/Button';
+import { GroupedListCard } from '@/components/list/GroupedListCard';
+import { GroupedListSection } from '@/components/list/GroupedListSection';
+import { ListSectionHeader } from '@/components/list/ListSectionHeader';
 import { ImportReviewRow } from '@/components/statement-import/ImportReviewRow';
 import { ImportReviewSettings } from '@/components/statement-import/ImportReviewSettings';
 import { refreshDuplicateFlags } from '@/imports/statement-import/deduplication';
@@ -34,6 +30,19 @@ function defaultCompetenceIso(): string {
   return new Date(now.getFullYear(), now.getMonth(), 1, 12, 0, 0).toISOString();
 }
 
+function suggestedCompetenceToIso(competence: string): string {
+  const [y, m] = competence.split('-').map(Number);
+  return new Date(y, m - 1, 1, 12, 0, 0).toISOString();
+}
+
+function initialCompetenceIso(): string {
+  const session = getStatementImportSession();
+  if (session?.suggestedCompetence) {
+    return suggestedCompetenceToIso(session.suggestedCompetence);
+  }
+  return defaultCompetenceIso();
+}
+
 function isoToCompetence(iso: string): string | null {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
@@ -50,14 +59,16 @@ export default function CardImportReviewScreen() {
   const [items, setItems] = useState<ReviewImportItem[]>(
     () => initialSession?.items ?? []
   );
-  const [invoiceCompetenceIso, setInvoiceCompetenceIso] = useState(defaultCompetenceIso);
+  const [invoiceCompetenceIso, setInvoiceCompetenceIso] = useState(initialCompetenceIso);
   const [invoiceAlreadyPaid, setInvoiceAlreadyPaid] = useState(false);
   const [competenceError, setCompetenceError] = useState<string | undefined>();
   const [confirming, setConfirming] = useState(false);
 
   const card =
     cardId && !isNaN(cardId) ? getCreditCard(cardId) : null;
-  const fileName = initialSession?.fileName ?? 'fatura.csv';
+  const fileName = initialSession?.fileName ?? 'fatura';
+  const coverageWarning = initialSession?.coverageWarning;
+  const bankLabel = initialSession?.bankId === 'itau' ? 'PDF Itaú' : 'CSV';
 
   const invoiceCompetence = useMemo(
     () => isoToCompetence(invoiceCompetenceIso),
@@ -117,14 +128,23 @@ export default function CardImportReviewScreen() {
       return;
     }
 
+    const hasPaymentLines = items.some(
+      (i) => !i.excluded && !i.isDuplicate && i.entryKind === 'payment'
+    );
     const paidNote = invoiceAlreadyPaid
       ? '\n\nA fatura desta competência será marcada como paga, sem débito em conta.'
       : '';
+    const paymentNote =
+      hasPaymentLines && invoiceAlreadyPaid
+        ? '\n\nHá pagamentos na lista e a opção “fatura quitada” está ativa — verifique duplicidade.'
+        : '';
 
     confirm({
       title: 'Confirmar importação',
-      message: `Importar ${counts.importable} compra(s) na fatura ${competence} do cartão ${card.name}?${paidNote}\n\nEsta ação não pode ser desfeita em lote.`,
+      message: `Importar ${counts.importable} lançamento(s) na fatura ${competence} do cartão ${card.name}?${paidNote}${paymentNote}\n\nEsta ação não pode ser desfeita em lote.`,
       confirmLabel: 'Importar',
+      icon: 'import',
+      destructive: false,
       onConfirm: () => {
         setConfirming(true);
         try {
@@ -154,7 +174,7 @@ export default function CardImportReviewScreen() {
             message: parts.join(' · ') || 'Nenhuma transação importada.',
             variant: result.imported > 0 ? 'success' : 'info',
             onDismiss: () =>
-              router.replace({
+              router.dismissTo({
                 pathname: '/card/[id]',
                 params: { id: String(cardId) },
               }),
@@ -172,19 +192,7 @@ export default function CardImportReviewScreen() {
     });
   }
 
-  const renderItem: ListRenderItem<ReviewImportItem> = useCallback(
-    ({ item }) => (
-      <ImportReviewRow
-        item={item}
-        invoiceCompetence={invoiceCompetence}
-        onChange={(patch) => updateItem(item.id, patch)}
-        onRemove={() => removeItem(item.id)}
-      />
-    ),
-    [invoiceCompetence, removeItem, updateItem]
-  );
-
-  const listHeader = useMemo(
+  const scrollBody = useMemo(
     () => (
       <>
         <View style={styles.summary}>
@@ -194,11 +202,20 @@ export default function CardImportReviewScreen() {
           <Text style={styles.summaryMeta}>
             {counts.importable} para importar
             {counts.duplicates > 0 ? ` · ${counts.duplicates} duplicata(s)` : ''}
+            {' · '}
+            {bankLabel}
           </Text>
           <Text style={styles.summaryHint}>
             Toque em um item para editar. Nada é salvo até você confirmar.
           </Text>
         </View>
+
+        {coverageWarning ? (
+          <View style={styles.coverageBanner}>
+            <MaterialIcons name="warning-amber" size={20} color={colors.warning} />
+            <Text style={styles.coverageText}>{coverageWarning}</Text>
+          </View>
+        ) : null}
 
         <ImportReviewSettings
           invoiceCompetenceIso={invoiceCompetenceIso}
@@ -210,19 +227,44 @@ export default function CardImportReviewScreen() {
           invoiceAlreadyPaid={invoiceAlreadyPaid}
           onInvoiceAlreadyPaidChange={setInvoiceAlreadyPaid}
           items={items}
+          dueDay={card?.dueDay ?? 1}
         />
 
-        <Text style={styles.listSection}>Transações do CSV</Text>
+        <GroupedListSection loose style={styles.transactionsSection}>
+          <ListSectionHeader
+            title="Transações da fatura"
+            count={items.length}
+            nested
+          />
+          <GroupedListCard>
+            {items.map((item, index) => (
+              <ImportReviewRow
+                key={item.id}
+                item={item}
+                isFirst={index === 0}
+                invoiceCompetence={invoiceCompetence}
+                onChange={(patch) => updateItem(item.id, patch)}
+                onRemove={() => removeItem(item.id)}
+              />
+            ))}
+          </GroupedListCard>
+        </GroupedListSection>
       </>
     ),
     [
       competenceError,
       counts.duplicates,
       counts.importable,
+      coverageWarning,
       fileName,
+      bankLabel,
+      card?.dueDay,
       invoiceAlreadyPaid,
       invoiceCompetenceIso,
+      invoiceCompetence,
       items,
+      removeItem,
+      updateItem,
     ]
   );
 
@@ -258,13 +300,12 @@ export default function CardImportReviewScreen() {
         }}
       />
       <ScreenContainer>
-      <FlatList
-        data={items}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.list}
-        ListHeaderComponent={listHeader}
-        renderItem={renderItem}
-      />
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        keyboardShouldPersistTaps="handled"
+      >
+        {scrollBody}
+      </ScrollView>
 
       <View style={styles.footer}>
         <Button
@@ -281,9 +322,13 @@ export default function CardImportReviewScreen() {
 }
 
 const styles = StyleSheet.create({
-  summary: {
+  scroll: {
     paddingHorizontal: spacing.md,
-    paddingBottom: spacing.sm,
+    paddingBottom: 152,
+    gap: spacing.sm,
+  },
+  summary: {
+    paddingBottom: spacing.xs,
     gap: 4,
   },
   summaryFile: {
@@ -293,16 +338,25 @@ const styles = StyleSheet.create({
   },
   summaryMeta: { color: colors.textMuted, fontSize: font.sm },
   summaryHint: { color: colors.textSubtle, fontSize: font.sm },
-  listSection: {
-    color: colors.textMuted,
-    fontSize: font.sm,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    marginHorizontal: spacing.md,
+  coverageBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
     marginBottom: spacing.sm,
+    padding: spacing.sm,
+    borderRadius: 8,
+    backgroundColor: `${colors.warning}18`,
+    borderWidth: 1,
+    borderColor: `${colors.warning}44`,
   },
-  list: { paddingBottom: 120 },
+  coverageText: {
+    flex: 1,
+    color: colors.text,
+    fontSize: font.sm,
+  },
+  transactionsSection: {
+    marginBottom: 0,
+  },
   footer: {
     position: 'absolute',
     left: 0,

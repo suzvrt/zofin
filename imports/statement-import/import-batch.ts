@@ -1,4 +1,5 @@
 import { createStatementImportPurchase } from '@/services/creditTransactions';
+import { createStatementImportPayment } from '@/services/statements/create-statement-import-payment';
 import { markInvoicePaidHistorically } from '@/services/invoices';
 import { createStatement } from '@/services/statements';
 import type {
@@ -25,6 +26,30 @@ export function importReviewItems(
   for (const item of items) {
     if (item.excluded) {
       result.skippedExcluded += 1;
+      continue;
+    }
+
+    if (item.entryKind === 'payment') {
+      if (item.amount >= 0) {
+        result.errors.push({
+          itemId: item.id,
+          message: 'Pagamento deve ter valor negativo.',
+        });
+        continue;
+      }
+      try {
+        createStatementImportPayment({
+          creditCardId,
+          paymentDate: item.purchaseDate,
+          amount: item.amount,
+        });
+        result.imported += 1;
+      } catch (e) {
+        result.errors.push({
+          itemId: item.id,
+          message: e instanceof Error ? e.message : 'Erro ao registrar pagamento.',
+        });
+      }
       continue;
     }
 

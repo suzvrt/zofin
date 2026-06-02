@@ -1,6 +1,7 @@
 import type { CsvParser } from '@/imports/csv-parsers/types';
 import { parseBrCurrency } from '@/imports/csv-parsers/parse-br-currency';
 import { parseInstallmentLabel } from '@/imports/csv-parsers/parse-installment';
+import { isStatementPaymentDescription } from '@/imports/statement-import/payment-detection';
 import type { ParsedStatementEntry, ParseStatementResult } from '@/imports/statement-import/types';
 import { parseDateBr } from '@/utils/parse';
 
@@ -71,12 +72,26 @@ function parseXpRow(line: string, lineNumber: number): ParsedStatementEntry | nu
   if (!purchaseDate) return null;
 
   const amount = parseBrCurrency(amountRaw);
-  if (amount == null || amount <= 0) return null;
+  if (amount == null || amount === 0) return null;
 
   const description = descriptionRaw.trim();
   if (!description) return null;
 
   const { currentInstallment, totalInstallments } = parseInstallmentLabel(installmentRaw);
+
+  if (isStatementPaymentDescription(description)) {
+    return {
+      lineNumber,
+      purchaseDate,
+      description,
+      amount,
+      currentInstallment: 1,
+      totalInstallments: 1,
+      entryKind: 'payment',
+    };
+  }
+
+  if (amount <= 0) return null;
 
   return {
     lineNumber,

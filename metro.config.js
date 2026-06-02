@@ -3,6 +3,10 @@ const path = require('path');
 
 const config = getDefaultConfig(__dirname);
 
+if (!config.resolver.sourceExts.includes('mjs')) {
+  config.resolver.sourceExts.push('mjs');
+}
+
 // @gorhom/bottom-sheet v5 sets "react-native": "src/index.ts" which makes Metro
 // try to compile TypeScript source from node_modules. Metro fails to resolve
 // .tsx extensions inside that path. Force it to use the pre-compiled output instead.

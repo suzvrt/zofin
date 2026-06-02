@@ -1,5 +1,25 @@
 /** Identificador do banco/instituição para parsers de fatura. */
-export type StatementBankId = 'xp';
+export type StatementBankId = 'xp' | 'itau';
+
+export type StatementEntryKind =
+  | 'purchase'
+  | 'international'
+  | 'iof'
+  | 'payment'
+  | 'fee';
+
+/** Metadados extraídos da fatura Itaú (PDF/texto). */
+export type ItauStatementMetadata = {
+  vencimento: string | null;
+  suggestedCompetence: string | null;
+  totalLancamentosAtuais: number | null;
+  totalPagamentos: number | null;
+  totalDestaFatura: number | null;
+  subtotalCartao: number | null;
+  subtotalInternacional: number | null;
+  coverageRatio: number | null;
+  paymentCoverageRatio: number | null;
+};
 
 /** Entrada parseada antes da normalização para revisão. */
 export type ParsedStatementEntry = {
@@ -9,6 +29,7 @@ export type ParsedStatementEntry = {
   amount: number;
   currentInstallment: number;
   totalInstallments: number;
+  entryKind?: StatementEntryKind;
 };
 
 export type ParseStatementResult = {
@@ -16,6 +37,7 @@ export type ParseStatementResult = {
   entries: ParsedStatementEntry[];
   skippedLines: number;
   warnings: string[];
+  metadata?: ItauStatementMetadata;
 };
 
 /** Item editável na tela de revisão (antes de persistir). */
@@ -31,6 +53,7 @@ export type ReviewImportItem = {
   categoryId: number | null;
   excluded: boolean;
   isDuplicate: boolean;
+  entryKind?: StatementEntryKind;
 };
 
 export type StatementImportSession = {
@@ -38,6 +61,9 @@ export type StatementImportSession = {
   bankId: StatementBankId;
   fileName: string;
   items: ReviewImportItem[];
+  suggestedCompetence?: string;
+  parseMetadata?: ItauStatementMetadata;
+  coverageWarning?: string;
 };
 
 export type StatementImportOptions = {

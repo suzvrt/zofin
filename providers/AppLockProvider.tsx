@@ -7,8 +7,8 @@ import React, {
   useState,
 } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
-import * as SplashScreen from 'expo-splash-screen';
 
+import { markAppReady } from '@/services/app-bootstrap';
 import {
   authenticateBiometricStrict,
   clearPinStorage,
@@ -38,6 +38,8 @@ export type AppLockContextValue = {
   enableLock: (pin: string) => Promise<{ ok: boolean; error?: string }>;
   disableLock: (pin: string) => Promise<boolean>;
   runSuspended: <T>(fn: () => Promise<T>) => Promise<T>;
+  /** Mantém o app desbloqueado até chamar o retorno (fluxos com seletor de arquivo / PDF). */
+  pushLockSuspend: () => () => void;
   refreshLockState: () => void;
   reconcileAfterBackup: () => Promise<boolean>;
 };
@@ -115,12 +117,6 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
 
     void (async () => {
-      try {
-        await SplashScreen.preventAutoHideAsync();
-      } catch {
-        /* splash may already be hidden */
-      }
-
       if (!isAppLockPlatformSupported()) {
         if (getAppLockEnabled()) setAppLockEnabled(false);
         if (!cancelled) {
@@ -154,11 +150,8 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
 
       if (!cancelled) setBootstrapped(true);
 
-      try {
-        await SplashScreen.hideAsync();
-      } catch {
-        /* ignore */
-      }
+      // Estado de bloqueio resolvido: libera a splash animada para sair.
+      markAppReady();
     })();
 
     return () => {
@@ -186,6 +179,7 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
         (prev === 'active' || prev === 'inactive')
       ) {
         wentToBackgroundRef.current = true;
+        if (suspendDepthRef.current > 0) return;
         setPhase('locked');
         return;
       }
@@ -285,6 +279,13 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const pushLockSuspend = useCallback(() => {
+    suspendDepthRef.current += 1;
+    return () => {
+      suspendDepthRef.current = Math.max(0, suspendDepthRef.current - 1);
+    };
+  }, []);
+
   const value = useMemo(
     () => ({
       phase,
@@ -296,6 +297,7 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
       enableLock,
       disableLock,
       runSuspended,
+      pushLockSuspend,
       refreshLockState,
       reconcileAfterBackup,
     }),
@@ -308,6 +310,7 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
       enableLock,
       disableLock,
       runSuspended,
+      pushLockSuspend,
       refreshLockState,
       reconcileAfterBackup,
     ]

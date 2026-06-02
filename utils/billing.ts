@@ -63,6 +63,22 @@ export function getStatementDueDateForCompetence(
   return new Date(year, month - 1, actualDay, 12, 0, 0).toISOString();
 }
 
+/** Competência (YYYY-MM) da fatura cujo vencimento cai em `dueDate` no `dueDay` do cartão. */
+export function getCompetenceForStatementDueDate(
+  dueDate: Date,
+  dueDay: number
+): string {
+  const year = dueDate.getFullYear();
+  const month = dueDate.getMonth() + 1;
+  const actualDueDay = dueDate.getDate();
+
+  if (actualDueDay === clampDay(year, month, dueDay)) {
+    return formatCompetence(year, month);
+  }
+
+  return formatCompetence(year, month);
+}
+
 /** Due date ISO for an invoice competence (ciclo de compras manuais). */
 export function getDueDateForCompetence(
   competence: string,

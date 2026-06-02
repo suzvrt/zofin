@@ -72,7 +72,7 @@ Roadmap futuro (V2/V3 do reposicionamento): [`ROADMAP-V2-V3.md`](./ROADMAP-V2-V3
 | Faturas | Uma por **competência** (mês de fechamento). Status: Aberta → Fechada → Paga. **Pagar** debita a conta vinculada. Toque abre a fatura; longo pressionar exclui. |
 | Compras e parcelas | Todas as compras do cartão. Toque = categorizar; longo = excluir. Paginação incremental. |
 | **+** | Nova compra/parcelamento (cartão já fixo). |
-| Importar CSV | Importação de fatura (ex.: XP) → revisão antes de gravar. |
+| Importar fatura | **CSV (XP)** ou **PDF (Itaú)** — seleção de arquivo, revisão e confirmação antes de gravar. PDF: senha digitada a cada importação (não é salva). |
 
 **Cadastro — campos que importam**
 
@@ -81,7 +81,7 @@ Roadmap futuro (V2/V3 do reposicionamento): [`ROADMAP-V2-V3.md`](./ROADMAP-V2-V3
 
 **Excluir cartão:** só se não houver faturas em aberto com lançamentos.
 
-**Atalhos:** Detalhe do cartão · Fatura · Importar CSV · Contas a pagar (via pagamento).
+**Atalhos:** Detalhe do cartão · Fatura · Importar fatura (CSV/PDF) · Contas a pagar (via pagamento).
 
 **Atenção:** compras entram nos gastos/análises pela **competência da fatura**, não pela data de pagamento. Limite usado só considera faturas ainda não pagas.
 

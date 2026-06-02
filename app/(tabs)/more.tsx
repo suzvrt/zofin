@@ -62,6 +62,12 @@ const TOOLS: MenuItem[] = [
     route: '/cycle-scenario',
   },
   {
+    icon: 'shopping-cart-checkout',
+    title: 'Simular compra',
+    subtitle: 'À vista vs. parcelado, com rendimento do dinheiro',
+    route: '/purchase-simulator',
+  },
+  {
     icon: 'settings',
     title: 'Configurações',
     subtitle: 'Preferências do aplicativo',

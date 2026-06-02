@@ -1,4 +1,5 @@
 import { getCsvParser } from '@/imports/csv-parsers';
+import { buildCoverageWarning } from '@/imports/statement-parsers/itau/itau-metadata';
 import { findDuplicateLineNumbers } from '@/imports/statement-import/deduplication';
 import { entriesToReviewItems } from '@/imports/statement-import/normalize';
 import type {
@@ -19,10 +20,48 @@ export type BuildImportSessionInput = {
   rawCsv: string;
 };
 
+export type BuildImportSessionFromParseInput = {
+  creditCardId: number;
+  bankId: StatementBankId;
+  fileName: string;
+  parse: ParseStatementResult;
+};
+
 export type BuildImportSessionResult = {
   session: StatementImportSession;
   parse: ParseStatementResult;
 };
+
+/** Resultado parseado → sessão de revisão (com duplicatas marcadas). */
+export function buildImportSessionFromParse(
+  input: BuildImportSessionFromParseInput
+): BuildImportSessionResult {
+  const duplicateLines = findDuplicateLineNumbers(
+    input.creditCardId,
+    input.parse.entries
+  );
+
+  const items = entriesToReviewItems(input.parse.entries, duplicateLines);
+
+  const coverageWarning =
+    input.parse.metadata != null
+      ? buildCoverageWarning(input.parse.metadata)
+      : undefined;
+
+  const session: StatementImportSession = {
+    creditCardId: input.creditCardId,
+    bankId: input.bankId,
+    fileName: input.fileName,
+    items,
+    suggestedCompetence: input.parse.metadata?.suggestedCompetence ?? undefined,
+    parseMetadata: input.parse.metadata,
+    coverageWarning,
+  };
+
+  setStatementImportSession(session);
+
+  return { session, parse: input.parse };
+}
 
 /** raw CSV → parsed entries → review items (com duplicatas marcadas). */
 export function buildImportSession(
@@ -30,24 +69,12 @@ export function buildImportSession(
 ): BuildImportSessionResult {
   const parser = getCsvParser(input.bankId);
   const parse = parser.parse(input.rawCsv);
-
-  const duplicateLines = findDuplicateLineNumbers(
-    input.creditCardId,
-    parse.entries
-  );
-
-  const items = entriesToReviewItems(parse.entries, duplicateLines);
-
-  const session: StatementImportSession = {
+  return buildImportSessionFromParse({
     creditCardId: input.creditCardId,
     bankId: input.bankId,
     fileName: input.fileName,
-    items,
-  };
-
-  setStatementImportSession(session);
-
-  return { session, parse };
+    parse,
+  });
 }
 
 export function startImportSession(session: StatementImportSession): void {

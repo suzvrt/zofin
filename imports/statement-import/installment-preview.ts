@@ -3,6 +3,7 @@ import {
   formatCompetenceLabel,
   splitInstallmentAmounts,
 } from '@/utils/billing';
+import { isStatementPaymentLine } from '@/imports/statement-import/payment-detection';
 import type { ReviewImportItem } from '@/imports/statement-import/types';
 
 export type InstallmentScheduleLine = {
@@ -58,7 +59,9 @@ export function buildImportSummaryPreview(
   items: ReviewImportItem[],
   anchorCompetence: string
 ): ImportSummaryPreview {
-  const active = items.filter((i) => !i.excluded && !i.isDuplicate);
+  const active = items.filter(
+    (i) => !i.excluded && !i.isDuplicate && !isStatementPaymentLine(i)
+  );
   let parcelledCount = 0;
   let installmentOnlyCount = 0;
   let futureInstallmentLines = 0;

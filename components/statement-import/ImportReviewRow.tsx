@@ -4,22 +4,34 @@ import { MaterialIcons } from '@expo/vector-icons';
 
 import { CategoryPicker } from '@/components/CategoryPicker';
 import { CurrencyInput } from '@/components/CurrencyInput';
-import { Card } from '@/components/Card';
 import { DateField } from '@/components/form/DateField';
 import { FormField } from '@/components/form/FormField';
 import { formStyles } from '@/components/form/form-styles';
+import { GroupedListItem } from '@/components/list/GroupedListItem';
+import { GroupedListRow } from '@/components/list/GroupedListRow';
 import {
   buildItemInstallmentSchedule,
   totalPurchaseAmount,
 } from '@/imports/statement-import/installment-preview';
-import type { ReviewImportItem } from '@/imports/statement-import/types';
+import type {
+  ReviewImportItem,
+  StatementEntryKind,
+} from '@/imports/statement-import/types';
 import { colors, font, spacing } from '@/constants/theme';
 import { currencyToCents } from '@/utils/currency';
 import { formatCurrency, formatDate } from '@/utils/format';
 
+const ENTRY_KIND_LABEL: Partial<Record<StatementEntryKind, string>> = {
+  payment: 'Pagamento',
+  international: 'Internacional',
+  iof: 'IOF',
+  fee: 'Encargo',
+};
+
 type Props = {
   item: ReviewImportItem;
   invoiceCompetence: string | null;
+  isFirst?: boolean;
   onChange: (patch: Partial<ReviewImportItem>) => void;
   onRemove: () => void;
 };
@@ -27,6 +39,7 @@ type Props = {
 export function ImportReviewRow({
   item,
   invoiceCompetence,
+  isFirst = false,
   onChange,
   onRemove,
 }: Props) {
@@ -45,56 +58,55 @@ export function ImportReviewRow({
     return buildItemInstallmentSchedule(item, invoiceCompetence);
   }, [invoiceCompetence, item]);
 
+  const subtitleParts: string[] = [];
+  if (item.totalInstallments > 1) {
+    subtitleParts.push(`Total da compra: ${formatCurrency(totalPreview)}`);
+  }
+  if (schedule && schedule.length > 1) {
+    const future = schedule
+      .filter((l) => l.isFuture)
+      .map((l) => l.competenceLabel)
+      .join(', ');
+    if (future) subtitleParts.push(`Futuras: ${future}`);
+  }
+  if (item.entryKind && item.entryKind !== 'purchase') {
+    subtitleParts.push(ENTRY_KIND_LABEL[item.entryKind] ?? item.entryKind);
+  }
+  if (item.isDuplicate) {
+    subtitleParts.push('Possível duplicata');
+  }
+
   return (
-    <Card
+    <View
       style={[
-        styles.card,
-        item.isDuplicate && styles.cardDuplicate,
-        item.excluded && styles.cardExcluded,
+        item.isDuplicate && styles.duplicateRow,
+        item.excluded && styles.excludedRow,
       ]}
     >
-      <Pressable
+      <GroupedListItem
+        isFirst={isFirst}
         onPress={() => setExpanded((e) => !e)}
-        style={styles.header}
         accessibilityRole="button"
+        accessibilityHint="Toque para editar o lançamento"
       >
-        <View style={styles.headerMain}>
-          <Text style={styles.title} numberOfLines={2}>
-            {item.description}
-          </Text>
-          <Text style={styles.meta}>
-            {formatDate(item.purchaseDate)} · {parcelLabel} ·{' '}
-            {formatCurrency(item.amount)}
-          </Text>
-          {item.totalInstallments > 1 && (
-            <Text style={styles.metaSub}>
-              Total estimado da compra: {formatCurrency(totalPreview)}
-            </Text>
-          )}
-          {schedule && schedule.length > 1 && (
-            <Text style={styles.metaSub}>
-              Futuras:{' '}
-              {schedule
-                .filter((l) => l.isFuture)
-                .map((l) => l.competenceLabel)
-                .join(', ')}
-            </Text>
-          )}
-          {item.isDuplicate && (
-            <View style={styles.badgeRow}>
+        <GroupedListRow
+          title={item.description}
+          meta={`${formatDate(item.purchaseDate)} · ${parcelLabel}`}
+          subtitle={subtitleParts.length > 0 ? subtitleParts.join(' · ') : undefined}
+          amount={formatCurrency(item.amount)}
+          amountColor={item.isDuplicate ? colors.textMuted : undefined}
+          showLeadingIcon={false}
+          interactive
+          subtitleStyle={item.isDuplicate ? styles.duplicateSubtitle : undefined}
+          trailing={
+            item.isDuplicate ? (
               <MaterialIcons name="warning" size={16} color={colors.expense} />
-              <Text style={styles.duplicateText}>Possível duplicata</Text>
-            </View>
-          )}
-        </View>
-        <MaterialIcons
-          name={expanded ? 'expand-less' : 'expand-more'}
-          size={24}
-          color={colors.textMuted}
+            ) : undefined
+          }
         />
-      </Pressable>
+      </GroupedListItem>
 
-      {expanded && (
+      {expanded ? (
         <View style={styles.editBlock}>
           <FormField label="Descrição">
             <TextInput
@@ -150,7 +162,7 @@ export function ImportReviewRow({
             </FormField>
           </View>
 
-          {schedule && schedule.length > 0 && (
+          {schedule && schedule.length > 0 ? (
             <View style={styles.scheduleBox}>
               <Text style={styles.scheduleTitle}>Parcelas nesta importação</Text>
               {schedule.map((line) => (
@@ -161,7 +173,7 @@ export function ImportReviewRow({
                 </Text>
               ))}
             </View>
-          )}
+          ) : null}
 
           <CategoryPicker
             value={item.categoryId}
@@ -174,49 +186,29 @@ export function ImportReviewRow({
             <Text style={styles.removeLabel}>Remover da importação</Text>
           </Pressable>
         </View>
-      )}
-    </Card>
+      ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    marginBottom: spacing.sm,
-    gap: 0,
-    padding: spacing.md,
+  duplicateRow: {
+    backgroundColor: `${colors.expense}08`,
   },
-  cardDuplicate: {
-    borderColor: `${colors.expense}55`,
-    borderWidth: 1,
-  },
-  cardExcluded: {
+  excludedRow: {
     opacity: 0.35,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-  },
-  headerMain: { flex: 1, gap: 4 },
-  title: {
-    color: colors.text,
-    fontSize: font.md,
-    fontWeight: '600',
-  },
-  meta: { color: colors.textMuted, fontSize: font.sm },
-  metaSub: { color: colors.textSubtle, fontSize: font.sm },
-  badgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 4,
-  },
-  duplicateText: {
+  duplicateSubtitle: {
     color: colors.expense,
-    fontSize: font.sm,
-    fontWeight: '500',
   },
-  editBlock: { marginTop: spacing.md, gap: spacing.md },
+  editBlock: {
+    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    marginTop: spacing.xs,
+  },
   installmentRow: { flexDirection: 'row', gap: spacing.sm },
   flex1: { flex: 1 },
   scheduleBox: {

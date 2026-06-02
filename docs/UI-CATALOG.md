@@ -15,8 +15,8 @@ Objetivo: uma única implementação por propósito. Não duplicar padrões visu
 | Botão no header da stack | **Sempre** `StackHeaderButton` com `edge="trailing"` ou `"leading"` |
 | Editar conta / cartão | Abrir `AccountFormSheet` / `CreditCardFormSheet` **na tela atual** — não criar tab oculta |
 | Cores, espaçamento, radius | Importar de `constants/theme.ts` — não hardcodar hex |
-| Bottom sheet de formulário | `AppBottomSheet` + `FormField` + `FormInput` + `Button` |
-| Confirmação destrutiva | `useConfirmDialog()` — não `Alert.alert` |
+| Bottom sheet de formulário | `AppBottomSheet` + conteúdo em `View` com `padding: spacing.lg` (ver abaixo) + `FormField` + `FormInput` + `Button` |
+| Confirmação / alerta | `useConfirmDialog()` — não `Alert.alert`; ver ícones abaixo |
 | Feedback tátil em listas | `haptic` de `utils/haptics.ts` |
 | Filtro com carga SQLite pesada | Atualizar estado do chip **antes** da query — `runOptimisticFilterReload` ou `useOptimisticSelection` |
 | Container de tela (stack) | `ScreenContainer` + `useGlassScreen()` |
@@ -73,6 +73,8 @@ Ao customizar `sceneStyleInterpolator`, **opacidade em `progress` ±1 deve ser 0
 | `/account/[id]` | `app/account/[id].tsx` | Detalhe conta |
 | `/card/[id]` | `app/card/[id].tsx` | Detalhe cartão |
 | `/card/invoice/[id]` | `app/card/invoice/[id].tsx` | Detalhe fatura |
+| `/card/import-statement` | `app/card/import-statement.tsx` | Importar CSV ou PDF |
+| `/card/import-review` | `app/card/import-review.tsx` | Revisar antes de gravar |
 | `/transaction/[id]` | `app/transaction/[id].tsx` | Detalhe transação |
 | `/cycle-settings` | `app/cycle-settings.tsx` | Config ciclo |
 | `/cycle-plan` | `app/cycle-plan.tsx` | Planejar ciclo |
@@ -160,11 +162,41 @@ Constantes de layout: `constants/tab-screen-layout.ts`
 | Componente | Path | Quando usar |
 |------------|------|-------------|
 | `AppBottomSheet` | `components/AppBottomSheet.tsx` | Qualquer sheet modal |
+| `PdfPasswordSheet` | `components/statement-import/PdfPasswordSheet.tsx` | Senha de PDF Itaú na importação |
 | `NewTransactionSheet` | `components/NewTransactionSheet.tsx` | Lançamento (gasto/receita/transferência) |
 | `CategorizeTransactionSheet` | `components/CategorizeTransactionSheet.tsx` | Categorizar transação |
 | `AccountFormSheet` | `components/accounts/AccountFormSheet.tsx` | Criar/editar conta |
 | `CreditCardFormSheet` | `components/cards/CreditCardFormSheet.tsx` | Criar/editar cartão |
 | `RedeemInvestmentSheet` | `components/investments/RedeemInvestmentSheet.tsx` | Resgate investimento |
+
+**Conteúdo dentro de `AppBottomSheet`:** o sheet só fornece handle + fundo; **não** aplica padding horizontal. Envolva filhos em um `View` com estilo `sheetContent`:
+
+```tsx
+<View style={{ padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md }}>
+  <Text style={sheetTitle}>Título</Text>
+  {/* FormField, Button, etc. */}
+</View>
+```
+
+Referência: `NewFutureTransactionSheet`, `CreditCardFormSheet`, `PdfPasswordSheet`.
+
+### Diálogos (`AppConfirmDialog` + `useConfirmDialog`)
+
+| Ícone (`icon`) | Uso |
+|----------------|-----|
+| `danger` | Exclusão (`destructive: true` é o padrão de ícone se omitido) |
+| `import` | Confirmar importação de fatura / upload |
+| `info` | Confirmação neutra (padrão se `destructive: false` e sem `icon`) |
+| `success` / `error` | Alertas (`alert({ variant })`) |
+
+```tsx
+confirm({
+  title: 'Confirmar importação',
+  icon: 'import',
+  destructive: false,
+  onConfirm: () => { /* ... */ },
+});
+```
 
 ### Form primitives
 
@@ -191,6 +223,24 @@ Constantes de layout: `constants/tab-screen-layout.ts`
 | `Skeleton` / `TabListSkeleton*` | `components/Skeleton.tsx` | Placeholder de carregamento |
 | `DiscreetPercentBar` | `components/DiscreetPercentBar.tsx` | Barra de uso % (cartão, crédito) |
 | `FAB` | `components/FAB.tsx` | FAB **dentro** de tela stack (não tab bar) |
+
+---
+
+## Splash / inicialização
+
+| Peça | Path | Função |
+|------|------|--------|
+| Splash nativa | `app.json` → plugin `expo-splash-screen` | Fundo `#0F1115` (= `colors.background`) + `splash-icon.png` (`imageWidth: 180`). **Dark-only**: `backgroundColor` e `dark.backgroundColor` iguais |
+| Controle da splash | `app/_layout.tsx` (escopo de módulo) | `preventAutoHideAsync()` + `setOptions({ fade, duration })` (`fade` só iOS) |
+| Overlay animado | `components/splash/AnimatedSplash.tsx` | Espelha a splash nativa, esconde a nativa por baixo e anima a saída (Reanimated + `expo-image`). Montado **fora** de `RootLayoutBody` |
+| Sinal de "pronto" | `services/app-bootstrap.ts` | `markAppReady()` / `subscribeAppReady()`. Quem resolve o boot (ex.: `AppLockProvider`) chama `markAppReady()`; a splash assina e só então sai |
+| Tokens de animação | `constants/animation.ts` → `SPLASH` | Durações/escala do "respiro" + fade |
+
+**Regras:**
+- Cor, ícone e `width` do overlay **devem bater** com `app.json` (senão "pulo"/flash no `hideAsync`). Constante `ICON_WIDTH` no componente espelha `imageWidth`.
+- **Não** chamar `SplashScreen.hideAsync()` em providers — quem controla é o `AnimatedSplash`.
+- Mudança em `app.json` exige **rebuild nativo**; validar splash só em **release build** (Expo Go mostra só o ícone desde o SDK 52).
+- Plano completo: `docs/PLANO-SPLASH-SCREEN.md`.
 
 ---
 
@@ -231,6 +281,33 @@ Constantes de layout: `constants/tab-screen-layout.ts`
 
 ---
 
+## Importação de fatura (`components/statement-import/` + fluxo)
+
+| Peça | Path | Função |
+|------|------|--------|
+| Entrada no cartão | `app/card/[id].tsx` | Botões CSV (XP) e PDF (Itaú) |
+| Seleção de arquivo | `app/card/import-statement.tsx` | `DocumentPicker` + senha PDF |
+| Senha PDF | `components/statement-import/PdfPasswordSheet.tsx` | `AppBottomSheet` + `FormInput` seguro |
+| Extração PDF | `components/pdf-extract/PdfTextExtractWebView.tsx` | WebView oculta + pdf.js (CDN); não usar `pdfjs-dist` no Hermes |
+| Revisão | `app/card/import-review.tsx` | Lista editável antes de gravar |
+| Configurações da revisão | `components/statement-import/ImportReviewSettings.tsx` | Competência, vencimento, total, “fatura paga” |
+| Linha da revisão | `components/statement-import/ImportReviewRow.tsx` | Edição + badge por `entryKind` |
+| Parser / pipeline | `imports/statement-parsers/itau/`, `imports/statement-import/` | Texto → `ReviewImportItem` → SQLite |
+
+**Rotas:** `/card/import-statement?cardId=&bank=&format=` · `/card/import-review?cardId=` · `/card/import-csv` redireciona para `import-statement`.
+
+**Metadados na revisão:** `StatementImportSession.parseMetadata` (Itaú) traz `totalLancamentosAtuais` (só para banner de cobertura), `suggestedCompetence`. **Total exibido na tela** = `computeImportPreviewInvoiceTotal(items)` — soma ao vivo (valor da **parcela** quando parcelado), inclui duplicatas, exclui pagamentos e itens removidos.
+
+**Lista na revisão:** `GroupedListSection` + `ListSectionHeader` + `GroupedListCard` + `ImportReviewRow` (`GroupedListItem` / `GroupedListRow`); `paddingHorizontal: spacing.md` no scroll (como `history.tsx`).
+
+**Pagamentos:** `imports/statement-import/payment-detection.ts` · CSV XP marca `entryKind: 'payment'` quando a descrição indica pagamento de fatura.
+
+**Bloqueio do app:** ao abrir seletor de arquivos o SO manda o app para background. Use `pushLockSuspend()` do `useAppLock()` durante todo o fluxo (picker → senha → leitura PDF), como em `import-statement.tsx` — não basta `runSuspended` só no picker.
+
+**PDF no Android:** texto extraído pode vir “colado” em poucas linhas; o parser normaliza e faz varredura no blob. Requer internet na leitura (scripts pdf.js via CDN).
+
+---
+
 ## Tema e estilo
 
 | Recurso | Path |
@@ -239,7 +316,8 @@ Constantes de layout: `constants/tab-screen-layout.ts`
 | Cores de cartão | `constants/cardColors.ts` |
 | Glass variants | `constants/glass.ts` |
 | Tema navegação | `constants/navigationTheme.ts` |
-| Animações | `constants/animation.ts` |
+| Animações | `constants/animation.ts` (inclui `SPLASH`) |
+| Splash / inicialização | ver seção “Splash / inicialização” |
 | Provider de tema | `providers/AppThemeProvider.tsx` |
 
 **Tokens comuns:** `colors.primary`, `colors.income`, `colors.expense`, `colors.card`, `colors.border`, `colors.inkOnPrimary`, `colors.inkOnDanger`
@@ -257,6 +335,7 @@ Constantes de layout: `constants/tab-screen-layout.ts`
 | `useDeletePayableInstance` | `hooks/useDeletePayableInstance.ts` | Excluir instância recorrente |
 | `useUndoPayablePayment` | `hooks/useUndoPayablePayment.ts` | Desfazer pagamento |
 | `usePressAnimation` | `hooks/usePressAnimation.ts` | Press scale em cards |
+| `useAppLock` | `hooks/useAppLock.ts` | `pushLockSuspend`, `runSuspended` (backup/importação) |
 
 ---
 
@@ -284,7 +363,7 @@ Constantes de layout: `constants/tab-screen-layout.ts`
 | `formatCurrency`, `formatDate`, `formatDateTime` | `utils/format.ts` |
 | `centsToReais`, `reaisToCents` | `utils/currency.ts` |
 | `creditTransactionToCategorizeTarget` | `utils/categorization.ts` |
-| `formatCompetenceLabel` | `utils/billing.ts` |
+| `formatCompetenceLabel`, `getStatementDueDateForCompetence` | `utils/billing.ts` |
 | `parseDay` | `utils/parse.ts` |
 | `haptic` | `utils/haptics.ts` |
 | `buildTransactionsListQuery` | `utils/transactions-list-query.ts` |

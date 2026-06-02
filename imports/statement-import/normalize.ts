@@ -22,5 +22,6 @@ export function entriesToReviewItems(
     categoryId: null,
     excluded: false,
     isDuplicate: duplicateLineNumbers.has(entry.lineNumber),
+    entryKind: entry.entryKind,
   }));
 }

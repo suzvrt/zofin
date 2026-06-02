@@ -16,6 +16,8 @@ type ConfirmRequest = {
   message: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  /** Ícone do diálogo. Padrão: `danger` se `destructive`, senão `info`. */
+  icon?: ConfirmDialogIcon;
   destructive?: boolean;
   onConfirm: () => void;
 };
@@ -57,9 +59,11 @@ export function ConfirmDialogProvider({ children }: { children: React.ReactNode 
   }, []);
 
   const confirm = useCallback((request: ConfirmRequest) => {
+    const icon =
+      request.icon ?? (request.destructive ? 'danger' : 'info');
     setDialog({
       kind: 'confirm',
-      icon: 'danger',
+      icon,
       alertMode: false,
       ...request,
     });

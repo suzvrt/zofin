@@ -18,7 +18,7 @@ import { Button } from '@/components/Button';
 import { SPRING, TIMING } from '@/constants/animation';
 import { colors, font, radius, spacing } from '@/constants/theme';
 
-export type ConfirmDialogIcon = 'danger' | 'success' | 'error' | 'info';
+export type ConfirmDialogIcon = 'danger' | 'success' | 'error' | 'info' | 'import';
 
 export type AppConfirmDialogProps = {
   visible: boolean;
@@ -56,6 +56,11 @@ const ICON_CONFIG: Record<
   },
   info: {
     name: 'info-outline',
+    color: colors.primary,
+    bg: `${colors.primary}22`,
+  },
+  import: {
+    name: 'upload-file',
     color: colors.primary,
     bg: `${colors.primary}22`,
   },

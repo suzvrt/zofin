@@ -299,13 +299,29 @@ export default function CardDetailScreen() {
                 style={styles.actionBtn}
                 onPress={() =>
                   router.push({
-                    pathname: '/card/import-csv',
-                    params: { cardId: String(cardId), bank: 'xp' },
+                    pathname: '/card/import-statement',
+                    params: { cardId: String(cardId), bank: 'xp', format: 'csv' },
                   })
                 }
               >
                 <MaterialIcons name="upload-file" size={18} color={colors.primary} />
-                <Text style={styles.actionBtnText}>Importar fatura CSV</Text>
+                <Text style={styles.actionBtnText}>Importar CSV (XP)</Text>
+              </Pressable>
+              <Pressable
+                style={styles.actionBtn}
+                onPress={() =>
+                  router.push({
+                    pathname: '/card/import-statement',
+                    params: { cardId: String(cardId), bank: 'itau', format: 'pdf' },
+                  })
+                }
+              >
+                <MaterialIcons
+                  name="picture-as-pdf"
+                  size={18}
+                  color={colors.primary}
+                />
+                <Text style={styles.actionBtnText}>Importar PDF (Itaú)</Text>
               </Pressable>
             </View>
 
@@ -541,7 +557,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   heroSub: { color: colors.textMuted, fontSize: font.sm },
-  actionsRow: { marginBottom: spacing.md },
+  actionsRow: { marginBottom: spacing.md, gap: spacing.sm },
   actionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
