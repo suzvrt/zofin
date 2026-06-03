@@ -82,6 +82,7 @@ Ao customizar `sceneStyleInterpolator`, **opacidade em `progress` ±1 deve ser 0
 | `/cycle-plan` | `app/cycle-plan.tsx` | Planejar ciclo |
 | `/budget` | `app/budget.tsx` | Poupança e limites |
 | `/financial-pending` | `app/financial-pending.tsx` | Pendências |
+| `/about` | `app/about.tsx` | Sobre — Pix, autor, versão (entrada: aba Mais) |
 
 Registro da stack: `app/_layout.tsx` · opções JS stack: `constants/js-stack.ts`
 
@@ -272,7 +273,7 @@ confirm({
 | Confirmar importação (revisão) | `app/card/import-review.tsx` | não | `import` |
 | Aviso formato CSV (XP) | `app/card/import-statement.tsx` | não | — (`info`) |
 | Resgatar / vender investimento | `components/investments/RedeemInvestmentSheet.tsx` | não | — (`info`) |
-| Restaurar backup (substitui dados) | `app/settings.tsx` | sim | — (**`danger` / lixeira** — ver auditoria) |
+| Restaurar backup (substitui dados) | `app/settings.tsx` | sim | `info` (botão vermelho, sem lixeira) |
 | Desfazer pagamento | `hooks/useUndoPayablePayment.ts` | sim | — (**lixeira** — não é exclusão) |
 | Desativar ritmo de gastos | `app/budget.tsx` | sim | — (**lixeira** — não é exclusão) |
 | Remover projeção futura | `app/cashflow.tsx`, `app/upcoming-transactions.tsx` | sim | — (**lixeira** — remoção, não delete de entidade) |
@@ -312,7 +313,7 @@ Problema: `destructive: true` sem `icon` força **`delete-outline` + botão verm
 |------|----------------|--------------|
 | Importação fatura (`import-review`) | `icon: 'import'`, `destructive: false` | OK |
 | Formato CSV (`import-statement`) | `destructive` omitido → `info` | OK |
-| Restaurar backup | `destructive: true` → lixeira | `icon: 'info'` ou ícone `warning` futuro; manter botão vermelho se quiser ênfase |
+| Restaurar backup | `icon: 'info'` + `destructive: true` | OK |
 | Desfazer pagamento | `destructive: true` → lixeira | `destructive: false` ou `icon: 'info'`; label “Desfazer” |
 | Desativar ritmo / remover ciclo / remover projeção | `destructive: true` → lixeira | `destructive: false` + `info`, ou `warning` dedicado |
 | Pagar fatura / resgatar investimento | `destructive` omitido | OK (`info`) |
@@ -398,6 +399,8 @@ Ao adicionar `confirm()`, decidir **ícone pela intenção** (excluir vs importa
 | `PlanHeroSection` | Hero disponível |
 | `DailyAllowanceStrip` | Orçamento diário + projeção |
 | `PlanNudgeBanner` | Nudges por severidade |
+| `FinancialPendingBanner` | Aviso compacto de pendências (1 linha + dismiss) |
+| `HomeAlertSlot` | Entrada/saída animada de alertas na home |
 | `PlanCyclePlanLink` | Atalho único “Planejar ciclo” |
 | `UpcomingObligationsSection` | Preview obrigações |
 | `CollapsedBalanceRow` | Saldo secundário |

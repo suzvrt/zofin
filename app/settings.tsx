@@ -168,6 +168,7 @@ export default function SettingsScreen() {
         title: 'Restaurar backup?',
         message: summaryMessage,
         confirmLabel: 'Restaurar',
+        icon: 'info',
         destructive: true,
         onConfirm: () => {
           try {

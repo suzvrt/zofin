@@ -193,6 +193,12 @@ Investimentos **fora do saldo em contas**. Atualiza ao abrir (inclui vencimentos
 | Simular compra | À vista vs. parcelado (com rendimento) |
 | Configurações | Aparência, bloqueio, backup/restauração, notificações |
 
+### Sobre (menu Mais)
+
+| Tela | Função |
+|------|--------|
+| **Sobre o app** | Apoio por Pix (chave copiável), autor, texto do produto, versão |
+
 **QR Code:** no sheet de nova transação ou fluxo Escanear → Revisar lançamento (NFC-e).
 
 ---

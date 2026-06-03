@@ -20,3 +20,11 @@ export const APP_HTTP_USER_AGENT = 'Zofin/1.0 (NFC-e enrichment)';
 
 /** Prefixo de arquivos exportados pelo backup. */
 export const APP_BACKUP_FILE_PREFIX = 'zofin-backup';
+
+/** Sobre o app — tela /about */
+export const APP_AUTHOR_NAME = 'Enzo Suzart Pinto';
+export const APP_PIX_KEY = 'suzart_@outlook.com';
+export const APP_TAGLINE =
+  'Quanto posso gastar com tranquilidade até o fim do meu ciclo?';
+export const APP_ABOUT_BODY =
+  'Finanças pessoais no celular, com foco no seu ciclo. Seus dados ficam no aparelho — não precisa de conta na nuvem para usar.';

@@ -28,11 +28,6 @@ import { ensureNotificationPermissions } from '@/notification-services/notificat
 import { syncPayables } from '@/services/payable-sync';
 import { ensureWealthHistoryInitialized } from '@/services/wealth';
 
-if (__DEV__) {
-  const { clearOnboardingCompleted } = require('@/services/onboarding-settings');
-  clearOnboardingCompleted();
-}
-
 seedDefaultCategories();
 
 // Mantém a splash nativa visível até o bootstrap terminar (ver AnimatedSplash + app-bootstrap).

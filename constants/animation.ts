@@ -36,3 +36,9 @@ export const SPLASH = {
   iconOutMs:     260,
   overlayOutMs:  320,
 };
+
+/** Alertas contextuais na home (pendências, nudges de orçamento). */
+export const HOME_ALERT = {
+  enterMs: 280,
+  springDamping: 20,
+} as const;

@@ -78,6 +78,15 @@ const TOOLS: MenuItem[] = [
   },
 ];
 
+const ABOUT: MenuItem[] = [
+  {
+    icon: 'info-outline',
+    title: 'Sobre o app',
+    subtitle: 'Versão, autor e apoio por Pix',
+    route: '/about',
+  },
+];
+
 export default function MoreScreen() {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -127,6 +136,26 @@ export default function MoreScreen() {
           <ListSectionHeader title="Ferramentas" />
           <GroupedListCard>
             {TOOLS.map((item, index) => (
+              <GroupedListItem
+                key={item.route}
+                variant="menu"
+                isFirst={index === 0}
+                onPress={() => router.push(item.route as never)}
+              >
+                <MenuListRow
+                  icon={item.icon}
+                  title={item.title}
+                  subtitle={item.subtitle}
+                />
+              </GroupedListItem>
+            ))}
+          </GroupedListCard>
+        </GroupedListSection>
+
+        <GroupedListSection>
+          <ListSectionHeader title="Sobre" />
+          <GroupedListCard>
+            {ABOUT.map((item, index) => (
               <GroupedListItem
                 key={item.route}
                 variant="menu"

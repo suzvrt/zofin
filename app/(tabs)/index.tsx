@@ -13,12 +13,16 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { AvailableBreakdownSheet } from '@/components/plan/AvailableBreakdownSheet';
 import { CollapsedBalanceRow } from '@/components/plan/CollapsedBalanceRow';
 import { DailyAllowanceStrip } from '@/components/plan/DailyAllowanceStrip';
+import { FinancialPendingBanner } from '@/components/plan/FinancialPendingBanner';
+import {
+  animateHomeAlertLayout,
+  HomeAlertSlot,
+} from '@/components/plan/HomeAlertSlot';
 import { PlanCyclePlanLink } from '@/components/plan/PlanCyclePlanLink';
 import { PlanNudgeBanner } from '@/components/plan/PlanNudgeBanner';
 import { PlanHeroSection } from '@/components/plan/PlanHeroSection';
 import { UpcomingObligationsSection } from '@/components/plan/UpcomingObligationsSection';
 import { useTabQuickEntryOnCreated } from '@/components/navigation/TabQuickEntry';
-import { SurfaceCard } from '@/components/SurfaceCard';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
 import type { ThemeColors } from '@/constants/theme';
 import { font, spacing } from '@/constants/theme';
@@ -26,7 +30,12 @@ import { useTheme } from '@/hooks/useTheme';
 import { useThemedStyles } from '@/utils/themed-styles';
 import { getCycleForecast } from '@/services/financial-cycle/forecast';
 import { getFinancialCycleDashboard } from '@/services/financial-cycle/dashboard';
-import { getCycleSavingsGoal } from '@/services/financial-settings';
+import {
+  clearHomePendingBannerDismissed,
+  dismissHomePendingBanner,
+  getCycleSavingsGoal,
+  isHomePendingBannerDismissed,
+} from '@/services/financial-settings';
 import { getPrimaryPlanNudge } from '@/services/plan-nudges';
 import type { PlanNudge } from '@/services/plan-nudges';
 import { TabScreenHeader } from '@/components/navigation/TabScreenHeader';
@@ -36,6 +45,7 @@ import { getTabCache, setTabCache } from '@/services/tab-data-cache';
 import { loadHomeTabCache, type HomeTabCache } from '@/services/tab-prefetch';
 import { useMainTabScreenLayout } from '@/hooks/useMainTabScreenLayout';
 import { useTabScreenFocus } from '@/hooks/useTabScreenFocus';
+import { haptic } from '@/utils/haptics';
 import type { DynamicBudgetSnapshot, FinancialCycleDashboard, GoalProgress } from '@/types';
 import type { CycleForecast } from '@/services/financial-cycle/forecast';
 
@@ -65,9 +75,13 @@ export default function PlanHomeScreen() {
   const [pendingMaxStaleness, setPendingMaxStaleness] = useState<
     HomeTabCache['pendingMaxStaleness']
   >(initial?.pendingMaxStaleness ?? null);
-  const [pendingCardDismissed, setPendingCardDismissed] = useState(false);
+  const [pendingCardDismissed, setPendingCardDismissed] = useState(
+    () => isHomePendingBannerDismissed()
+  );
   const [breakdownOpen, setBreakdownOpen] = useState(false);
-  const [primaryNudge, setPrimaryNudge] = useState<PlanNudge | null>(null);
+  const [primaryNudge, setPrimaryNudge] = useState<PlanNudge | null>(() =>
+    initial ? getPrimaryPlanNudge() : null
+  );
 
   const applyHomeCache = useCallback((data: HomeTabCache) => {
     setBalance(data.balance);
@@ -76,7 +90,10 @@ export default function PlanHomeScreen() {
     setGoalProgress(data.goalProgress);
     setForecast(data.forecast);
     setPrimaryNudge(getPrimaryPlanNudge());
-    if (data.pendingCount === 0) setPendingCardDismissed(false);
+    if (data.pendingCount === 0) {
+      setPendingCardDismissed(false);
+      clearHomePendingBannerDismissed();
+    }
     setPendingCount(data.pendingCount);
     setPendingMaxStaleness(data.pendingMaxStaleness);
   }, []);
@@ -94,6 +111,12 @@ export default function PlanHomeScreen() {
   const openCyclePlan = () => router.push('/cycle-plan');
   const openSettings = () => router.push('/settings');
   const openFinancialPendings = () => router.push('/financial-pending');
+  const dismissPendingCard = useCallback(() => {
+    haptic.select();
+    animateHomeAlertLayout();
+    dismissHomePendingBanner();
+    setPendingCardDismissed(true);
+  }, []);
   const showPendingCard = pendingCount > 0 && !pendingCardDismissed;
   const savingsGoal = getCycleSavingsGoal();
 
@@ -153,34 +176,34 @@ export default function PlanHomeScreen() {
           }
         />
 
-        {showPendingCard && (
-          <Pressable onPress={openFinancialPendings}>
-            <SurfaceCard style={styles.pendingCard}>
-              <Text style={styles.pendingTitle}>Pendências financeiras</Text>
-              <Text style={styles.pendingSubtitle}>
-                {pendingCount} atualização{pendingCount > 1 ? 's' : ''} aguardando
-              </Text>
-            </SurfaceCard>
-          </Pressable>
-        )}
-
-        {primaryNudge ? (
-          <PlanNudgeBanner
-            nudge={primaryNudge}
-            onPress={() => {
-              if (
-                primaryNudge.kind === 'pace_high' ||
-                primaryNudge.kind === 'over_budget'
-              ) {
-                router.push('/spending-pace');
-              } else if (primaryNudge.kind === 'cycle_end_soon') {
-                router.push('/cycle-forecast');
-              } else {
-                router.push('/cycle-plan');
-              }
-            }}
+        <HomeAlertSlot visible={showPendingCard}>
+          <FinancialPendingBanner
+            count={pendingCount}
+            maxStaleness={pendingMaxStaleness}
+            onPress={openFinancialPendings}
+            onDismiss={dismissPendingCard}
           />
-        ) : null}
+        </HomeAlertSlot>
+
+        <HomeAlertSlot visible={primaryNudge != null}>
+          {primaryNudge ? (
+            <PlanNudgeBanner
+              nudge={primaryNudge}
+              onPress={() => {
+                if (
+                  primaryNudge.kind === 'pace_high' ||
+                  primaryNudge.kind === 'over_budget'
+                ) {
+                  router.push('/spending-pace');
+                } else if (primaryNudge.kind === 'cycle_end_soon') {
+                  router.push('/cycle-forecast');
+                } else {
+                  router.push('/cycle-plan');
+                }
+              }}
+            />
+          ) : null}
+        </HomeAlertSlot>
 
         <PlanHeroSection
           dashboard={financialCycle}
@@ -260,13 +283,6 @@ function createStyles(c: ThemeColors) {
     fontSize: 10,
     fontWeight: '700',
   },
-  pendingCard: {
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-    gap: spacing.xs,
-  },
-  pendingTitle: { color: c.text, fontSize: font.md, fontWeight: '600' },
-  pendingSubtitle: { color: c.textSubtle, fontSize: font.sm },
   historyLink: {
     flexDirection: 'row',
     alignItems: 'center',

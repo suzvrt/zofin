@@ -10,6 +10,7 @@ const KEYS = {
   cycleType: 'financial_cycle_type',
   customCycleStart: 'financial_cycle_custom_start',
   customCycleEnd: 'financial_cycle_custom_end',
+  homePendingBannerDismissed: 'home_pending_banner_dismissed',
 } as const;
 
 function readKey(key: string): string | null {
@@ -187,4 +188,17 @@ export function getCycleSavingsGoal(): number {
 export function setCycleSavingsGoal(amount: number): void {
   if (amount < 0) throw new Error('Informe um valor válido.');
   writeKey(KEYS.cycleSavingsGoal, amount > 0 ? String(amount) : null);
+}
+
+/** Banner de pendências oculto na home (continua no ícone do header). */
+export function isHomePendingBannerDismissed(): boolean {
+  return readKey(KEYS.homePendingBannerDismissed) === '1';
+}
+
+export function dismissHomePendingBanner(): void {
+  writeKey(KEYS.homePendingBannerDismissed, '1');
+}
+
+export function clearHomePendingBannerDismissed(): void {
+  writeKey(KEYS.homePendingBannerDismissed, null);
 }
