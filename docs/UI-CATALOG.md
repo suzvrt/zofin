@@ -186,21 +186,138 @@ Referência: `NewFutureTransactionSheet`, `CreditCardFormSheet`, `PdfPasswordShe
 
 ### Diálogos (`AppConfirmDialog` + `useConfirmDialog`)
 
-| Ícone (`icon`) | Uso |
-|----------------|-----|
-| `danger` | Exclusão (`destructive: true` é o padrão de ícone se omitido) |
-| `import` | Confirmar importação de fatura / upload |
-| `info` | Confirmação neutra (padrão se `destructive: false` e sem `icon`) |
-| `success` / `error` | Alertas (`alert({ variant })`) |
+**Não usar** `Alert.alert` do React Native. Confirmações e feedback modal passam pelo provider global.
+
+| Peça | Path | Função |
+|------|------|--------|
+| UI do modal | `components/AppConfirmDialog.tsx` | Modal centralizado, ícone, título, mensagem, 1 ou 2 botões |
+| Provider + API | `providers/ConfirmDialogProvider.tsx` | `confirm()` e `alert()`; montado em `app/_layout.tsx` |
+| Hook | `useConfirmDialog()` | Consumir em telas, sheets e hooks de domínio |
+
+#### API
 
 ```tsx
+const { confirm, alert } = useConfirmDialog();
+
+// Confirmação (Cancelar + ação)
+confirm({
+  title: string,
+  message: string,
+  confirmLabel?: string,   // padrão: 'Confirmar'
+  cancelLabel?: string,    // padrão: 'Cancelar'
+  icon?: ConfirmDialogIcon,
+  destructive?: boolean,   // botão principal = variant danger (vermelho)
+  onConfirm: () => void,
+});
+
+// Alerta (só OK)
+alert({
+  title: string,
+  message: string,
+  variant: 'success' | 'error' | 'info',
+  confirmLabel?: string,   // padrão: 'OK'
+  onDismiss?: () => void,
+});
+```
+
+#### Ícones (`ConfirmDialogIcon`)
+
+| `icon` | Material icon | Cor de ênfase | Quando usar |
+|--------|---------------|---------------|-------------|
+| `danger` | `delete-outline` | `colors.expense` | **Exclusão** de dado |
+| `import` | `upload-file` | `colors.primary` | Confirmar importação de fatura / gravar lote |
+| `info` | `info-outline` | `colors.primary` | Confirmação neutra (pagar, resgatar, aviso de formato) |
+| `success` | `check-circle-outline` | `colors.income` | Só via `alert({ variant: 'success' })` |
+| `error` | `error-outline` | `colors.expense` | Só via `alert({ variant: 'error' })` |
+
+**Regra de padrão no provider** (se `icon` omitido):
+
+- `confirm`: `danger` quando `destructive: true`, senão `info`
+- `alert`: derivado de `variant`
+
+**`destructive` controla só o botão principal** (`Button` variant `danger` vs `primary`), não o ícone — salvo quando `icon` não é passado (aí `destructive: true` puxa `danger` = lixeira). Para ação arriscada **sem** exclusão, use `destructive: true` **e** `icon: 'info'` (ou aviso explícito), ou `destructive: false` + `icon: 'info'`.
+
+```tsx
+// Importação de fatura (revisão) — correto
 confirm({
   title: 'Confirmar importação',
   icon: 'import',
   destructive: false,
+  confirmLabel: 'Importar',
+  onConfirm: () => { /* ... */ },
+});
+
+// Exclusão — correto (ícone omitido = danger)
+confirm({
+  title: 'Excluir fatura',
+  confirmLabel: 'Excluir',
+  destructive: true,
   onConfirm: () => { /* ... */ },
 });
 ```
+
+#### Inventário — `confirm()` (por intenção)
+
+| Intenção | Onde | `destructive` | `icon` explícito |
+|----------|------|-----------------|------------------|
+| Excluir transação (conta / econômica / crédito) | `hooks/useTransactionDelete.ts` | sim | — (`danger`) |
+| Excluir fatura | `hooks/useDeleteStatement.ts` | sim | — |
+| Excluir instância de compromisso | `hooks/useDeletePayableInstance.ts` | sim | — |
+| Excluir conta | `components/accounts/AccountFormSheet.tsx` | sim | — |
+| Excluir cartão | `components/cards/CreditCardFormSheet.tsx` | sim | — |
+| Excluir investimento | `app/(tabs)/investments.tsx` | sim | — |
+| Excluir template recorrente | `app/(tabs)/bills.tsx` | sim | — |
+| Excluir limite de gasto | `app/budget.tsx` | sim | — |
+| Pagar fatura | `app/card/[id].tsx`, `app/card/invoice/[id].tsx` | não | — (`info`) |
+| Confirmar importação (revisão) | `app/card/import-review.tsx` | não | `import` |
+| Aviso formato CSV (XP) | `app/card/import-statement.tsx` | não | — (`info`) |
+| Resgatar / vender investimento | `components/investments/RedeemInvestmentSheet.tsx` | não | — (`info`) |
+| Restaurar backup (substitui dados) | `app/settings.tsx` | sim | — (**`danger` / lixeira** — ver auditoria) |
+| Desfazer pagamento | `hooks/useUndoPayablePayment.ts` | sim | — (**lixeira** — não é exclusão) |
+| Desativar ritmo de gastos | `app/budget.tsx` | sim | — (**lixeira** — não é exclusão) |
+| Remover projeção futura | `app/cashflow.tsx`, `app/upcoming-transactions.tsx` | sim | — (**lixeira** — remoção, não delete de entidade) |
+| Remover configuração de ciclo | `app/cycle-settings.tsx` | sim | — (**lixeira** — não é exclusão) |
+
+#### Inventário — `alert()` (telas / sheets)
+
+Feedback de erro, sucesso ou info após operações. Principais consumidores:
+
+| Área | Arquivos |
+|------|----------|
+| Configurações / backup | `app/settings.tsx` |
+| Compromissos | `app/(tabs)/bills.tsx` |
+| Orçamento | `app/budget.tsx` |
+| Ciclo | `app/cycle-settings.tsx` |
+| Importação fatura | `app/card/import-review.tsx` |
+| Cartão / fatura | `app/card/[id].tsx`, `app/card/invoice/[id].tsx` |
+| Lançamentos | `components/NewTransactionSheet.tsx`, `QuickTransactionSheet.tsx`, `NewFutureTransactionSheet.tsx` |
+| Investimentos | `app/(tabs)/investments.tsx`, `app/investment/[id].tsx`, `RedeemInvestmentSheet.tsx` |
+| QR / pendências / ritmo | `app/qr-scan-review.tsx`, `app/financial-pending.tsx`, `app/spending-pace.tsx` |
+| Hooks delete / undo | `useTransactionDelete`, `useDeleteStatement`, `useDeletePayableInstance`, `useUndoPayablePayment` |
+
+#### Modais que **não** são `useConfirmDialog`
+
+| Componente | Path | Uso |
+|------------|------|-----|
+| `AppLockSetupModal` | `components/app-lock/AppLockSetupModal.tsx` | Configurar PIN / biometria |
+| `AppLockDisableModal` | `components/app-lock/AppLockDisableModal.tsx` | Desativar bloqueio |
+| `AppLockGate` | `components/app-lock/AppLockGate.tsx` | Tela de desbloqueio |
+| `AppBottomSheet` | `components/AppBottomSheet.tsx` | Formulários e fluxos (não é diálogo de confirmação) |
+
+#### Auditoria — “diálogo de exclusão” reutilizado
+
+Problema: `destructive: true` sem `icon` força **`delete-outline` + botão vermelho**, mesmo quando a ação não apaga registro (importação, pagar, desfazer, desativar).
+
+| Caso | Situação atual | Recomendação |
+|------|----------------|--------------|
+| Importação fatura (`import-review`) | `icon: 'import'`, `destructive: false` | OK |
+| Formato CSV (`import-statement`) | `destructive` omitido → `info` | OK |
+| Restaurar backup | `destructive: true` → lixeira | `icon: 'info'` ou ícone `warning` futuro; manter botão vermelho se quiser ênfase |
+| Desfazer pagamento | `destructive: true` → lixeira | `destructive: false` ou `icon: 'info'`; label “Desfazer” |
+| Desativar ritmo / remover ciclo / remover projeção | `destructive: true` → lixeira | `destructive: false` + `info`, ou `warning` dedicado |
+| Pagar fatura / resgatar investimento | `destructive` omitido | OK (`info`) |
+
+Ao adicionar `confirm()`, decidir **ícone pela intenção** (excluir vs importar vs neutro), não copiar bloco de exclusão só pelo hábito.
 
 ### Form primitives
 

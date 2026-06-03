@@ -18,6 +18,7 @@ import { GroupedListStylesProvider } from '@/providers/GroupedListStylesProvider
 import { AppStack } from '@/components/navigation/AppStack';
 import { AnimatedSplash } from '@/components/splash/AnimatedSplash';
 import { AppLockGate } from '@/components/app-lock/AppLockGate';
+import { OnboardingGate } from '@/components/onboarding/OnboardingGate';
 import { AppLockProvider } from '@/providers/AppLockProvider';
 import { AppThemeProvider, useAppTheme } from '@/providers/AppThemeProvider';
 import { ConfirmDialogProvider } from '@/providers/ConfirmDialogProvider';
@@ -26,6 +27,11 @@ import { isLocalNotificationsAvailable } from '@/notification-services/notificat
 import { ensureNotificationPermissions } from '@/notification-services/notification-service';
 import { syncPayables } from '@/services/payable-sync';
 import { ensureWealthHistoryInitialized } from '@/services/wealth';
+
+if (__DEV__) {
+  const { clearOnboardingCompleted } = require('@/services/onboarding-settings');
+  clearOnboardingCompleted();
+}
 
 seedDefaultCategories();
 
@@ -112,6 +118,7 @@ function RootLayoutBody() {
               </InterfaceSettingsProvider>
             </ConfirmDialogProvider>
             <AppLockGate />
+            <OnboardingGate />
           </AppLockProvider>
         </ThemeProvider>
       </GestureHandlerRootView>
