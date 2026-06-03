@@ -14,7 +14,7 @@ Objetivo: uma única implementação por propósito. Não duplicar padrões visu
 | Swipe em linha | **Sempre** `GroupedListSwipeRow` + `list-swipe-actions` |
 | Botão no header da stack | **Sempre** `StackHeaderButton` com `edge="trailing"` ou `"leading"` |
 | Editar conta / cartão | Abrir `AccountFormSheet` / `CreditCardFormSheet` **na tela atual** — não criar tab oculta |
-| Cores na UI | `useTheme().colors` ou `useThemedStyles` — não hardcodar hex |
+| Cores na UI | `useTheme().colors` ou `useThemedStyles` — não hardcodar hex; **não** `import { colors }` estático |
 | Espaçamento, radius, font | `constants/theme.ts` |
 | Bottom sheet de formulário | `AppBottomSheet` + conteúdo em `View` com `padding: spacing.lg` (ver abaixo) + `FormField` + `FormInput` + `Button` |
 | Confirmação / alerta | `useConfirmDialog()` — não `Alert.alert`; ver ícones abaixo |
@@ -31,6 +31,7 @@ Objetivo: uma única implementação por propósito. Não duplicar padrões visu
 - Lista com estilos próprios de linha quando `GroupedListRow` serve
 - Segundo FAB flutuante fora da tab bar
 - Filtros de transação fora de `TransactionPeriodFilter` / `TransactionFiltersSheet`
+- `import { colors }` de `constants/theme.ts` em componentes com tema claro/escuro (snapshot só do tema escuro padrão)
 
 ---
 
@@ -101,6 +102,8 @@ Estilos compartilhados: `grouped-list-styles.ts`
 | `LoadMoreRow` | `LoadMoreRow.tsx` | Paginação “carregar mais” |
 | `PayableGroupedRow` | `PayableGroupedRow.tsx` | Linha de compromisso/fatura a pagar |
 | `MenuListRow` | `MenuListRow.tsx` | Item estilo menu (aba Mais) |
+
+**Menu (aba Mais):** subtítulo em **uma linha** (`numberOfLines={1}` + `menuSubtitle.height` fixo) para todas as linhas terem a mesma altura. Textos longos devem caber em uma linha ou ser encurtados na tela.
 
 ### Swipe — ações
 
@@ -209,6 +212,32 @@ confirm({
 | `CurrencyInput` | `components/CurrencyInput.tsx` |
 | `formStyles` | `components/form/form-styles.ts` |
 | `useFormValidation` | `hooks/useFormValidation.ts` |
+
+### Chips de opção em linha horizontal
+
+| Recurso | Path | Quando usar |
+|---------|------|-------------|
+| Padrão inline (sem degradê) | `NewTransactionSheet.tsx`, `QuickTransactionSheet.tsx` | `ScrollView` horizontal + `Pressable` chip ativo/inativo |
+| **`HorizontalOptionChips`** | `components/form/HorizontalOptionChips.tsx` | Lista rolável horizontal + degradê nas bordas; opções de formulário (referência, regras %). Ver `docs/produto/PLANO-SIMULADOR-COMPRA-V2.md` §12.1 |
+
+**Não criar** um quarto padrão de chip só na tela — extrair para `HorizontalOptionChips` quando implementar o simulador (referência, filtros curtos, preferência de desconto %).
+
+**Estrutura recomendada:**
+
+```tsx
+<FormField label="Investimento de referência" hint="…">
+  <HorizontalOptionChips
+    options={[{ key: 'cdb100', label: 'CDB 100% CDI' }, …]}
+    selectedKey={…}
+    onSelect={…}
+    edgeFadeColor={colors.card} // fundo do SurfaceCard pai
+  />
+</FormField>
+```
+
+**Degradê:** `LinearGradient` (`expo-linear-gradient`) absoluto à esquerda/direita, `pointerEvents="none"`, mesma cor do fundo do container. Indicador de scroll desligado.
+
+**Formulários em duas colunas:** labels de alturas diferentes quebram alinhamento (ex. “Parcelas” vs. “Juros do parcelamento (% a.m.)” no simulador). Preferir label curto + `hint`, ou variant de `FormField` com altura mínima de label em `row` — ver plano §12.2.
 
 ---
 
@@ -326,7 +355,7 @@ confirm({
 | Animações | `constants/animation.ts` (inclui `SPLASH`) |
 | Splash / inicialização | ver seção “Splash / inicialização” |
 
-**Preferências (SQLite `financial_settings`):** `app_appearance` (`light` \| `dark` \| `system`) · `app_accent` (`teal` \| `blue` \| `amber`). Padrão: escuro + turquesa (visual legado).
+**Preferências (SQLite `financial_settings`):** `app_appearance` (`light` \| `dark` \| `system`) · `app_accent` (`teal` \| `blue` \| `amber` \| `violet` \| `rose`) · `glass_ui_enabled`. Tela **Aparência** em Configurações: modo, 5 swatches de acento e toggle Glassmorphism (`AppearanceSettingsCard`). Padrão: escuro + turquesa (visual legado).
 
 **Regras:**
 
@@ -338,7 +367,9 @@ confirm({
 | Campo de formulário | `useFormStyles()` ou `FormField` / `FormInput` |
 | Hex novo | Só em `constants/theme.ts` (accents / superfícies) |
 
-**Tokens comuns:** `colors.primary`, `colors.income`, `colors.expense`, `colors.card`, `colors.border`, `colors.inkOnPrimary`, `colors.inkOnDanger`
+**Tokens comuns:** `colors.text`, `colors.textMuted`, `colors.primary` (botões/FAB), `colors.primaryEmphasis` (títulos/valores de destaque em **card** — no claro é mais escuro que `primary`; no escuro = `primary`), `colors.income`, `colors.expense`, `colors.card`, `colors.border`, `colors.inkOnPrimary`, `colors.inkOnDanger`
+
+**Tema claro — contraste em cards:** superfícies em `LIGHT_SURFACES` (`text` `#1A1D23` em `card` branco). Para ênfase do acento **como texto** (ex. “Custo real”, badge “Melhor”, barras vencedoras), usar `primaryEmphasis`, não `primary` (turquesa clara `#0EFFEE` falha WCAG em fundo branco). Botões continuam com `backgroundColor: colors.primary`.
 
 **Swipe:** Excluir = `colors.expense` · Pagar = `colors.income` · Ação primária (categorizar) = `colors.primary`
 
@@ -436,5 +467,6 @@ Chips e resumo do filtro devem refletir a escolha **antes** de `getRealizedEcono
 |-----|----------|
 | `docs/PERFORMANCE-CATALOG.md` | Regras de performance (SQLite, listas, cache) |
 | `docs/produto/GUIA-TELAS.md` | O que cada tela faz (produto) |
+| `docs/produto/PLANO-SIMULADOR-COMPRA-V2.md` | Simulador de compra V2 (desconto à vista, híbrido, UI §12) |
 | `docs/produto/ROADMAP-V2-V3.md` | Status de features |
 | `AGENTS.md` | Expo v54 — ler docs oficiais antes de código Expo |

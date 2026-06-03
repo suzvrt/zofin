@@ -7,10 +7,13 @@ import {
 } from 'react-native';
 import { LineChart } from 'react-native-gifted-charts';
 
-import { colors, font, radius, spacing } from '@/constants/theme';
+import type { ThemeColors } from '@/constants/theme';
+import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
 import { pointDelta } from '@/services/wealth/series';
 import type { WealthPoint } from '@/types/wealth';
 import { formatCurrency, formatFullDate } from '@/utils/format';
+import { useThemedStyles } from '@/utils/themed-styles';
 
 const CHART_HEIGHT = 200;
 const DATA_CHANGE_ANIM_MS = 280;
@@ -31,6 +34,9 @@ const WealthPointerLabel = memo(function WealthPointerLabel({
   point,
   delta,
 }: PointerLabelProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createPointerStyles);
+
   return (
     <View style={styles.pointerLabel}>
       <Text style={styles.pointerDate} numberOfLines={1}>
@@ -53,7 +59,10 @@ const WealthPointerLabel = memo(function WealthPointerLabel({
   );
 });
 
-function WealthLineChartInner({ points, color = colors.primary }: Props) {
+function WealthLineChartInner({ points, color: colorProp }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createChartStyles);
+  const lineColor = colorProp ?? colors.primary;
   const [plotWidth, setPlotWidth] = useState(0);
 
   const onChartLayout = useCallback((event: LayoutChangeEvent) => {
@@ -95,7 +104,7 @@ function WealthLineChartInner({ points, color = colors.primary }: Props) {
       pointerStripColor: colors.border,
       pointerStripWidth: 1,
       pointerStripUptoDataPoint: true,
-      pointerColor: color,
+      pointerColor: lineColor,
       radius: 5,
       activatePointersOnLongPress: false,
       activatePointersInstantlyOnTouch: true,
@@ -109,7 +118,7 @@ function WealthLineChartInner({ points, color = colors.primary }: Props) {
       initialPointerIndex: Math.max(0, points.length - 1),
       initialPointerAppearDelay: 0,
     }),
-    [color, points.length, renderPointerLabel]
+    [colors.border, lineColor, points.length, renderPointerLabel]
   );
 
   if (points.length < 2) {
@@ -134,11 +143,11 @@ function WealthLineChartInner({ points, color = colors.primary }: Props) {
           isAnimated={false}
           animateOnDataChange
           onDataChangeAnimationDuration={DATA_CHANGE_ANIM_MS}
-          color={color}
+          color={lineColor}
           thickness={2}
           hideDataPoints
-          startFillColor={color}
-          endFillColor={color}
+          startFillColor={lineColor}
+          endFillColor={lineColor}
           startOpacity={0.14}
           endOpacity={0.02}
           areaChart
@@ -161,56 +170,63 @@ function WealthLineChartInner({ points, color = colors.primary }: Props) {
 
 export const WealthLineChart = memo(WealthLineChartInner);
 
-const styles = StyleSheet.create({
-  wrap: {
-    width: '100%',
-    overflow: 'hidden',
-    paddingTop: POINTER_LABEL_HEIGHT + spacing.xs,
-    minHeight: CHART_HEIGHT + POINTER_LABEL_HEIGHT,
-  },
-  pointerLabel: {
-    width: POINTER_LABEL_WIDTH,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    gap: 2,
-    alignItems: 'center',
-  },
-  pointerDate: {
-    color: colors.textMuted,
-    fontSize: font.sm,
-    textAlign: 'center',
-  },
-  pointerValue: {
-    color: colors.text,
-    fontSize: font.md,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  pointerDelta: {
-    fontSize: font.sm,
-    fontWeight: '500',
-    textAlign: 'center',
-  },
-  axis: {
-    color: colors.textSubtle,
-    fontSize: 10,
-  },
-  empty: {
-    minHeight: CHART_HEIGHT,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.lg,
-    borderRadius: radius.lg,
-    backgroundColor: colors.card,
-  },
-  emptyText: {
-    color: colors.textMuted,
-    fontSize: font.md,
-    textAlign: 'center',
-    lineHeight: 22,
-  },
-});
+function createChartStyles(c: ThemeColors) {
+  return StyleSheet.create({
+    wrap: {
+      width: '100%',
+      overflow: 'hidden',
+      paddingTop: POINTER_LABEL_HEIGHT + spacing.xs,
+      minHeight: CHART_HEIGHT + POINTER_LABEL_HEIGHT,
+    },
+    axis: {
+      color: c.textSubtle,
+      fontSize: 10,
+    },
+    empty: {
+      minHeight: CHART_HEIGHT,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.lg,
+      borderRadius: radius.lg,
+      backgroundColor: c.card,
+    },
+    emptyText: {
+      color: c.textMuted,
+      fontSize: font.md,
+      textAlign: 'center',
+      lineHeight: 22,
+    },
+  });
+}
+
+function createPointerStyles(c: ThemeColors) {
+  return StyleSheet.create({
+    pointerLabel: {
+      width: POINTER_LABEL_WIDTH,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.xs,
+      borderRadius: radius.md,
+      backgroundColor: c.surface,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: c.border,
+      gap: 2,
+      alignItems: 'center',
+    },
+    pointerDate: {
+      color: c.textMuted,
+      fontSize: font.sm,
+      textAlign: 'center',
+    },
+    pointerValue: {
+      color: c.text,
+      fontSize: font.md,
+      fontWeight: '700',
+      textAlign: 'center',
+    },
+    pointerDelta: {
+      fontSize: font.sm,
+      fontWeight: '500',
+      textAlign: 'center',
+    },
+  });
+}

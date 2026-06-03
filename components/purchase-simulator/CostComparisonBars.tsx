@@ -9,7 +9,7 @@ import { useThemedStyles } from '@/utils/themed-styles';
 import type { ScenarioId, ScenarioOutcome } from '@/services/purchase-simulator';
 import { formatCurrency } from '@/utils/format';
 
-import { SCENARIO_COLORS, SCENARIO_LABELS } from './labels';
+import { getScenarioColors, SCENARIO_LABELS } from './labels';
 
 type Props = {
   scenarios: ScenarioOutcome[];
@@ -33,6 +33,8 @@ export function CostComparisonBars({scenarios, winnerId }: Props) {
     [applicable]
   );
 
+  const scenarioColors = useMemo(() => getScenarioColors(colors), [colors]);
+
   return (
     <SurfaceCard style={styles.card}>
       <Text style={styles.title}>Custo real comparado</Text>
@@ -43,7 +45,7 @@ export function CostComparisonBars({scenarios, winnerId }: Props) {
             scenario.realCost / maxCost
           );
           const isWinner = scenario.id === winnerId;
-          const barColor = isWinner ? colors.primary : SCENARIO_COLORS[scenario.id];
+          const barColor = isWinner ? colors.primaryEmphasis : scenarioColors[scenario.id];
           return (
             <View key={scenario.id} style={styles.barRow}>
               <View style={styles.barHeader}>
@@ -82,7 +84,7 @@ function createStyles(c: ThemeColors) {
   },
   barLabel: { color: c.textMuted, fontSize: font.md },
   barValue: { color: c.text, fontSize: font.md, fontWeight: '700' },
-  barValueWinner: { color: c.primary },
+  barValueWinner: { color: c.primaryEmphasis },
   track: {
     height: 14,
     borderRadius: radius.sm,

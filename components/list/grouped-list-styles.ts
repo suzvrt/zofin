@@ -102,6 +102,7 @@ export function createGroupedListStyles(colors: ThemeColors) {
       color: colors.textSubtle,
       fontSize: font.sm,
       lineHeight: 18,
+      height: 18,
     },
   });
 }

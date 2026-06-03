@@ -24,7 +24,15 @@ export const font = {
 
 export type AppearancePreference = 'light' | 'dark' | 'system';
 export type ResolvedScheme = 'light' | 'dark';
-export type AccentId = 'teal' | 'blue' | 'amber';
+export type AccentId = 'teal' | 'blue' | 'amber' | 'violet' | 'rose';
+
+export const ACCENT_IDS: readonly AccentId[] = [
+  'teal',
+  'blue',
+  'amber',
+  'violet',
+  'rose',
+] as const;
 
 export type ThemeColors = {
   background: string;
@@ -34,6 +42,8 @@ export type ThemeColors = {
   white: string;
   black: string;
   primary: string;
+  /** Texto/ênfase do acento em fundo claro (card). No escuro = `primary`. */
+  primaryEmphasis: string;
   primaryMuted: string;
   primaryStrong: string;
   income: string;
@@ -171,6 +181,15 @@ type AccentPalette = {
   quickEntry: ThemeGradients['quickEntry'];
 };
 
+/** Acento legível como texto em superfícies claras (não altera botões/FAB). */
+const ACCENT_EMPHASIS_LIGHT: Record<AccentId, string> = {
+  teal: '#0A8F87',
+  blue: '#1A6FCC',
+  amber: '#B87A12',
+  violet: '#6B4FB8',
+  rose: '#C44D7A',
+};
+
 const ACCENTS: Record<AccentId, AccentPalette> = {
   teal: {
     primary: '#0EFFEE',
@@ -193,7 +212,26 @@ const ACCENTS: Record<AccentId, AccentPalette> = {
     inkOnPrimary: '#000000',
     quickEntry: ['#FFE08A', '#F5B84C', '#E09A2E', '#C47E18'],
   },
+  violet: {
+    primary: '#A78BFA',
+    primaryMuted: 'rgba(167, 139, 250, 0.14)',
+    primaryStrong: 'rgba(167, 139, 250, 0.45)',
+    inkOnPrimary: '#000000',
+    quickEntry: ['#DDD6FE', '#A78BFA', '#8B5CF6', '#6D28D9'],
+  },
+  rose: {
+    primary: '#F472B6',
+    primaryMuted: 'rgba(244, 114, 182, 0.14)',
+    primaryStrong: 'rgba(244, 114, 182, 0.45)',
+    inkOnPrimary: '#000000',
+    quickEntry: ['#FBCFE8', '#F472B6', '#EC4899', '#DB2777'],
+  },
 };
+
+/** Cor sólida do swatch na tela de aparência (igual ao `primary` do acento). */
+export const ACCENT_PREVIEW: Record<AccentId, string> = Object.fromEntries(
+  ACCENT_IDS.map((id) => [id, ACCENTS[id].primary])
+) as Record<AccentId, string>;
 
 const CHARTS_DARK: ThemeTokens['charts'] = {
   category: ['#8B93FF', '#6E8F9C', '#7FA58D', '#9A8BB5', '#A68B6B', '#5F6672'],
@@ -270,6 +308,8 @@ export function buildThemeTokens(
     ...SEMANTIC,
     ...surfaces,
     primary: accentPalette.primary,
+    primaryEmphasis:
+      scheme === 'light' ? ACCENT_EMPHASIS_LIGHT[accent] : accentPalette.primary,
     primaryMuted: accentPalette.primaryMuted,
     primaryStrong: accentPalette.primaryStrong,
     inkOnPrimary: accentPalette.inkOnPrimary,
@@ -323,6 +363,8 @@ export const ACCENT_LABELS: Record<AccentId, string> = {
   teal: 'Turquesa',
   blue: 'Azul',
   amber: 'Âmbar',
+  violet: 'Violeta',
+  rose: 'Rosa',
 };
 
 export const APPEARANCE_LABELS: Record<AppearancePreference, string> = {

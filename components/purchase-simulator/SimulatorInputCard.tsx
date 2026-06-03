@@ -1,41 +1,28 @@
 import React, { useCallback } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { CurrencyInput } from '@/components/CurrencyInput';
 import { FormField } from '@/components/form/FormField';
 import { FormInput } from '@/components/form/FormInput';
+import { HorizontalOptionChips } from '@/components/form/HorizontalOptionChips';
 import { SurfaceCard } from '@/components/SurfaceCard';
-import { colors, font, radius, spacing } from '@/constants/theme';
-import type { InvestmentReference } from '@/services/purchase-simulator';
-import { haptic } from '@/utils/haptics';
+import type { ThemeColors } from '@/constants/theme';
+import { font, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/utils/themed-styles';
 
-export type SimulatorDraft = {
-  productCents: number;
-  availableCents: number;
-  installments: string;
-  interestPercent: string;
-  cdiPercent: string;
-  reference: InvestmentReference;
-};
+import {
+  REFERENCE_CHIP_OPTIONS,
+  referenceToChipKey,
+  chipKeyToReference,
+  USER_MIN_DISCOUNT_OPTIONS,
+  type ReferenceChipKey,
+  type SimulatorDraft,
+  type UserMinDiscountKey,
+} from './simulator-draft';
 
-type ReferenceOption = {
-  key: string;
-  label: string;
-  value: InvestmentReference;
-};
-
-const REFERENCE_OPTIONS: ReferenceOption[] = [
-  { key: 'cdb100', label: 'CDB 100% CDI', value: { kind: 'cdb', cdiPercent: 100 } },
-  { key: 'cdb105', label: 'CDB 105% CDI', value: { kind: 'cdb', cdiPercent: 105 } },
-  { key: 'cdb110', label: 'CDB 110% CDI', value: { kind: 'cdb', cdiPercent: 110 } },
-  { key: 'poupanca', label: 'Poupança', value: { kind: 'poupanca' } },
-];
-
-function isSameReference(a: InvestmentReference, b: InvestmentReference): boolean {
-  if (a.kind !== b.kind) return false;
-  if (a.kind === 'cdb' && b.kind === 'cdb') return a.cdiPercent === b.cdiPercent;
-  return true;
-}
+export type { SimulatorDraft, HybridDraft } from './simulator-draft';
+export { REFERENCE_CHIP_OPTIONS, userMinDiscountFromKey } from './simulator-draft';
 
 type Props = {
   draft: SimulatorDraft;
@@ -43,13 +30,8 @@ type Props = {
 };
 
 export function SimulatorInputCard({ draft, onChange }: Props) {
-  const selectReference = useCallback(
-    (value: InvestmentReference) => {
-      haptic.light();
-      onChange({ reference: value });
-    },
-    [onChange]
-  );
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const onlyNumeric = useCallback((text: string) => text.replace(/[^0-9]/g, ''), []);
   const onlyDecimal = useCallback(
@@ -61,12 +43,41 @@ export function SimulatorInputCard({ draft, onChange }: Props) {
 
   return (
     <SurfaceCard style={styles.card}>
-      <FormField label="Valor do produto">
-        <CurrencyInput
-          valueCents={draft.productCents}
-          onChangeCents={(c) => onChange({ productCents: c })}
-        />
-      </FormField>
+      {draft.mode === 'simple' ? (
+        <>
+          <FormField label="Valor do produto">
+            <CurrencyInput
+              valueCents={draft.productCents}
+              onChangeCents={(c) => onChange({ productCents: c })}
+            />
+          </FormField>
+
+          <View style={styles.row}>
+            <FormField label="Parcelas" style={styles.rowItem}>
+              <FormInput
+                value={draft.installments}
+                onChangeText={(t) => onChange({ installments: onlyNumeric(t) })}
+                keyboardType="number-pad"
+                placeholder="12"
+                maxLength={3}
+              />
+            </FormField>
+            <FormField
+              label="Juros (% a.m.)"
+              hint="Taxa mensal do parcelamento com juros"
+              style={styles.rowItem}
+            >
+              <FormInput
+                value={draft.interestPercent}
+                onChangeText={(t) => onChange({ interestPercent: onlyDecimal(t) })}
+                keyboardType="decimal-pad"
+                placeholder="0"
+                maxLength={6}
+              />
+            </FormField>
+          </View>
+        </>
+      ) : null}
 
       <FormField
         label="Disponível em conta"
@@ -78,26 +89,17 @@ export function SimulatorInputCard({ draft, onChange }: Props) {
         />
       </FormField>
 
-      <View style={styles.row}>
-        <FormField label="Parcelas" style={styles.rowItem}>
-          <FormInput
-            value={draft.installments}
-            onChangeText={(t) => onChange({ installments: onlyNumeric(t) })}
-            keyboardType="number-pad"
-            placeholder="12"
-            maxLength={3}
+      {draft.mode === 'simple' ? (
+        <FormField
+          label="Preço à vista na loja (opcional)"
+          hint="Se a loja oferece desconto, informe o valor à vista."
+        >
+          <CurrencyInput
+            valueCents={draft.offeredCashCents}
+            onChangeCents={(c) => onChange({ offeredCashCents: c })}
           />
         </FormField>
-        <FormField label="Juros do parcelamento (% a.m.)" style={styles.rowItem}>
-          <FormInput
-            value={draft.interestPercent}
-            onChangeText={(t) => onChange({ interestPercent: onlyDecimal(t) })}
-            keyboardType="decimal-pad"
-            placeholder="0"
-            maxLength={6}
-          />
-        </FormField>
-      </View>
+      ) : null}
 
       <FormField
         label="Investimento de referência"
@@ -107,24 +109,14 @@ export function SimulatorInputCard({ draft, onChange }: Props) {
             : 'CDB com liquidez diária. IR regressivo sobre o rendimento.'
         }
       >
-        <View style={styles.chips}>
-          {REFERENCE_OPTIONS.map((option) => {
-            const selected = isSameReference(draft.reference, option.value);
-            return (
-              <Pressable
-                key={option.key}
-                onPress={() => selectReference(option.value)}
-                style={[styles.chip, selected && styles.chipSelected]}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-              >
-                <Text style={[styles.chipLabel, selected && styles.chipLabelSelected]}>
-                  {option.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <HorizontalOptionChips
+          options={[...REFERENCE_CHIP_OPTIONS]}
+          selectedKey={referenceToChipKey(draft.reference)}
+          onSelect={(key) =>
+            onChange({ reference: chipKeyToReference(key as ReferenceChipKey) })
+          }
+          edgeFadeColor={colors.card}
+        />
       </FormField>
 
       <FormField
@@ -141,28 +133,31 @@ export function SimulatorInputCard({ draft, onChange }: Props) {
           style={isPoupanca ? styles.inputDisabled : undefined}
         />
       </FormField>
+
+      {draft.mode === 'simple' ? (
+        <FormField
+          label="Só compro à vista se desconto ≥"
+          hint="Regra pessoal — comparada ao piso financeiro."
+        >
+          <HorizontalOptionChips
+            options={[...USER_MIN_DISCOUNT_OPTIONS]}
+            selectedKey={draft.userMinDiscountKey}
+            onSelect={(key) =>
+              onChange({ userMinDiscountKey: key as UserMinDiscountKey })
+            }
+            edgeFadeColor={colors.card}
+          />
+        </FormField>
+      ) : null}
     </SurfaceCard>
   );
 }
 
-const styles = StyleSheet.create({
-  card: { padding: spacing.md, gap: spacing.md },
-  row: { flexDirection: 'row', gap: spacing.md },
-  rowItem: { flex: 1 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-  },
-  chipSelected: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primaryMuted,
-  },
-  chipLabel: { color: colors.textMuted, fontSize: font.md, fontWeight: '500' },
-  chipLabelSelected: { color: colors.text, fontWeight: '700' },
-  inputDisabled: { opacity: 0.5 },
-});
+function createStyles(c: ThemeColors) {
+  return StyleSheet.create({
+    card: { padding: spacing.md, gap: spacing.md },
+    row: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
+    rowItem: { flex: 1 },
+    inputDisabled: { opacity: 0.5 },
+  });
+}

@@ -29,7 +29,11 @@ export function MenuListRow({ icon, title, subtitle }: Props) {
           {title}
         </Text>
         {subtitle ? (
-          <Text style={groupedListStyles.menuSubtitle} numberOfLines={2}>
+          <Text
+            style={groupedListStyles.menuSubtitle}
+            numberOfLines={1}
+            ellipsizeMode="tail"
+          >
             {subtitle}
           </Text>
         ) : null}

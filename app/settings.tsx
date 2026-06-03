@@ -45,7 +45,7 @@ export default function SettingsScreen() {
   const styles = useThemedStyles(createStyles);
 
   const router = useRouter();
-  const { glassEnabled, setGlassEnabled, reloadFromDatabase } = useGlassUi();
+  const { reloadFromDatabase } = useGlassUi();
   const {
     lockEnabled,
     isPlatformSupported,
@@ -243,25 +243,6 @@ export default function SettingsScreen() {
         <ScrollView style={scrollStyle} contentContainerStyle={styles.content}>
           <Text style={styles.sectionLabel}>Aparência</Text>
           <AppearanceSettingsCard disabled={busy} />
-
-          <Text style={[styles.sectionLabel, styles.sectionSpacing]}>Interface</Text>
-          <SurfaceCard style={styles.optionCard}>
-            <View style={styles.switchRow}>
-              <View style={styles.switchCopy}>
-                <Text style={styles.optionTitle}>Glassmorphism</Text>
-                <Text style={styles.optionHint}>
-                  Cartões semitransparentes nas telas principais do app
-                </Text>
-              </View>
-              <Switch
-                value={glassEnabled}
-                onValueChange={setGlassEnabled}
-                trackColor={{ false: colors.border, true: colors.primaryMuted }}
-                thumbColor={glassEnabled ? colors.primary : colors.textSubtle}
-                disabled={busy}
-              />
-            </View>
-          </SurfaceCard>
 
           {isPlatformSupported ? (
             <>

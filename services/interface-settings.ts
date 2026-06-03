@@ -1,6 +1,6 @@
 import db from '@/database';
 import type { AccentId, AppearancePreference } from '@/constants/theme';
-import { DEFAULT_ACCENT, DEFAULT_APPEARANCE } from '@/constants/theme';
+import { ACCENT_IDS, DEFAULT_ACCENT, DEFAULT_APPEARANCE } from '@/constants/theme';
 
 const KEY_GLASS_UI = 'glass_ui_enabled';
 const KEY_APP_THEME = 'app_theme';
@@ -8,7 +8,7 @@ const KEY_APP_APPEARANCE = 'app_appearance';
 const KEY_APP_ACCENT = 'app_accent';
 
 const APPEARANCE_VALUES: AppearancePreference[] = ['light', 'dark', 'system'];
-const ACCENT_VALUES: AccentId[] = ['teal', 'blue', 'amber'];
+const ACCENT_VALUES: readonly AccentId[] = ACCENT_IDS;
 
 function readKey(key: string): string | null {
   const row = db.getFirstSync<{ value: string }>(

@@ -56,3 +56,46 @@ export function projectBalance(
 export function holdingDaysFor(months: number): number {
   return months * DAYS_PER_MONTH;
 }
+
+export type PaymentLeg = {
+  monthlyPayment: number;
+  months: number;
+  /** Mês em que a 1ª parcela cai (1 = primeiro mês após hoje). */
+  startMonth: number;
+};
+
+function legPaymentAtMonth(leg: PaymentLeg, month: number): number {
+  if (month < leg.startMonth || month >= leg.startMonth + leg.months) return 0;
+  return leg.monthlyPayment;
+}
+
+/**
+ * Capital rendendo com várias pernas de débito em paralelo (D1 default).
+ * `initial` já deve refletir caixa após entrada, se houver.
+ */
+export function projectBalanceMultiLeg(
+  initial: number,
+  legs: PaymentLeg[],
+  monthlyRate: number
+): BalanceProjection {
+  const maxEnd = legs.reduce(
+    (max, leg) => Math.max(max, leg.startMonth + leg.months - 1),
+    0
+  );
+  const months = Math.max(0, maxEnd);
+  const balances: number[] = [Math.max(0, initial)];
+  let grossYield = 0;
+
+  for (let m = 1; m <= months; m++) {
+    const prev = balances[m - 1];
+    const interest = prev * monthlyRate;
+    grossYield += interest;
+    let debit = 0;
+    for (const leg of legs) {
+      debit += legPaymentAtMonth(leg, m);
+    }
+    balances.push(Math.max(0, prev + interest - debit));
+  }
+
+  return { balances, grossYield };
+}

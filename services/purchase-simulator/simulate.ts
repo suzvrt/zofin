@@ -1,5 +1,6 @@
 import { formatCurrency } from '@/utils/format';
 
+import { buildCashDiscountInsight } from './insights';
 import { priceInstallment } from './price';
 import { netYield } from './tax';
 import type {
@@ -29,16 +30,20 @@ export function simulatePurchase(
   const exempt = input.reference.kind === 'poupanca';
   const holdingDays = holdingDaysFor(months);
   const investedCapital = Math.min(Math.max(0, input.availableCash), product);
-  const canPayCash = input.availableCash >= product;
+  const cashPrice =
+    input.offeredCashPrice != null && input.offeredCashPrice > 0
+      ? input.offeredCashPrice
+      : product;
+  const canPayCash = input.availableCash >= cashPrice;
 
   const aVista: ScenarioOutcome = {
     id: 'a_vista',
     applicable: canPayCash,
-    installmentValue: product,
-    totalPaid: product,
+    installmentValue: cashPrice,
+    totalPaid: cashPrice,
     grossYield: 0,
     netYield: 0,
-    realCost: product,
+    realCost: cashPrice,
     monthlyBalances: new Array(months + 1).fill(0),
   };
 
@@ -99,12 +104,18 @@ export function simulatePurchase(
   );
   const savingsVsWorst = worst.realCost - winner.realCost;
 
+  const cashDiscount = buildCashDiscountInsight(product, scenarios, {
+    offeredCashPrice: input.offeredCashPrice,
+    userMinDiscountPercent: input.userMinDiscountPercent,
+  });
+
   return {
     scenarios,
     winnerId: winner.id,
     winnerExplanation: buildExplanation(winner, savingsVsWorst, investedCapital),
     savingsVsWorst,
     investedCapital,
+    cashDiscount,
   };
 }
 

@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict';
 
+import { buildCashDiscountInsight } from './insights';
 import { priceInstallment, priceTotalPaid } from './price';
 import { simulatePurchase } from './simulate';
 import { netYield, regressiveTaxRate } from './tax';
@@ -123,6 +124,38 @@ function testComJurosTotalAboveProduct() {
   assert.equal(r.investedCapital, 2000);
 }
 
+function testCashDiscountInsight() {
+  const input: PurchaseSimulationInput = {
+    productValue: 1000,
+    installments: 10,
+    monthlyInterest: 0,
+    reference: { kind: 'cdb', cdiPercent: 100 },
+    cdiAnnual: 0.1365,
+    availableCash: 5000,
+  };
+  const r = simulatePurchase(input);
+  assert.ok(r.cashDiscount);
+  assert.ok(r.cashDiscount!.minDiscountPercentToTie > 0);
+  assert.equal(r.cashDiscount!.benchmarkScenarioId, 'parcelado_sem_juros');
+  const sem = r.scenarios.find((s) => s.id === 'parcelado_sem_juros')!;
+  approx(
+    r.cashDiscount!.maxCashPriceToTie,
+    1000 - sem.netYield,
+    1e-4,
+    'max cash price'
+  );
+  const withRule = simulatePurchase({
+    ...input,
+    userMinDiscountPercent: 15,
+  });
+  assert.equal(withRule.cashDiscount!.meetsUserRule, false);
+  const looseRule = simulatePurchase({
+    ...input,
+    userMinDiscountPercent: 5,
+  });
+  assert.equal(looseRule.cashDiscount!.meetsUserRule, true);
+}
+
 const tests = [
   testRegressiveTax,
   testNetYield,
@@ -132,6 +165,7 @@ const tests = [
   testSemJurosBeatsAVista,
   testAVistaUnavailableWithoutCash,
   testComJurosTotalAboveProduct,
+  testCashDiscountInsight,
 ];
 
 let failed = 0;

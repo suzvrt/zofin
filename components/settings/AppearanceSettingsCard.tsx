@@ -1,33 +1,31 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { SurfaceCard } from '@/components/SurfaceCard';
 import {
+  ACCENT_IDS,
   ACCENT_LABELS,
+  ACCENT_PREVIEW,
   APPEARANCE_LABELS,
-  type AccentId,
   type AppearancePreference,
   type ThemeColors,
 } from '@/constants/theme';
 import { font, radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
 import { useAppTheme } from '@/providers/AppThemeProvider';
+import { useGlassUi } from '@/providers/InterfaceSettingsProvider';
 import { useThemedStyles } from '@/utils/themed-styles';
 
 const APPEARANCE_OPTIONS: AppearancePreference[] = ['light', 'dark', 'system'];
-const ACCENT_OPTIONS: AccentId[] = ['teal', 'blue', 'amber'];
-
-const ACCENT_PREVIEW: Record<AccentId, string> = {
-  teal: '#0EFFEE',
-  blue: '#4DA3FF',
-  amber: '#F5B84C',
-};
 
 type Props = {
   disabled?: boolean;
 };
 
 export function AppearanceSettingsCard({ disabled = false }: Props) {
+  const { colors } = useTheme();
   const { appearance, accent, setAppearance, setAccent } = useAppTheme();
+  const { glassEnabled, setGlassEnabled } = useGlassUi();
   const styles = useThemedStyles(createStyles);
 
   return (
@@ -61,7 +59,7 @@ export function AppearanceSettingsCard({ disabled = false }: Props) {
 
       <Text style={[styles.optionTitle, styles.accentTitle]}>Cor de destaque</Text>
       <View style={styles.accentRow}>
-        {ACCENT_OPTIONS.map((id) => {
+        {ACCENT_IDS.map((id) => {
           const selected = accent === id;
           return (
             <Pressable
@@ -82,12 +80,31 @@ export function AppearanceSettingsCard({ disabled = false }: Props) {
               />
               <Text
                 style={[styles.accentLabel, selected && styles.accentLabelSelected]}
+                numberOfLines={1}
               >
                 {ACCENT_LABELS[id]}
               </Text>
             </Pressable>
           );
         })}
+      </View>
+
+      <View style={styles.divider} />
+
+      <View style={styles.switchRow}>
+        <View style={styles.switchCopy}>
+          <Text style={styles.optionTitle}>Glassmorphism</Text>
+          <Text style={styles.optionHint}>
+            Cartões semitransparentes nas telas principais do app
+          </Text>
+        </View>
+        <Switch
+          value={glassEnabled}
+          onValueChange={setGlassEnabled}
+          trackColor={{ false: colors.border, true: colors.primaryMuted }}
+          thumbColor={glassEnabled ? colors.primary : colors.textSubtle}
+          disabled={disabled}
+        />
       </View>
     </SurfaceCard>
   );
@@ -142,18 +159,20 @@ function createStyles(c: ThemeColors) {
     },
     accentRow: {
       flexDirection: 'row',
-      gap: spacing.md,
+      flexWrap: 'wrap',
+      gap: spacing.sm,
       marginTop: spacing.xs,
     },
     accentOption: {
       alignItems: 'center',
       gap: spacing.xs,
-      minWidth: 72,
+      width: '18%',
+      minWidth: 56,
     },
     swatch: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
+      width: 40,
+      height: 40,
+      borderRadius: 20,
       borderWidth: 2,
       borderColor: 'transparent',
     },
@@ -162,12 +181,29 @@ function createStyles(c: ThemeColors) {
     },
     accentLabel: {
       color: c.textSubtle,
-      fontSize: font.sm,
+      fontSize: 11,
       fontWeight: '500',
+      textAlign: 'center',
     },
     accentLabelSelected: {
       color: c.text,
       fontWeight: '600',
+    },
+    divider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: c.border,
+      marginTop: spacing.sm,
+    },
+    switchRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.md,
+      marginTop: spacing.xs,
+    },
+    switchCopy: {
+      flex: 1,
+      gap: spacing.xs,
     },
   });
 }

@@ -23,7 +23,7 @@ export function WinnerHighlight({winnerId, explanation }: Props) {
   return (
     <View style={styles.banner}>
       <View style={styles.iconWrap}>
-        <MaterialIcons name="emoji-events" size={20} color={colors.primary} />
+        <MaterialIcons name="emoji-events" size={20} color={colors.primaryEmphasis} />
       </View>
       <View style={styles.content}>
         <Text style={styles.title}>{SCENARIO_LABELS[winnerId]}</Text>
@@ -46,7 +46,7 @@ function createStyles(c: ThemeColors) {
   },
   iconWrap: { paddingTop: 2 },
   content: { flex: 1, gap: spacing.xs },
-  title: { color: c.primary, fontSize: font.lg, fontWeight: '800' },
+  title: { color: c.primaryEmphasis, fontSize: font.lg, fontWeight: '800' },
   explanation: { color: c.text, fontSize: font.md, lineHeight: 21 },
 });
 }

@@ -67,7 +67,7 @@ const TOOLS: MenuItem[] = [
   {
     icon: 'shopping-cart-checkout',
     title: 'Simular compra',
-    subtitle: 'À vista vs. parcelado, com rendimento do dinheiro',
+    subtitle: 'À vista vs parcelado, com rendimento',
     route: '/purchase-simulator',
   },
   {
