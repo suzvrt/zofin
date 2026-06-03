@@ -64,6 +64,7 @@ Objetivo: uma única implementação por propósito. Não duplicar padrões visu
 | Recurso | Path |
 |---------|------|
 | Fade + scale leve | `constants/tab-transition.ts` (`tabScreenTransitionOptions`) |
+| Timing focus vs fade | `TAB_FOCUS_REFRESH_DELAY_MS` em `tab-transition.ts` + `useTabScreenFocus` | Dados frescos (refresh SQLite) chegam após o fade; snapshot em cache reaplica no focus imediato |
 
 Ao customizar `sceneStyleInterpolator`, **opacidade em `progress` ±1 deve ser 0** — valores altos (ex.: 0,95) fazem a aba intermediária aparecer ao pular índices (Plano → Carteira).
 
@@ -154,7 +155,7 @@ Não usar `buildTransactionListWithDateSections` em telas com card agrupado — 
 |------|------|-----|
 | `useMainTabScreenLayout` | `hooks/useMainTabScreenLayout.ts` | Abas principais (Plano, Carteira…) |
 | `useTabScreenLayout` | `hooks/useTabScreenLayout.ts` | Abas secundárias / listas longas |
-| `useTabScreenFocus` | `hooks/useTabScreenFocus.ts` | Refresh + skeleton ao focar tab |
+| `useTabScreenFocus` | `hooks/useTabScreenFocus.ts` | `onFocusSync` + refresh (opcional `deferRefreshMs`) + skeleton |
 | `runOptimisticFilterReload` / `useListFilterReload` / `useOptimisticSelection` | `hooks/useOptimisticSelection.ts` | Chips antes da query; `useListFilterReload` liga `isReloading` ao skeleton |
 | `useGlassScreen` | `hooks/useGlassScreen.ts` | Scroll/list + backdrop glass |
 

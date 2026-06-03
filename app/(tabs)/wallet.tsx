@@ -19,9 +19,12 @@ import { SurfaceCard } from '@/components/SurfaceCard';
 import { useGlassScreen } from '@/hooks/useGlassScreen';
 import { EmptyState } from '@/components/EmptyState';
 import { useMainTabScreenLayout } from '@/hooks/useMainTabScreenLayout';
+import { TAB_FOCUS_REFRESH_DELAY_MS } from '@/constants/tab-transition';
 import { useTabScreenFocus } from '@/hooks/useTabScreenFocus';
 import { getTabCache, setTabCache } from '@/services/tab-data-cache';
 import { loadWalletTabCache } from '@/services/tab-prefetch';
+
+type WalletTabCache = ReturnType<typeof loadWalletTabCache>;
 import type { ThemeColors } from '@/constants/theme';
 import { font, radius, spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -38,10 +41,7 @@ export default function WalletScreen() {
   const router = useRouter();
   const { scrollStyle, ScreenBackdrop } = useGlassScreen();
   const tabLayout = useMainTabScreenLayout({ listGap: true, contentGap: spacing.sm });
-  const initial = getTabCache<{
-    accounts: { accounts: Account[]; totalBalance: number };
-    cards: { cards: CreditCard[] };
-  }>('wallet');
+  const initial = getTabCache<WalletTabCache>('wallet');
 
   const [segment, setSegment] = useState<Segment>('accounts');
   const [accounts, setAccounts] = useState<Account[]>(
@@ -54,15 +54,28 @@ export default function WalletScreen() {
   const [accountSheetVisible, setAccountSheetVisible] = useState(false);
   const [cardSheetVisible, setCardSheetVisible] = useState(false);
 
+  const applyWalletCache = useCallback((data: WalletTabCache) => {
+    setAccounts(data.accounts.accounts);
+    setTotalBalance(data.accounts.totalBalance);
+    setCards(data.cards.cards);
+  }, []);
+
   const refresh = useCallback(() => {
     const next = loadWalletTabCache();
     setTabCache('wallet', next);
-    setAccounts(next.accounts.accounts);
-    setTotalBalance(next.accounts.totalBalance);
-    setCards(next.cards.cards);
-  }, []);
+    applyWalletCache(next);
+  }, [applyWalletCache]);
 
-  useTabScreenFocus('wallet', refresh, { prefetchSiblings: true });
+  const rehydrateWalletFromCache = useCallback(() => {
+    const cached = getTabCache<WalletTabCache>('wallet');
+    if (cached) applyWalletCache(cached);
+  }, [applyWalletCache]);
+
+  useTabScreenFocus('wallet', refresh, {
+    deferRefreshMs: TAB_FOCUS_REFRESH_DELAY_MS,
+    onFocusSync: rehydrateWalletFromCache,
+    prefetchSiblings: true,
+  });
 
   const creditUsed = cards.reduce((s, c) => s + (c.usedLimit ?? 0), 0);
   const creditLimit = cards.reduce((s, c) => s + c.creditLimit, 0);

@@ -91,7 +91,9 @@ TRANSACTION_LIST_HARD_CAP        // 500
 
 1. Primeira visita: `useTabScreenFocus` + snapshot em `tab-data-cache`
 2. Mutação de dados: `invalidateAfterTransactionWrite()` ou `clearTabCache(key)`
-3. Prefetch na Home: `prefetchSecondaryTabs` — inclui Histórico com defaults 7d
+3. Prefetch na Home/Carteira: `prefetchSecondaryTabs` **após** `refresh` no focus — inclui Histórico com defaults 7d
+
+**Focus nas tabs principais (Plano, Carteira):** `onFocusSync` reaplica `tab-data-cache` na hora; `refresh` (SQLite/sync) só após `TAB_FOCUS_REFRESH_DELAY_MS` (`constants/tab-transition.ts`, após o fade de 180ms). Primeira visita sem cache: skeleton via `showPlaceholder` inalterado.
 
 ---
 
@@ -100,6 +102,7 @@ TRANSACTION_LIST_HARD_CAP        // 500
 | Camada | Config atual | Recomendação |
 |--------|--------------|--------------|
 | Tabs | `lazy: true` | Manter — monta aba na 1ª visita |
+| Tabs | `deferRefreshMs` em Plano/Carteira | Manter — não rodar SQLite durante fade entre abas |
 | Tabs | `freezeOnBlur: false` | Avaliar `true` só após perf monitor |
 | Stack | `detachInactiveScreens: false` | Manter — voltar de detalhe é instantâneo |
 | Stack analíticas | Sem cache dedicado | Backlog: cache módulo como tabs |

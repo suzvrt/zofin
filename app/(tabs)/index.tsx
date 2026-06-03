@@ -43,6 +43,7 @@ import { syncPayablesDebounced } from '@/services/payable-sync-debounced';
 import { getCycleBudgetSnapshot } from '@/services/salary-cycle';
 import { getTabCache, setTabCache } from '@/services/tab-data-cache';
 import { loadHomeTabCache, type HomeTabCache } from '@/services/tab-prefetch';
+import { TAB_FOCUS_REFRESH_DELAY_MS } from '@/constants/tab-transition';
 import { useMainTabScreenLayout } from '@/hooks/useMainTabScreenLayout';
 import { useTabScreenFocus } from '@/hooks/useTabScreenFocus';
 import { haptic } from '@/utils/haptics';
@@ -105,7 +106,16 @@ export default function PlanHomeScreen() {
     applyHomeCache(next);
   }, [applyHomeCache]);
 
-  useTabScreenFocus('index', refresh, { prefetchSiblings: true });
+  const rehydrateHomeFromCache = useCallback(() => {
+    const cached = getTabCache<HomeTabCache>('index');
+    if (cached) applyHomeCache(cached);
+  }, [applyHomeCache]);
+
+  useTabScreenFocus('index', refresh, {
+    deferRefreshMs: TAB_FOCUS_REFRESH_DELAY_MS,
+    onFocusSync: rehydrateHomeFromCache,
+    prefetchSiblings: true,
+  });
   useTabQuickEntryOnCreated(refresh);
 
   const openCyclePlan = () => router.push('/cycle-plan');

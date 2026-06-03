@@ -1,6 +1,12 @@
 import { Easing } from 'react-native';
 import type { BottomTabNavigationOptions } from '@react-navigation/bottom-tabs';
 
+/** Fade duration between main tabs — keep in sync with `useTabScreenFocus` defer. */
+export const TAB_TRANSITION_MS = 180;
+
+/** Refresh on focus runs after tab fade (~2 frames @ 120Hz). */
+export const TAB_FOCUS_REFRESH_DELAY_MS = TAB_TRANSITION_MS + 48;
+
 /**
  * Fade + subtle scale on the focused tab only.
  * Off-screen tabs must be fully transparent (opacity 0 at progress ±1), otherwise
@@ -34,7 +40,7 @@ export const tabScreenTransitionOptions: BottomTabNavigationOptions = {
   transitionSpec: {
     animation: 'timing',
     config: {
-      duration: 180,
+      duration: TAB_TRANSITION_MS,
       easing: Easing.out(Easing.quad),
     },
   },
