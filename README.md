@@ -1,50 +1,30 @@
-# Welcome to your Expo app 👋
+# Zofin
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+App de finanças pessoais para celular (Expo / React Native). Os dados ficam no aparelho — não precisa de conta na nuvem para usar.
 
-## Get started
+A pergunta que o app tenta responder bem é: **quanto posso gastar com tranquilidade até o fim do meu ciclo?** O resto (contas, cartões, compromissos, investimentos, histórico) orbita em torno disso.
 
-1. Install dependencies
+## O que você encontra aqui
 
-   ```bash
-   npm install
-   ```
+- **Plano** — disponível para gastar no ciclo, ritmo diário e obrigações à frente
+- **Compromissos** — contas recorrentes e faturas de cartão
+- **Carteira** — contas bancárias e cartões de crédito no mesmo lugar
+- **Histórico e ferramentas** — extrato, análise por categoria, patrimônio, simuladores
+- **Entrada rápida** — botão central na barra para lançar gasto, receita ou transferência
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Rodar no seu ambiente
 
 ```bash
-npm run reset-project
+npm install
+npx expo start
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Use um development build ou emulador conforme o fluxo que você já usa no Expo. O repositório chama-se `finance-app`; o produto no dispositivo é **zofin**.
 
-## Learn more
+## Documentação
 
-To learn more about developing your project with Expo, look at the following resources:
+- [Guia das telas](docs/produto/GUIA-TELAS.md) — o que cada tela faz e o que os números significam (produto)
+- [Catálogo de UI](docs/UI-CATALOG.md) — componentes e padrões para quem desenvolve telas
+- [AGENTS.md](AGENTS.md) — convenções para assistentes de código neste repo
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Stack: Expo 54, Expo Router, SQLite local.

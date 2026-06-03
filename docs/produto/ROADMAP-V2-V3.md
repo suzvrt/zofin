@@ -12,7 +12,7 @@ Documento de referência para trabalho **futuro**, extraído do plano de reposic
 
 **Última revisão de status:** maio/2026 (código em `main` / working tree do reposicionamento).
 
-Este arquivo **não** substitui o [GUIA-TELAS.md](./GUIA-TELAS.md). O [GUIA-TELAS.md](./GUIA-TELAS.md) ainda descreve em parte o produto **antes** do reposicionamento — atualizá-lo é tarefa separada.
+Este arquivo **não** substitui o [GUIA-TELAS.md](./GUIA-TELAS.md). O guia de telas foi alinhado ao MVP reposicionado; [`01-pagina-inicial.md`](./01-pagina-inicial.md) ainda descreve a home antiga.
 
 ---
 
@@ -31,7 +31,7 @@ Escopo inicial do reposicionamento. Status agregado para contexto.
 | Compromissos unificados (ciclo + demais) | ✅ | Bloco “Neste ciclo” em `bills.tsx` |
 | Histórico fora das abas | ✅ | `app/history.tsx` na stack raiz |
 | Demover patrimônio/atividade na home | ✅ | Link “Ver histórico”; saldo colapsado |
-| Documentação produto alinhada ao MVP | ⬜ | `GUIA-TELAS.md` / `01-pagina-inicial.md` desatualizados |
+| Documentação produto alinhada ao MVP | 🟡 | `GUIA-TELAS.md` atualizado (mai/2026); `01-pagina-inicial.md` ainda desatualizado |
 
 ---
 
